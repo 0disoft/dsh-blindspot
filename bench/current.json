@@ -1,0 +1,39 @@
+{
+  "node": "v26.15.1",
+  "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+  "score": {
+    "cases": 30,
+    "exact": 30,
+    "extras": 0,
+    "missed": 0,
+    "errors": []
+  },
+  "warmup": 300,
+  "samples": 3000,
+  "latency": [
+    {
+      "size": 10,
+      "p50ms": 0.0226,
+      "p95ms": 0.0464,
+      "maxRules": 2,
+      "maxChars": 216,
+      "maxBytes": 520
+    },
+    {
+      "size": 100,
+      "p50ms": 0.0272,
+      "p95ms": 0.0636,
+      "maxRules": 2,
+      "maxChars": 216,
+      "maxBytes": 520
+    },
+    {
+      "size": 1000,
+      "p50ms": 0.0943,
+      "p95ms": 0.2209,
+      "maxRules": 2,
+      "maxChars": 216,
+      "maxBytes": 520
+    }
+  ],
+  "lengths": [

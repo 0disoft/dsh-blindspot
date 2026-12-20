@@ -1,0 +1,152 @@
+[
+  {
+    "task": "원격 목록을 조회해 사라진 상품은 삭제해",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "DB에 두 테이블을 함께 갱신해",
+    "expected": [
+      "atomic"
+    ]
+  },
+  {
+    "task": "워커 재할당 후 이전 시도의 결과를 거부해",
+    "expected": [
+      "stale"
+    ]
+  },
+  {
+    "task": "폴더를 스캔해서 누락 파일을 삭제해. API 문서만 따로 수정해.",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "화면은 미리보기로 구현해. SQLite에 결제와 주문을 함께 저장해.",
+    "expected": [
+      "atomic"
+    ]
+  },
+  {
+    "task": "워커 재할당 시 늦게 온 결과를 막아.\n별도 독립 계산 함수도 만들어.",
+    "expected": [
+      "stale"
+    ]
+  },
+  {
+    "task": "폴더 스캔은 읽기 전용이야. 다른 모듈은 원격 목록을 조회해서 캐시를 갱신해.",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "DB 두 테이블 이름을 조회해",
+    "expected": []
+  },
+  {
+    "task": "DB 두 테이블을 조인해서 보여줘",
+    "expected": []
+  },
+  {
+    "task": "List columns in two tables in PostgreSQL",
+    "expected": []
+  },
+  {
+    "task": "문서를 조회해. 별도 임시 파일을 삭제해.",
+    "expected": []
+  },
+  {
+    "task": "워커 화면을 만들어. HTTP 재시도 설정을 바꿔.",
+    "expected": []
+  },
+  {
+    "task": "SQLite 설치법을 설명해. 두 테이블 예시를 그려줘.",
+    "expected": []
+  },
+  {
+    "task": "DB에 두 테이블을 함께 저장하지 마",
+    "expected": []
+  },
+  {
+    "task": "파일을 조회하되 삭제하지 말고 출력해",
+    "expected": []
+  },
+  {
+    "task": "워커 재시도 횟수를 표로 표시해",
+    "expected": []
+  },
+  {
+    "task": "작업 큐 지연 시간 통계만 보여줘",
+    "expected": []
+  },
+  {
+    "task": "Do not delete anything after the scan",
+    "expected": []
+  },
+  {
+    "task": "Scan files and delete obsolete entries. Comments only for the UI.",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "외부 결제와 DB에 함께 저장해",
+    "expected": []
+  },
+  {
+    "task": "외부 결제는 미리보기로 보여줘. DB에 두 테이블을 함께 저장해.",
+    "expected": [
+      "atomic"
+    ]
+  },
+  {
+    "task": "조회 결과를 삭제하지 말고 저장해",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "로그인 버튼 색 변경",
+    "expected": []
+  },
+  {
+    "task": "src/worker/retry.ts 파일명만 변경",
+    "expected": []
+  },
+  {
+    "task": "DB의 두 테이블을 갱신해. 워커 재할당 처리를 구현해.",
+    "expected": [
+      "atomic",
+      "stale"
+    ]
+  },
+  {
+    "task": "워커 재할당 처리. 파일을 스캔해서 삭제해. SQLite에 두 테이블을 함께 저장해.",
+    "expected": [
+      "missing",
+      "atomic"
+    ]
+  },
+  {
+    "task": "원격 목록을 조회해. 그 결과로 누락된 파일을 삭제해.",
+    "expected": [
+      "missing"
+    ]
+  },
+  {
+    "task": "작업 큐의 이전 시도가 성공해도 새 시도를 유지해",
+    "expected": [
+      "stale"
+    ]
+  },
+  {
+    "task": "read-only lookup and delete preview",
+    "expected": []
+  },
+  {
+    "task": "DB 두 테이블을 읽어 보고서로 출력해",
+    "expected": []
+  }
+]

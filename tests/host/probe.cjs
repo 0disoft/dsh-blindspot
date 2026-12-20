@@ -53,6 +53,12 @@ module.exports = {
         assert.equal(sections.length,1)
         assert.match(sections[0],/트랜잭션/)
         assert(preview.includes('atomic') && preview.endsWith(sections[0]))
+        const mixed='DB의 두 테이블 조회. 워커 재할당 후 이전 시도 결과 확인'
+        const diagnostic=await run('preview '+mixed)
+        assert.match(diagnostic,/제외 · atomic.*쓰기/)
+        assert.match(diagnostic,/stale/)
+        assert.deepEqual(await assemble(a),sections)
+        assert.match(await run('preview 폴더 스캔 후 삭제하지 마'),/선택된 규칙 없음.*\n제외 · missing/)
         assert.deepEqual(await assemble(b),[''])
         await run('off')
         assert.deepEqual(await assemble(a),[''])

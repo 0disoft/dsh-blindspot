@@ -1,5 +1,5 @@
 import tasks from './cases/tasks.json' with {type:'json'}
-import {orderedRules,detectSignals,selectRules} from '../src/select.mjs'
+import {orderedRules,planTask} from '../src/select.mjs'
 import {render} from '../src/render.mjs'
 import {createHash} from 'node:crypto'
 import core from '../rules/core.json' with {type:'json'}
@@ -21,7 +21,7 @@ export function schedule(disabled=null){
       const order=['ABC','BCA','CAB','ACB','BAC','CBA'][Math.floor(i/2)+3*(repeat-1)]
       const prompt=t.text+'\n\n'+directions
       for(const arm of order){
-        const rules=arm==='A'?[]:arm==='B'?orderedRules():selectRules(detectSignals(prompt),catalog)
+        const rules=arm==='A'?[]:arm==='B'?orderedRules():planTask(prompt,catalog).selected
         rows.push({id:String(rows.length+1).padStart(2,'0'),key:t.key,repeat,arm,
           target:t.target,rule:t.rule,prompt,promptHash:fingerprint(prompt),
           ids:rules.map(r=>r.id),guidance:render(rules)})

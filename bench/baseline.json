@@ -1,0 +1,85 @@
+{
+  "node": "v26.15.1",
+  "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+  "score": {
+    "cases": 30,
+    "exact": 12,
+    "extras": 12,
+    "missed": 6,
+    "errors": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      21,
+      30
+    ]
+  },
+  "warmup": 300,
+  "samples": 3000,
+  "latency": [
+    {
+      "size": 10,
+      "p50ms": 0.0127,
+      "p95ms": 0.0167,
+      "maxRules": 2,
+      "maxChars": 224,
+      "maxBytes": 540
+    },
+    {
+      "size": 100,
+      "p50ms": 0.0196,
+      "p95ms": 0.0329,
+      "maxRules": 2,
+      "maxChars": 224,
+      "maxBytes": 540
+    },
+    {
+      "size": 1000,
+      "p50ms": 0.0894,
+      "p95ms": 0.1762,
+      "maxRules": 2,
+      "maxChars": 224,
+      "maxBytes": 540
+    }
+  ],
+  "lengths": [
+    {
+      "ids": [
+        "missing",
+        "atomic"
+      ],
+      "chars": 205,
+      "bytes": 491
+    },
+    {
+      "ids": [
+        "missing",
+        "stale"
+      ],
+      "chars": 216,
+      "bytes": 520
+    },
+    {
+      "ids": [
+        "atomic",
+        "stale"
+      ],
+      "chars": 213,
+      "bytes": 511
+    }
+  ],
+  "measuredTokens": null
+}

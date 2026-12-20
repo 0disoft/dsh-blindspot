@@ -4,6 +4,17 @@ DeepSeek 4.1 Flash 1214가 코드 작성 중 반복해서 놓치는 부분을 �
 
 여러 프로젝트의 초기 구현과 검증된 수정 내역을 비교해 반복되는 실수와 발생 조건을 정리하고, 이를 플러그인의 개발 지침에 반영합니다.
 
+## v0.5.0 · 작업별 지침 선택과 제외 사유
+
+읽기와 쓰기, 금지된 동작, 단순 통계 요청을 구분합니다. 다른 문장의 미리보기 조건이 독립적인 작업을 막지 않도록 문장별로 판정합니다. `/blindspot preview`에서 선택된 지침과 제외된 후보의 이유를 볼 수 있습니다. 모델에는 선택된 본문만 전달합니다.
+
+```powershell
+node tools/rules.mjs --explain 'DB의 두 테이블 조회. 워커 재할당 후 이전 시도 결과 처리'
+npm run bench
+```
+
+동적 출력은 최대 2개, 제목과 개행을 포함한 256자입니다. 글자 수와 UTF-8 바이트 수를 표시하며 Flash 1214의 정확한 토큰 수는 확인 전입니다. [회귀 사례와 성능 측정 결과](bench/README.md)를 참고하세요.
+
 ## v0.4.0 · 효과 비교 파일럿
 
 [평가 방법과 결과](eval/README.md) · [오프라인 선택 검증](eval/routing.json)
@@ -21,7 +32,7 @@ DSH 0.3.0-rc.4에서 확인한 로컬 플러그인입니다. 설치 직후 기�
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 npm pack --pack-destination dist
-$archive = (Resolve-Path dist/dsh-blindspot-0.4.0.tgz).Path
+$archive = (Resolve-Path dist/dsh-blindspot-0.5.0.tgz).Path
 dsh plugin --profile desktop add $archive --offline --ignore-scripts
 ```
 
@@ -30,7 +41,7 @@ dsh plugin --profile desktop add $archive --offline --ignore-scripts
 | 명령 | 동작 |
 |---|---|
 | `/blindspot on` | 현재 에이전트에서 다음 사용자 요청부터 적용 |
-| `/blindspot preview DB의 두 테이블을 함께 저장해` | 활성화 상태를 바꾸지 않고 규칙 ID·선택 이유·예상 문구 확인 |
+| `/blindspot preview DB의 두 테이블을 함께 저장해` | 활성화 상태를 바꾸지 않고 선택·제외 이유와 예상 문구 확인 |
 | `/blindspot preview` | 현재 에이전트에서 마지막으로 선택한 규칙 확인 |
 | `/blindspot status` | 활성화 상태 확인 |
 | `/blindspot off` | 비활성화 및 선택 상태 삭제 |
@@ -41,7 +52,7 @@ dsh plugin --profile desktop add $archive --offline --ignore-scripts
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.4.0.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.5.0.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트 두 개에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.
@@ -65,9 +76,9 @@ node tools/rules.mjs --static
 | 2 | atomic · 한 DB의 연관 쓰기 | db + coupled | distributed, preview, irrelevant | 02-S1-1, 09-S3-1 |
 | 3 | stale · 지연된 요청과 최신 상태 | asyncState + ordering | independent, irrelevant | 02-S1-3, 03-S1-1 |
 
-**선택 방식** [detectSignals](src/select.mjs)는 한·영 키워드를 찾습니다. 코드 블록, 백틱 안의 단어, 슬래시가 포함된 경로 형태의 단어는 제외합니다. [selectRules](src/select.mjs)는 규칙별 제외 조건을 우선하고, 승인된 규칙을 우선순위에 따라 최대 2개 선택합니다. [render](src/render.mjs)는 선택된 지침만 조립합니다. 정적 대조군은 개수 제한 없이 동일한 렌더러를 씁니다.
+**선택 방식** [planTask](src/select.mjs)는 문장별 한·영 키워드와 동작을 분석합니다. 코드 블록, 백틱 안의 단어, 슬래시가 포함된 경로 형태의 단어는 제외합니다. [selectRules](src/select.mjs)는 명시적인 신호를 입력할 때 사용합니다. 두 경로 모두 우선순위·충돌·길이 제한을 적용하고 [render](src/render.mjs)로 지침을 조립합니다. 정적 대조군은 개수 제한 없이 동일한 렌더러를 씁니다.
 
-키워드 방식은 문장 간 관계나 부정문 전체를 이해하지 못합니다. 혼합 요청의 한 절에서 발견한 제외 조건이 다른 절에도 적용될 수 있습니다. 자동 추출이 맞지 않을 때는 위 표의 신호를 직접 지정할 수 있습니다. 알 수 없는 신호는 오류로 처리합니다. 현재 버전은 작업 설명만 읽고 소스나 파일 경로로 프로젝트의 의도를 추론하지 않습니다.
+복잡한 부정문이나 같은 문장에 섞인 여러 요청은 잘못 판정할 수 있습니다. 자동 추출이 맞지 않을 때는 CLI에서 위 표의 신호를 직접 지정할 수 있습니다. 알 수 없는 신호는 오류로 처리합니다. 현재 버전은 작업 설명만 읽고 소스나 파일 경로로 프로젝트의 의도를 추론하지 않습니다.
 
 **승인 기준** 서로 다른 두 프로젝트에서 같은 원인군의 최초 실패 및 수정 후 통과가 확인되고, 규칙별 적용 예시 2개와 제외 예시 2개를 테스트해야 합니다. 이 조건은 npm test에서 검사합니다. 승인 상태는 실험에 사용할 수 있다는 뜻이며 예방 효과의 실측은 별도 단계입니다. 원래 후보였던 재시도·체크포인트 복구는 같은 조건을 충족할 때까지 보류합니다. 모델 판별과 호스트 연결은 v0.3 범위입니다.
 

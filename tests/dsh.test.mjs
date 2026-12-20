@@ -7,6 +7,21 @@ const flash={provider:'deepseek-account',model:'deepseek-flash'}
 const other={...flash,model:'deepseek-pro'}
 const agent=()=>({model:{current:()=>flash}})
 const task='파일을 스캔해서 사라진 항목을 삭제해'
+
+test('preview explains suppressed candidates without sending diagnostics to the model',()=>{
+  const f=fixture(),a=agent()
+  f.run(a,'on')
+  const mixed='DB 두 테이블 조회\n워커 재할당 처리'
+  f.claim(a,mixed)
+  const preview=f.run(a,'preview '+mixed)
+  assert.match(preview,/제외 · atomic.*쓰기/)
+  assert.equal(preview,f.run(a,'preview'))
+  assert.match(preview,/stale/)
+  assert(!f.render(a).includes('제외 ·'))
+  assert(preview.endsWith(f.render(a)))
+  assert.match(f.run(a,'preview 워커 재시도 횟수 통계'),/제외 · stale.*통계/)
+  assert.match(f.run(a,'preview 조회 후 삭제하지 마'),/제외 · missing.*제외/)
+})
 function fixture() {
   const events=new Map(), commands=new Map(), sections=new Map()
   function install(map,key,value) {

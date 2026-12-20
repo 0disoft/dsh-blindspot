@@ -1,4 +1,4 @@
-import { detectSignals, selectRules } from '../select.mjs'
+import { planTask } from '../select.mjs'
 import { render } from '../render.mjs'
 
 export const SECTION = 'dsh-blindspot'
@@ -15,7 +15,6 @@ export function supports(selection) {
 }
 
 const response = (text, kind='success') => ({kind,text})
-const plan = task => selectRules(detectSignals(task))
 
 export function mount(ctx) {
   if (active.has(ctx)) return () => {}
@@ -31,10 +30,10 @@ export function mount(ctx) {
       last.delete(agent)
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
-        .map(b=>b.text).join(' ')
-      const selected = plan(text)
-      current.set(agent,selected)
-      last.set(agent,selected)
+        .map(b=>b.text).join('\n')
+      const decision = planTask(text)
+      current.set(agent,decision.selected)
+      last.set(agent,decision)
     } catch { current.delete(agent) }
   }
 
@@ -46,8 +45,8 @@ export function mount(ctx) {
 
   function command({agent,rawInput=''}) {
     try {
-      const [action='status', ...words] = rawInput.trim().split(/\s+/).filter(Boolean)
-      if (action!=='preview' && words.length) return response(hint,'error')
+      const [,action,task=''] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
+      if (action!=='preview' && task) return response(hint,'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -60,10 +59,11 @@ export function mount(ctx) {
       const status = enabled.has(agent) ? 'Blindspot ON' : 'Blindspot OFF'
       if (action==='status' || action==='on') return response(status+' · '+hint)
       if (action!=='preview') return response(hint,'error')
-      const selected = words.length ? plan(words.join(' ')) : last.get(agent) ?? []
-      if (!selected.length) return response(status+' · 선택된 규칙 없음')
+      const {selected,excluded} = task ? planTask(task) : last.get(agent) ?? {selected:[],excluded:[]}
+      const skipped = excluded.map(r=>'\n제외 · '+r.id+' — '+r.detail).join('')
+      if (!selected.length) return response(status+' · 선택된 규칙 없음'+skipped)
       const why = selected.map(r=>r.id+' — '+reasons[r.id]).join('\n')
-      return response(status+' · 미리보기\n'+why+'\n\n'+render(selected))
+      return response(status+' · 미리보기\n'+why+skipped+'\n\n'+render(selected))
     } catch { return response('Blindspot 상태를 확인하지 못했습니다.','error') }
   }
 
