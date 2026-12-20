@@ -1,0 +1,68 @@
+// Mounted only in the isolated test profile, never in the distributed plugin.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {setTimeout:wait} = require('node:timers/promises')
+
+module.exports = {
+  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions'],
+  async apply(ctx) {
+    const output=path.join(process.env.DSH_HOME,'probe-result.txt')
+    const selection={provider:'deepseek-account',model:'deepseek-flash'}
+    async function create() {
+      for (let n=0; n<100; n++) {
+        try {
+          const handle=await ctx.agents.create({
+            sessionId:'probe-'+crypto.randomUUID(),meta:{cwd:process.env.DSH_HOME},
+            agentOptions:selection
+          })
+          return handle.agent
+        } catch (error) {
+          if (!error.message.includes('no agent factory registered')) throw error
+          await wait(100)
+        }
+      }
+      throw Error('Agent startup timed out')
+    }
+    try {
+      const a=await create(), b=await create()
+      assert.notEqual(a.session.id,b.session.id)
+      const run=async input=>{
+        const {result}=await ctx.commands.execute(a,'/blindspot '+input,[],new AbortController().signal)
+        assert.equal(result.kind,'success')
+        return result.text
+      }
+      const assemble=async(agent,modelSelection=selection)=>{
+        const result=await ctx.systemPrompt.assemble({agent,session:agent.session,scope:agent,modelSelection})
+        return result.sections.filter(x=>x.name==='dsh-blindspot').map(x=>x.text)
+      }
+      if(process.env.BLINDSPOT_REMOVED==='1'){
+        assert(!ctx.commands.find(a,'blindspot'))
+        assert.deepEqual(await assemble(a),[])
+      } else {
+        assert.match(await run('status'),/OFF/)
+        assert.match(await run('on'),/ON/)
+        const task='SQLite에 두 테이블을 함께 저장해'
+        const preview=await run('preview '+task)
+        const claim=agent=>agent.ctx.emit('agent/inbox/claimed',{
+          agent,turn:1,message:{source:{kind:'user'},content:[{type:'text',text:task}]}
+        })
+        claim(a)
+        claim(b)
+        const sections=await assemble(a)
+        assert.equal(sections.length,1)
+        assert.match(sections[0],/트랜잭션/)
+        assert(preview.includes('atomic') && preview.endsWith(sections[0]))
+        assert.deepEqual(await assemble(b),[''])
+        await run('off')
+        assert.deepEqual(await assemble(a),[''])
+        await run('on')
+        claim(a)
+        assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
+      }
+      fs.writeFileSync(output,'PASS')
+    } catch(error) {
+      fs.writeFileSync(output,String(error.stack).slice(0,600))
+    }
+  }
+}
