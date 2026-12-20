@@ -1,0 +1,29 @@
+    #[test]
+    fn blindspot_reset_after_index_commit() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = Engine::open(temp.path()).unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let mut writer = engine.index.writer_with_num_threads(1, TEST_WRITER_BUDGET).unwrap();
+        let rows: Vec<_> = ["one.txt", "two.txt", "three.txt"].iter()
+            .map(|name| sample_row(temp.path(), name)).collect();
+        for row in &rows { add_sample_doc(&engine, &mut writer, row); }
+        commit_journaled_upsert(&engine, &mut store, &mut writer, &rows).unwrap();
+        drop(writer);
+        assert_eq!(store.counts().unwrap().files, 3);
+        let mut writer: IndexWriter = engine.index.writer_with_num_threads(1, TEST_WRITER_BUDGET).unwrap();
+        writer.delete_all_documents().unwrap();
+        let pre = next_opstamp(&engine).unwrap();
+        store.journal_begin("reset", 0, pre, "null").unwrap();
+        let post = writer.commit().unwrap();
+        drop(writer); // simulate interruption before complete_journal_reset
+        drop(store);
+        drop(engine);
+        let engine = Engine::open(temp.path()).unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let outcome = recover_pending(&engine, &mut store).unwrap();
+        let docs = engine.index.reader().unwrap().searcher().num_docs();
+        let files = store.counts().unwrap().files;
+        eprintln!("pre={pre} post={post} docs={docs} files={files} discarded={}", outcome.discarded);
+        assert_eq!(docs, 0);
+        assert_eq!(files, 0);
+    }

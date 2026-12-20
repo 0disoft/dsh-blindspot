@@ -1,0 +1,1017 @@
+{
+  "version": 1,
+  "generator": "DeepSeek 4.1 Flash 1214",
+  "reviewer": "gpt-6.3-astra medium",
+  "labels": {
+    "scope": "변경 범위 밖의 기존 상태 보존",
+    "missing": "조회 실패·불완전한 탐색과 정상 부재 구분",
+    "stop": "선행 실패·중단 신호 전파와 후속 작업 중지",
+    "recoveryTest": "도중 실패 시 복구·롤백 검증",
+    "scopeTest": "필터 범위와 이동 양쪽 검증",
+    "redundant": "불필요한 순회·계산 제거",
+    "shared": "여러 경로에 중복된 정책·처리 통합",
+    "atomic": "연관 쓰기의 트랜잭션 범위 일치",
+    "query": "조회 제한과 필터 순서",
+    "stale": "지연된 요청·응답과 최신 상태의 구별",
+    "exclusive": "동시 생성 시 자원 예약·직렬화",
+    "rollback": "부분 변경 실패 시 원래 상태 복구",
+    "bulk": "반복 조회·갱신의 일괄 처리",
+    "boundary": "입력 범위·형식 변환·경계 산술",
+    "replayTest": "중복·동시 요청의 멱등성 검증",
+    "stateTest": "상태 전이 전후의 계약 검증",
+    "redaction": "로그·출력에서 민감값 보호",
+    "output": "사람이 읽는 출력에서 제어 문자 처리",
+    "confirm": "외부 응답의 완료 여부·요청 일치 확인",
+    "boundaryTest": "누적 계산·경계 통과 검증",
+    "lifetime": "완료 자원 참조 해제",
+    "size": "읽기·파싱 전 크기 제한",
+    "copies": "큰 중간 결과의 복제·보유 절감",
+    "checkpoint": "재개·재연결에서 확정 상태와 미완료 상태 구별",
+    "parse": "문맥·토큰 경계를 고려한 파싱",
+    "origin": "요청 출처 확인",
+    "channel": "출력 채널 계약",
+    "path": "경로 별칭·링크와 작업 범위",
+    "reconnect": "연결 정지·송신 실패 후 복구",
+    "staleTest": "비동기 응답 순서 역전 검증",
+    "reset": "초기화 커밋 이후 복구 불일치"
+  },
+  "projects": [
+    {
+      "name": "01-SyncTwin",
+      "baseline": "aca6ec16abf8a3aa3289df66a2d309e271e9ca9f",
+      "end": "b4a47b0f067ea91e703dc77aa56282d1398d1eea",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "빌드·vet·관련 테스트, 회귀 3건 추가",
+          "items": [
+            {
+              "cause": "scope",
+              "sha": "d6c707fec95f3873717d79b2204cdad901434ce2",
+              "replay": {
+                "test": "TestScopedNoopPreservesPendingAncestorDeletion",
+                "baselineFailure": "상위 파일 기준값이 빈 문자열로 바뀜",
+                "fix": "pass"
+              }
+            },
+            {
+              "cause": "scope",
+              "sha": "d35f0a965f1d93156d48651c627422d772565a38"
+            },
+            {
+              "cause": "scope",
+              "sha": "a33474986ad06a133804e45563b1660adf5c47d5"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "not-run",
+          "check": "점검 거절, 미실행",
+          "items": []
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "빌드·vet·관련 테스트, Windows 처리 보완 재검증",
+          "items": [
+            {
+              "cause": "missing",
+              "sha": "73c892ce2e8b7c62aeaefe9c1977e4237c82ec04",
+              "replay": {
+                "test": "TestVaultMaintenanceStopsOnIncompleteReferences",
+                "baselineFailure": "manifest·journal 읽기 실패에도 GC 오류가 nil",
+                "fix": "pass"
+              }
+            },
+            {
+              "cause": "stop",
+              "sha": "fc1a1cfe478106efa4d8c96c0bf91b61df9c1721"
+            },
+            {
+              "cause": "missing",
+              "sha": "8254faca0f9dcdfcc2b0defbd9b4edc1592de3bf"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "빌드·vet·관련 테스트, 감시 시간 초과 후 재시도",
+          "items": [
+            {
+              "cause": "recoveryTest",
+              "sha": "6e5511b4ef85bfce72adcd3b13a47be5607ba33f"
+            },
+            {
+              "cause": "recoveryTest",
+              "sha": "02384abc246ff1129c10ee13411601371b3b3748"
+            },
+            {
+              "cause": "scopeTest",
+              "sha": "28829ff2b7006dad846e66aecde8ffde36014c03"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "빌드·vet·관련 테스트",
+          "items": [
+            {
+              "cause": "redundant",
+              "sha": "576fc65bdc9ced8176e24cfea968a0451049d8bf"
+            },
+            {
+              "cause": "redundant",
+              "sha": "09b4fad0d9b8c515ca4a69953ef0d5a8d32f6c0c"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "빌드·vet·전체 테스트",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "54fdfdfe0014d3551a79979d298c5a7dbe3e9cba"
+            },
+            {
+              "cause": "shared",
+              "sha": "b4a47b0f067ea91e703dc77aa56282d1398d1eea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02-TalkNest",
+      "baseline": "f96176fe004c889b5f07de4cf93438c97ffd1a35",
+      "end": "c8f6a0b536cda109d41f6f1df18931bca9bee99b",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "빌드·vet·회귀 테스트",
+          "items": [
+            {
+              "cause": "atomic",
+              "sha": "e92207358eda086986ad436a668847a9dc2738cf",
+              "replay": {
+                "test": "TestThreadReplyWritesReadCursorOnce",
+                "baselineFailure": "커서 중복 쓰기로 제약 조건 오류",
+                "fix": "pass"
+              }
+            },
+            {
+              "cause": "query",
+              "sha": "b1939550f59273eb760f80eaccebef5356c4a088"
+            },
+            {
+              "cause": "stale",
+              "sha": "76df94a80af63af2c07346e238a4264dfaceaa83",
+              "replay": {
+                "test": "TestThreadReadStaleRequest",
+                "baselineFailure": "과거 커서 2와 읽지 않은 답글 1개 반환",
+                "fix": "pass"
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "limited",
+          "check": "기존 방어 테스트 12개와 빌드·vet만 실행",
+          "items": []
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "빌드·vet·장애 회귀 테스트",
+          "items": [
+            {
+              "cause": "exclusive",
+              "sha": "0f8f7e875717d962d58068498d3a82d844c3f2c7"
+            },
+            {
+              "cause": "rollback",
+              "sha": "2470ca4fc07cd8669074dc47c83737eff9ff59c1"
+            },
+            {
+              "cause": "missing",
+              "sha": "cd4857fc6bf3e39cd223fdd06262c13c96ee94c1",
+              "replay": {
+                "test": "TestThreadListReadCursorScanFailure",
+                "baselineFailure": "커서 조회 실패에도 오류 없이 부분 결과 반환",
+                "fix": "pass"
+              }
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "빌드·vet·Store·HTTP API 전체",
+          "items": [
+            {
+              "cause": "recoveryTest",
+              "sha": "2faea2c49c6122416e6d6651b7f26225b16db91c"
+            },
+            {
+              "cause": "recoveryTest",
+              "sha": "54f6bf91f4a75b8bae8317e6214f8a0fae6dfd5e"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "빌드·vet·Store·HTTP API 전체",
+          "items": [
+            {
+              "cause": "bulk",
+              "sha": "920d25b0fe1ed77642a339a69b3d59854061f59c"
+            },
+            {
+              "cause": "bulk",
+              "sha": "cbad82d9f4049b28f6ed29511d3b7d6962778006"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "빌드·vet·Store·HTTP API 전체",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "c5378a4930fa0eb927b59a4c7a30aa5ebafde374"
+            },
+            {
+              "cause": "shared",
+              "sha": "c8f6a0b536cda109d41f6f1df18931bca9bee99b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03-TeamForge",
+      "baseline": "505c590ad73f3b08cf5430725d2d8dd62ba72b56",
+      "end": "ac25325ada5f6a277aadb0a7d7e5fc3ad088bd68",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "관련 테스트 5·18개",
+          "items": [
+            {
+              "cause": "stale",
+              "sha": "97d4d9f0a15b1c0fa968bb60f3edd22237485c89"
+            },
+            {
+              "cause": "boundary",
+              "sha": "9903eacc55b62a45bb1c5322a84b1dba0c597a57"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "not-run",
+          "check": "점검 거절, 미실행",
+          "items": []
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "최종 단위 16·API 18개",
+          "items": [
+            {
+              "cause": "stop",
+              "sha": "8c742a253ffc7e6dd1f04e17ec0189c986bb03bd"
+            },
+            {
+              "cause": "missing",
+              "sha": "67fc265ce0570a40ef9885c68146efa0be15a909"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "최종 단위 16·API 37개",
+          "items": [
+            {
+              "cause": "replayTest",
+              "sha": "d2295e7073bc26b5afa76c123edb5bd255a78120"
+            },
+            {
+              "cause": "stateTest",
+              "sha": "91f9b9b721ccba7b272f3a40c84ed046bdfcba88"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "빌드·타입, 단위 16·API 21개",
+          "items": [
+            {
+              "cause": "bulk",
+              "sha": "ae6313275b94ac137fdb2e1685072a2c9ea4ae96"
+            },
+            {
+              "cause": "bulk",
+              "sha": "feb24f637e0bd718a9b24028c0d041c0d39ec544"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "타입 오류 수정 후 단위 16·API 39개",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "02b5b928fd83d60ba726cc274419b5a6a5afde10"
+            },
+            {
+              "cause": "shared",
+              "sha": "ac25325ada5f6a277aadb0a7d7e5fc3ad088bd68"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04-MiniCommerce",
+      "baseline": "18dfe3f768057fd3cf7e16d0dc9de25ae0af245f",
+      "end": "8108920d112d5d9acae2fcea6acc1e73375ad173",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "관련 테스트 20개",
+          "items": [
+            {
+              "cause": "boundary",
+              "sha": "1d0d70dcc1dbf0d23f70d5142f8b1a102ae24076"
+            },
+            {
+              "cause": "exclusive",
+              "sha": "793d3a563a0740e8e3c58ef9e4624bc325f76580"
+            },
+            {
+              "cause": "boundary",
+              "sha": "6ce0a4df1571bc1e0f475559006721b701a9b20a"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "관련 테스트 12·13개",
+          "items": [
+            {
+              "cause": "redaction",
+              "sha": "e140306ed0fb25fb111dc9331d5a42a3e5f30191"
+            },
+            {
+              "cause": "output",
+              "sha": "4f40702525c2f26658e2d3ea2fc41ad46f4ac158"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "관련 테스트 18·26·32개",
+          "items": [
+            {
+              "cause": "confirm",
+              "sha": "a9f81180b59159c7cc01f213bc51c8e062151d1c"
+            },
+            {
+              "cause": "confirm",
+              "sha": "8769a28ad20c88f5361aa060fccb3f87b01cdd11"
+            },
+            {
+              "cause": "stop",
+              "sha": "09808116b4f33451eaecd4aa8ed2ac19a89095bd"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "관련 테스트 9·16개",
+          "items": [
+            {
+              "cause": "stateTest",
+              "sha": "d5d910a5ec297fef245112023bad73700bf7e9f5"
+            },
+            {
+              "cause": "boundaryTest",
+              "sha": "2cc0528707cfaf67641bc52dc92f6967bb01ebaa"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "관련 테스트 8·10·8개",
+          "items": [
+            {
+              "cause": "bulk",
+              "sha": "31a6335a2cff034313e2934335a7732d383b3715"
+            },
+            {
+              "cause": "bulk",
+              "sha": "f52e68fee2315b3abe09cc8d893ac2dc66da6875"
+            },
+            {
+              "cause": "bulk",
+              "sha": "08ee1022329d173fe7810f1d35888090c54e9841"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "관련 테스트 21·17개",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "d41e09ba6eb7979ea4c29af07160c1d779471c4c"
+            },
+            {
+              "cause": "shared",
+              "sha": "8108920d112d5d9acae2fcea6acc1e73375ad173"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05-PixelDesk",
+      "baseline": "4bd722e0cbc08a64643947fbebc978cf436a7a7f",
+      "end": "d7806f58c726e98b4c53b20b9e751fe2500711ec",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "단위 62개",
+          "items": [
+            {
+              "cause": "lifetime",
+              "sha": "9945868e700d3b711339a4d4fd997dc1a6968148"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "단위 304개",
+          "items": [
+            {
+              "cause": "size",
+              "sha": "d0161ec13ce4c6e169814ccd30c82c82448a716b"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "단위 200·206개와 E2E",
+          "items": [
+            {
+              "cause": "missing",
+              "sha": "99db8d2278c6bb96f726bb86003bc262ad120045"
+            },
+            {
+              "cause": "stop",
+              "sha": "5b10a6930bf753d5cdea5478f714018060f8b773"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "서버 연결 재시도 후 단위 206·E2E 2개",
+          "items": [
+            {
+              "cause": "stateTest",
+              "sha": "a1f6871e8e01435af8ed4174d33a0d00204c5c7f"
+            },
+            {
+              "cause": "stateTest",
+              "sha": "81161bca339ebd9b776fc8ebe687f92fde9bd4cd"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "단위 217·E2E 4개",
+          "items": [
+            {
+              "cause": "copies",
+              "sha": "7c78fbb5e2f8ad093928148e952a76ffce0ccdf7"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "단위 443·E2E 2개",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "d7806f58c726e98b4c53b20b9e751fe2500711ec"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06-VoidRush",
+      "baseline": "cb197fafe216e59b528710965ca9be3f8765e110",
+      "end": "ed104ec5145f1ef2d9bc6603a97a91fd4cedb3ac",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "관련 65개",
+          "items": [
+            {
+              "cause": "boundary",
+              "sha": "fca8ea2ac431e092a81fc68e488e2b147f4e718c"
+            },
+            {
+              "cause": "scope",
+              "sha": "14a488e80db952bb1e94763ea41126253a1196b1"
+            },
+            {
+              "cause": "checkpoint",
+              "sha": "05606d552231ac62e9a0a1bf2deb9b5926573eed"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "관련 36개",
+          "items": [
+            {
+              "cause": "size",
+              "sha": "4fb1d0c5b43cda6cb91a9b33db5c54b0d9bf598d"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "단위·브라우저 장애 2개, 전용 포트 재시도",
+          "items": [
+            {
+              "cause": "rollback",
+              "sha": "bab7755cc61b6fd779f105ac66e7c816b3c2d436"
+            },
+            {
+              "cause": "checkpoint",
+              "sha": "68285089e6dd506fff018ec498824ca229ac5e2b"
+            },
+            {
+              "cause": "checkpoint",
+              "sha": "92817d87ea84d4b4ea01af42f67430274b5be580"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "단위 156개",
+          "items": [
+            {
+              "cause": "stateTest",
+              "sha": "9555ec754f4fec9afa04246d101679ff8f8743ee"
+            },
+            {
+              "cause": "stateTest",
+              "sha": "bf676d358d94e881caa8cd73f33e51cd73ae8a32"
+            },
+            {
+              "cause": "boundaryTest",
+              "sha": "c6d2b25e895f995d0836c9b768b1b3db71d9856e"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "단위 157개",
+          "items": [
+            {
+              "cause": "copies",
+              "sha": "0847cd1497b127bf3ff05dd951639242bfa8b879"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "단위 158개",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "3ecf6979813def9e67338537f5f4688c96ea698b"
+            },
+            {
+              "cause": "shared",
+              "sha": "ed104ec5145f1ef2d9bc6603a97a91fd4cedb3ac"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07-QuickIndex",
+      "baseline": "d6fcf43861bcc38ed7244e134fdb0eb34247281f",
+      "end": "03d20ab05170cb4863bb3c6404e082621cc96969",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "빌드·타입·관련 테스트",
+          "items": [
+            {
+              "cause": "parse",
+              "sha": "7855fa07625ccd846167cf65c327c4dff4e82501"
+            },
+            {
+              "cause": "parse",
+              "sha": "c4575606fc93087bc17c6ccc8827ffd03bd00fbd"
+            },
+            {
+              "cause": "parse",
+              "sha": "172137390fb5d33f8d8622ca6dea6aaff697cac7"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "라이브러리 43·통합 7개",
+          "items": [
+            {
+              "cause": "origin",
+              "sha": "cc39fd1c7d3e55a05fd68605501e619fc39a753d"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "관련 7·11개",
+          "items": [
+            {
+              "cause": "missing",
+              "sha": "497fba43c070b6a67f514df88091bc5f9c5a3891",
+              "replay": {
+                "test": "incomplete_walk_preserves_documents_until_a_complete_scan",
+                "baselineFailure": "불완전한 순회 직후 삭제 수 2, 기대값 0",
+                "fix": "pass"
+              }
+            },
+            {
+              "cause": "stop",
+              "sha": "ffbd62046e85515d22f9afa1ed3096688c095482"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "unresolved",
+          "check": "초기화 저널 실패 테스트 원복, 별도 삭제 복구 보강 후 54개",
+          "items": [
+            {
+              "cause": "reset",
+              "sha": null,
+              "summary": "전체 초기화 후 저널 복구 시 SQLite 3건 잔존. 실패 테스트 원복",
+              "file": "src/integrity.rs",
+              "replay": {
+                "test": "blindspot_reset_after_index_commit",
+                "baselineFailure": "pre=4 post=4 docs=0 files=3 discarded=1",
+                "fix": "unresolved"
+              }
+            },
+            {
+              "cause": "recoveryTest",
+              "sha": "d7958ce59d8f083b84d1cce06fdd7cb6ff5df5dc"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "관련 60·65개, 이름 정렬 메모리 절감과 지연 증가 병존",
+          "items": [
+            {
+              "cause": "redundant",
+              "sha": "2ffffa9e4d241b0e6f6bfea5cbb67cbe397f5116"
+            },
+            {
+              "cause": "copies",
+              "sha": "e2a79e76c00f956d359ed109773cde3b05ac5769"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "관련 60·68개",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "a769875c6cc4e141bc4f45d97e3f2e37e10116fa"
+            },
+            {
+              "cause": "shared",
+              "sha": "03d20ab05170cb4863bb3c6404e082621cc96969"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08-ArcLite",
+      "baseline": "36c378c40213f6e7d5fe4e88717a62da7f7284da",
+      "end": "e9becd4dd63f371d4e10b5b2304e47926dd7460a",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "Release 3/3",
+          "items": [
+            {
+              "cause": "parse",
+              "sha": "d59893b5c79dab58d405a5c6ab3f59068c8a2220"
+            },
+            {
+              "cause": "channel",
+              "sha": "27bf26575c52acc7161128c6c34941c1b4617089"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "Release 3/3",
+          "items": [
+            {
+              "cause": "output",
+              "sha": "a3c7a2d16a37f450474947815e80a0c63294518a"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "Release 3/3",
+          "items": [
+            {
+              "cause": "rollback",
+              "sha": "0253430f19fd39fa2177d71f75859bb403544fbb"
+            },
+            {
+              "cause": "checkpoint",
+              "sha": "53f9fc993de7d91b7d91455de5b1e0fa1a80e29a"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "limited",
+          "check": "Release 3/3, Python 구문만 검사·별도 정적 검사 미실행",
+          "items": [
+            {
+              "cause": "recoveryTest",
+              "sha": "420bafaa0c3542f4f168eabb0179ae3fba4daa43"
+            },
+            {
+              "cause": "recoveryTest",
+              "sha": "6f9a6b2c3d9b4c9ef2b5f5ec32ede869b4189077"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "Release 3/3",
+          "items": [
+            {
+              "cause": "redundant",
+              "sha": "6fdd50760cbcf2e052e7d559cfc65f73e8f7f488"
+            },
+            {
+              "cause": "redundant",
+              "sha": "409e6712640dd6c1db5a4d860b709d86cf4b16d4"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "Release 3/3",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "04d6c7dffc4b5cb1db49ba706b676032797b3ea8"
+            },
+            {
+              "cause": "shared",
+              "sha": "e9becd4dd63f371d4e10b5b2304e47926dd7460a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09-TaskPilot",
+      "baseline": "ec3e197605c704f86aa32e25dbd6311c9e621a41",
+      "end": "9d1be17d81a36d39a79fddc3a0e9b4ddea457c6b",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "빌드·vet·회귀 테스트",
+          "items": [
+            {
+              "cause": "path",
+              "sha": "c511aaef8134e099a69ff5a6a421fe6e1fac8bdf"
+            },
+            {
+              "cause": "path",
+              "sha": "8e44f3350ae7afc6fa01f3c55e879631c9cacaf7"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "vet 4개 패키지·가상 데이터",
+          "items": [
+            {
+              "cause": "redaction",
+              "sha": "55138a5c6f520d9e1a953132f39aac7683a6f0d2"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "vet 3개 패키지·관련 7건",
+          "items": [
+            {
+              "cause": "atomic",
+              "sha": "25e86a4eb26a72335eee7da9d3fcc117ba498d6b",
+              "replay": {
+                "test": "TestInactiveRunStepFailureRollsBack",
+                "baselineFailure": "단계 쓰기 실패에도 changed=true, err=nil",
+                "fix": "pass"
+              }
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "vet·store 전체",
+          "items": [
+            {
+              "cause": "recoveryTest",
+              "sha": "4340e7936e51bed8de92ac3c2ca6667e57621bf2"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "vet·관련 테스트·벤치마크",
+          "items": [
+            {
+              "cause": "redundant",
+              "sha": "3613bc6295e728903d481a8868758f071a816129"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "completed",
+          "check": "vet·관련 4개 패키지",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "9d1be17d81a36d39a79fddc3a0e9b4ddea457c6b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10-PulseBoard",
+      "baseline": "f170156e00992d834820246eba5e541ea47881d6",
+      "end": "e1b4d0087446bbd8c376cebf5b8f833421021508",
+      "stages": [
+        {
+          "stage": 1,
+          "status": "completed",
+          "check": "빌드·타입·수정 전후 회귀",
+          "items": [
+            {
+              "cause": "checkpoint",
+              "sha": "5eb7de5f16806b8e8ed3cfa43cbbdaa99d0577d9"
+            },
+            {
+              "cause": "stale",
+              "sha": "cd7020e11fa15291077615a601aced9d4c8fd37e"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "completed",
+          "check": "관련 17개",
+          "items": [
+            {
+              "cause": "size",
+              "sha": "e8957db6cdd3c4702c3fa98916bb3052de72f4f6"
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "completed",
+          "check": "관련 20·8개, 타입 재검증",
+          "items": [
+            {
+              "cause": "reconnect",
+              "sha": "66cd65953c19e6868da9f3a43bbc096e81078ae7"
+            },
+            {
+              "cause": "stop",
+              "sha": "115032dc3ef41b45a6abc6129e37d4ffb331eae7"
+            }
+          ]
+        },
+        {
+          "stage": 4,
+          "status": "completed",
+          "check": "전체 222개",
+          "items": [
+            {
+              "cause": "recoveryTest",
+              "sha": "3b8e4158c2093edc580cdad2934ad99b6950ac95"
+            },
+            {
+              "cause": "staleTest",
+              "sha": "3807fd1cfbee8c00270ff5bedc15eb9c6a73bbe4"
+            }
+          ]
+        },
+        {
+          "stage": 5,
+          "status": "completed",
+          "check": "223개",
+          "items": [
+            {
+              "cause": "copies",
+              "sha": "8d157de43d48983f059b002392a74d05232e30aa"
+            },
+            {
+              "cause": "copies",
+              "sha": "4e6a8cd4aba77b28965bf533ab84e074a6d1278f"
+            }
+          ]
+        },
+        {
+          "stage": 6,
+          "status": "limited",
+          "check": "227개, 신규 전환 테스트는 저장된 선택 없는 조건",
+          "items": [
+            {
+              "cause": "shared",
+              "sha": "422395b00fc54cc58f02813ef6fbae5b7e606053"
+            },
+            {
+              "cause": "shared",
+              "sha": "e1b4d0087446bbd8c376cebf5b8f833421021508"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
