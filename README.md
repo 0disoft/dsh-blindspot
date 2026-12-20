@@ -4,7 +4,32 @@ DeepSeek 4.1 Flash 1214가 코드 작성 중 반복해서 놓치는 부분을 �
 
 여러 프로젝트의 초기 구현과 검증된 수정 내역을 비교해 반복되는 실수와 발생 조건을 정리하고, 이를 플러그인의 개발 지침에 반영합니다.
 
-## v0.1.0 · 실험 데이터 분석
+## v0.2.0 · 예방 규칙 선택
+
+Node.js 22.18 이상에서 의존성 설치 없이 실행합니다. 작업 설명에 맞는 한국어 지침만 표준 출력으로 보냅니다. 선택되지 않으면 출력은 0바이트입니다. 모델 호출이나 DSH 프로필 변경은 없습니다.
+
+```powershell
+node tools/rules.mjs --task '폴더를 스캔하고 사라진 파일을 삭제해'
+node tools/rules.mjs --task '작업 큐 재할당 후 이전 시도의 완료 처리 구현'
+node tools/rules.mjs --signals db coupled
+node tools/rules.mjs --static
+```
+
+[규칙 원본](rules/core.json)에는 문구, 적용·제외 신호, 우선순위, 사건 ID, 양성·음성 예시가 있습니다. [정적 대조군 예시](examples/AGENTS.md.example)는 승인된 세 지침 전체를 같은 문구로 담습니다. 기존 AGENTS.md는 자동으로 편집하지 않습니다.
+
+| 순위 | 규칙 | 모두 필요한 신호 | 제외 신호 | 원본 실패 → 수정 통과 |
+|---|---|---|---|---|
+| 1 | missing · 실패와 부재 | lookup + effect | preview, irrelevant | 01-S3-1, 02-S3-3, 07-S3-1 |
+| 2 | atomic · 한 DB의 연관 쓰기 | db + coupled | distributed, preview, irrelevant | 02-S1-1, 09-S3-1 |
+| 3 | stale · 지연된 요청과 최신 상태 | asyncState + ordering | independent, irrelevant | 02-S1-3, 03-S1-1 |
+
+**선택 방식** [detectSignals](src/select.mjs)는 한·영 키워드를 찾습니다. 코드 블록, 백틱 안의 단어, 슬래시가 포함된 경로 형태의 단어는 제외합니다. [selectRules](src/select.mjs)는 규칙별 제외 조건을 우선하고, 승인된 규칙을 우선순위에 따라 최대 2개 선택합니다. [render](src/render.mjs)는 선택된 지침만 조립합니다. 정적 대조군은 개수 제한 없이 동일한 렌더러를 씁니다.
+
+키워드 방식은 문장 간 관계나 부정문 전체를 이해하지 못합니다. 혼합 요청의 한 절에서 발견한 제외 조건이 다른 절에도 적용될 수 있습니다. 자동 추출이 맞지 않을 때는 위 표의 신호를 직접 지정할 수 있습니다. 알 수 없는 신호는 오류로 처리합니다. 현재 버전은 작업 설명만 읽고 소스나 파일 경로로 프로젝트의 의도를 추론하지 않습니다.
+
+**승인 기준** 서로 다른 두 프로젝트에서 같은 원인군의 최초 실패 및 수정 후 통과가 확인되고, 규칙별 적용 예시 2개와 제외 예시 2개를 테스트해야 합니다. 이 조건은 npm test에서 검사합니다. 승인 상태는 실험에 사용할 수 있다는 뜻이며 예방 효과의 실측은 별도 단계입니다. 원래 후보였던 재시도·체크포인트 복구는 같은 조건을 충족할 때까지 보류합니다. 모델 판별과 호스트 연결은 v0.3 범위입니다.
+
+## v0.1 기반 · 실험 데이터 분석
 
 첫 회차의 10개 저장소, 60개 단계 보고, 111개 커밋과 무커밋 사건 1건을 다룹니다. 런타임 플러그인 설치나 지침 주입은 아직 제공하지 않습니다.
 
@@ -55,7 +80,10 @@ PowerShell 7, Git, tar, 각 언어 도구와 미리 캐시한 의존성이 필�
 
 ```powershell
 pwsh -NoProfile -File replay/verify.ps1 -Root $root -Suite go
+pwsh -NoProfile -File replay/verify.ps1 -Root $root -Suite teamforge
 pwsh -NoProfile -File replay/verify.ps1 -Root $root -Suite quickindex
 ```
+
+TeamForge는 Node.js 26.15.1과 npm 오프라인 캐시, 임시 내장 PostgreSQL에서 검증했습니다. 수정본의 enterprise.test.ts를 원본에 이식할 때 markJobSucceeded 호출 두 곳만 예전 인자 형식인 job.id로 변환합니다. 단언과 제품 코드는 보존합니다.
 
 원본은 지정된 실패가 실제 발생해야 검증을 통과합니다. 수정본은 같은 테스트가 통과해야 합니다. 07-S4-1은 원본 실패만 확인합니다. 검증 실패 시 인덱스를 자동으로 바꾸지 않습니다. 이번 회차의 정확한 개수와 선형 이력 검사는 의도적으로 고정했습니다. 새 회차는 기존 기준점을 보관하고 별도 자료로 시작하세요.

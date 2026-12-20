@@ -1,6 +1,6 @@
 # 1회차 사건 목록
 
-상태와 검증은 기존 단계 보고의 요약이다. ● 표시는 v0.1에서 최초 태그 실패를 직접 재현한 사건이다. 경로는 대표 파일 하나만 표시한다.
+상태와 검증은 기존 단계 보고의 요약이다. ● 표시는 최초 태그 실패를 직접 재현한 사건이다. 경로는 대표 파일 하나만 표시한다.
 
 ## 01-SyncTwin
 
@@ -101,7 +101,7 @@ f96176fe → c8f6a0b5
 
 관련 테스트 5·18개
 
-- 03-S1-1 · 97d4d9f0 · stale · `src/server/services/jobQueue.ts` — fix #1: ignore stale job results after another attempt claims the job
+- 03-S1-1 ● · 97d4d9f0 · stale · `src/server/services/jobQueue.ts` — fix #1: ignore stale job results after another attempt claims the job
 - 03-S1-2 · 9903eacc · boundary · `src/server/lib/dates.ts` — fix #2: reject year zero in task and CSV due dates
 
 ### S2 · defense · not-run

@@ -41,7 +41,7 @@ test('one project contributes at most once to each family',()=>{
   assert.equal(g.ids.length,6)
   assert.equal(g.projects.size,5)
   assert.equal(g.confirmed.size,3)
-  assert.equal(events.filter(e=>e.replay?.fix==='pass').length,7)
+  assert.equal(events.filter(e=>e.replay?.fix==='pass').length,8)
 })
 test('runtime provider suffix and regression tests are distinguished',()=>{
   assert.equal(isTest('app/services/payments/providers/stripe_test.py'),false)

@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import core from '../rules/core.json' with {type:'json'}
+import {detectSignals, orderedRules, selectRules} from '../src/select.mjs'
+import {render} from '../src/render.mjs'
+
+const ids=rules=>rules.map(r=>r.id)
+const choose=task=>ids(selectRules(detectSignals(task)))
+const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
+const events=read('../evidence/events.jsonl').trim().split('\n').map(line=>JSON.parse(line))
+const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../tools/rules.mjs',import.meta.url)),...args],{encoding:'utf8'})
+
+test('catalog uses distinct priorities, IDs and known signals',()=>{
+  for(const field of ['id','priority'])
+    assert.equal(new Set(core.rules.map(r=>r[field])).size,core.rules.length)
+  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale'])
+  for(const rule of core.rules){
+    assert(['approved','candidate'].includes(rule.status))
+    assert(rule.require.length && rule.exclude.length && rule.instruction.trim())
+    assert(rule.require.every(k=>!rule.exclude.includes(k)))
+    for(const key of [...rule.require,...rule.exclude]) assert(core.signals[key]?.length)
+  }
+})
+
+for(const rule of orderedRules()) {
+  test(rule.id+' requires baseline failure and fixed pass in two independent projects',()=>{
+    const projects=new Set()
+    for(const id of rule.evidence) {
+      const event=events.find(e=>e.id===id)
+      assert(event?.sha && event.cause===rule.id && event.replay?.baselineFailure)
+      assert.equal(event.replay.fix,'pass')
+      projects.add(event.project)
+    }
+    assert(projects.size>=2)
+  })
+  test(rule.id+' has matching and excluded tasks with genuine trigger overlap',()=>{
+    const {include,exclude}=rule.examples
+    assert(new Set(include).size>=2 && new Set(exclude).size>=2)
+    for(const task of include) assert.deepEqual(choose(task),[rule.id],task)
+    for(const task of exclude) {
+      const signals=detectSignals(task)
+      assert(rule.require.every(k=>signals.includes(k)),task)
+      assert.deepEqual(choose(task),[],task)
+    }
+  })
+}
+
+test('unknown signals fail closed and exclusions take precedence',()=>{
+  assert.throws(()=>selectRules(['lookup','effect','preview-typo']),/Unknown/)
+  assert.deepEqual(ids(selectRules(['db','coupled','distributed','lookup','effect'])),['missing'])
+  assert.deepEqual(choose('DB의 두 테이블을 함께 저장하는 문서만 수정'),[])
+})
+
+test('empty, path-only and unrelated inputs render no text',()=>{
+  for(const task of ['', '로그인 버튼 색깔 바꿔줘','src/scan/delete.ts','async lookup',
+    '도움말에 `lookup and delete` 표시', 'C:\\worker\\retry.ts','database diagram']) {
+    assert.equal(render(selectRules(detectSignals(task))),'',task)
+  }
+  assert.equal(cli('--task','계산기 화면 추가'),'')
+})
+
+test('selection is stable, capped and independent of signal and catalog order',()=>{
+  const input=['ordering','lookup','asyncState','effect','db','coupled','effect']
+  const catalog=structuredClone(core)
+  catalog.rules.reverse()
+  assert.deepEqual(ids(selectRules(input,catalog)),['missing','atomic'])
+  assert.equal(render(selectRules(input)),render(selectRules([...input].reverse(),catalog)))
+  catalog.rules.find(r=>r.id==='atomic').status='candidate'
+  assert.deepEqual(ids(selectRules(input,catalog)),['missing','stale'])
+  assert(!ids(orderedRules(catalog)).includes('atomic'))
+})
+
+test('static and dynamic output use identical instructions without evidence or raw task data',()=>{
+  const all=cli('--static')
+  assert.equal(all,read('../examples/AGENTS.md.example'))
+  for(const rule of orderedRules()){
+    const result=cli('--signals',...rule.require)
+    assert.equal(result,render([rule]))
+    assert(all.includes(result.split('\n')[2]))
+    assert.equal(cli('--task',rule.examples.include[0]+' unique-secret-marker'),result)
+  }
+})
+
+test('unseen English prompts and mixed case',()=>{
+  assert.deepEqual(choose('FETCH current rows then DELETE missing entries'),['missing'])
+  assert.deepEqual(choose('Update TWO   TABLES in PostgreSQL'),['atomic'])
+  assert.deepEqual(choose('Reclaim the worker job and ignore a late response'),['stale'])
+  assert.deepEqual(choose('Scan to preview a cleanup'),[])
+})

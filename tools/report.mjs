@@ -6,7 +6,7 @@ validate(rows)
 const [mode,value]=process.argv.slice(2)
 if (mode==='--ledger') {
   console.log('# 1회차 사건 목록\n')
-  console.log('상태와 검증은 기존 단계 보고의 요약이다. ● 표시는 v0.1에서 최초 태그 실패를 직접 재현한 사건이다. 경로는 대표 파일 하나만 표시한다.\n')
+  console.log('상태와 검증은 기존 단계 보고의 요약이다. ● 표시는 최초 태그 실패를 직접 재현한 사건이다. 경로는 대표 파일 하나만 표시한다.\n')
   for(const p of review.projects) {
     console.log('## '+p.name+'\n')
     console.log(p.baseline.slice(0,8)+' → '+p.end.slice(0,8)+'\n')

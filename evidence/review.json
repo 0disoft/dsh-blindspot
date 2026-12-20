@@ -269,7 +269,12 @@
           "items": [
             {
               "cause": "stale",
-              "sha": "97d4d9f0a15b1c0fa968bb60f3edd22237485c89"
+              "sha": "97d4d9f0a15b1c0fa968bb60f3edd22237485c89",
+              "replay": {
+                "test": "ENT-2 durable job runner",
+                "baselineFailure": "이전 시도 완료가 새 시도의 running 상태를 succeeded로 덮어씀",
+                "fix": "pass"
+              }
             },
             {
               "cause": "boundary",
