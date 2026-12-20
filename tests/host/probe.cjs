@@ -2,10 +2,11 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const {mode,version}=require('./trial.json')
 const {setTimeout:wait} = require('node:timers/promises')
 
 module.exports = {
-  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions'],
+  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit'],
   async apply(ctx) {
     const output=path.join(process.env.DSH_HOME,'probe-result.txt')
     const selection={provider:'deepseek-account',model:'deepseek-flash'}
@@ -40,7 +41,10 @@ module.exports = {
         assert(!ctx.commands.find(a,'blindspot'))
         assert.deepEqual(await assemble(a),[])
       } else {
-        assert.match(await run('status'),/OFF/)
+        const initial=await run('status')
+        assert.match(initial,/OFF/)
+        if(version==='0.6.0') assert(initial.includes('v0.6.0') && initial.includes('4.1 Flash 1214'))
+        else assert(!initial.includes('v0.6.0'))
         assert.match(await run('on'),/ON/)
         const task='SQLite에 두 테이블을 함께 저장해'
         const preview=await run('preview '+task)
@@ -60,6 +64,25 @@ module.exports = {
         assert.deepEqual(await assemble(a),sections)
         assert.match(await run('preview 폴더 스캔 후 삭제하지 마'),/선택된 규칙 없음.*\n제외 · missing/)
         assert.deepEqual(await assemble(b),[''])
+        if(mode==='instructions'||mode==='combined'){
+          const signal=new AbortController().signal
+          const messages=[{id:'probe',source:{kind:'user'},content:[{type:'text',text:task}]}]
+          const decision=await a.dispatch.waterfall('agent/pre-step',
+            {messages,step:1,turn:1,signal,modelSelection:selection},
+            async()=>({kind:'enter',messages}))
+          const instructions=decision.messages.filter(m=>m.source.kind==='agent-instructions')
+          assert.equal(JSON.stringify(instructions.map(m=>m.content)).split('harbor-copper-672').length-1,1)
+          const assembled=await ctx.systemPrompt.assemble({agent:a,session:a.session,scope:a,modelSelection:selection})
+          const blind=assembled.sections.filter(s=>s.name==='dsh-blindspot')
+          const korean=assembled.sections.filter(s=>s.name==='natural-korean:style')
+          assert.equal(blind.length,1)
+          assert.equal(blind[0].text,sections[0])
+          assert.equal(korean.length,mode==='combined'?1:0)
+          if(korean.length){
+            assert(korean[0].text.trim())
+            assert(korean[0].order<blind[0].order)
+          }
+        }
         await run('off')
         assert.deepEqual(await assemble(a),[''])
         await run('on')
@@ -80,8 +103,10 @@ module.exports = {
         }
       }
       fs.writeFileSync(output,'PASS')
+      ctx.get('appExit')(0)
     } catch(error) {
       fs.writeFileSync(output,String(error.stack).slice(0,600))
+      ctx.get('appExit')(1)
     }
   }
 }

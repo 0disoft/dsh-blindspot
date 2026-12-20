@@ -1,5 +1,8 @@
 import { planTask } from '../select.mjs'
 import { render } from '../render.mjs'
+import manifest from '../../rules/manifest.json' with {type:'json'}
+import core from '../../rules/core.json' with {type:'json'}
+import pkg from '../../package.json' with {type:'json'}
 
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
@@ -10,14 +13,21 @@ const reasons = {
   stale: '지연된 결과와 최신 상태의 경합'
 }
 
+// DSH checks engines.dsh against the running host before importing the plugin.
+export function compatible(info=manifest) {
+  return info?.schema===1 && info.plugin===pkg.version && info.catalogSchema===core.version &&
+    info.host===pkg.engines.dsh && info.target?.provider==='deepseek-account' &&
+    info.target.model==='deepseek-flash' && info.target.build==='4.1 Flash 1214'
+}
+
 export function supports(selection) {
-  return selection?.provider === 'deepseek-account' && selection.model === 'deepseek-flash'
+  return compatible() && selection?.provider===manifest.target.provider && selection.model===manifest.target.model
 }
 
 const response = (text, kind='success') => ({kind,text})
 
 export function mount(ctx) {
-  if (active.has(ctx)) return () => {}
+  if (!compatible() || active.has(ctx)) return () => {}
   const enabled = new WeakSet()
   const current = new WeakMap()
   const last = new WeakMap()
@@ -57,7 +67,10 @@ export function mount(ctx) {
       }
       if (action==='on') enabled.add(agent)
       const status = enabled.has(agent) ? 'Blindspot ON' : 'Blindspot OFF'
-      if (action==='status' || action==='on') return response(status+' · '+hint)
+      if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
+        '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+
+        '\n규칙 '+manifest.rules+' · 근거 '+manifest.evidence+'\n'+hint)
+      if (action==='on') return response(status+' · '+hint)
       if (action!=='preview') return response(hint,'error')
       const {selected,excluded} = task ? planTask(task) : last.get(agent) ?? {selected:[],excluded:[]}
       const skipped = excluded.map(r=>'\n제외 · '+r.id+' — '+r.detail).join('')

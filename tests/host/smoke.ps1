@@ -1,15 +1,27 @@
 #requires -Version 7.0
-param([Parameter(Mandatory)][string] $Package)
+param([Parameter(Mandatory)][string] $Package, [string] $Previous, [switch] $WithNaturalKorean)
 $ErrorActionPreference='Stop'
 $archive=(Resolve-Path -LiteralPath $Package).Path
+if ($Previous) { $Previous=(Resolve-Path -LiteralPath $Previous).Path }
 $oldHome=$env:DSH_HOME
 $oldRemoved=$env:BLINDSPOT_REMOVED
 $oldCI=$env:CI
 $work=New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('blindspot-dsh-'+[guid]::NewGuid()))
 $profileDir=Join-Path $work.FullName 'profiles/headless'
+function Install-Archive([string] $File) {
+    if (Test-Path "$profileDir/cordis.patch.yml") { '[]' | Set-Content "$profileDir/cordis.patch.yml" }
+    dsh plugin --profile headless add $File --offline --ignore-scripts
+    if ($LASTEXITCODE) { throw "Failed to install $File" }
+}
 function Invoke-HostProbe([string] $Mode) {
     $probe=Join-Path $profileDir 'node_modules/blindspot-probe'
+    $version=if ($Mode -in 'previous','rollback') { '0.5.0' } else { '0.6.0' }
+    if ($Mode -notin 'removed','incompatible') {
+        $installed=Get-Content -Raw "$profileDir/node_modules/dsh-blindspot/package.json" | ConvertFrom-Json
+        if ($installed.version -ne $version) { throw "Unexpected package version for $Mode" }
+    }
     New-Item -ItemType Directory -Path $probe -Force | Out-Null
+    @{mode=$Mode;version=$version} | ConvertTo-Json | Set-Content "$probe/trial.json"
     Copy-Item -LiteralPath "$PSScriptRoot/probe.cjs" -Destination "$probe/index.js"
     Copy-Item -LiteralPath "$PSScriptRoot/../../eval/cases/tasks.json" -Destination "$probe/tasks.json"
     Copy-Item -LiteralPath "$PSScriptRoot/../../examples/AGENTS.md.example" -Destination "$probe/static.md"
@@ -24,10 +36,13 @@ function Invoke-HostProbe([string] $Mode) {
     }
     $overlay+=@('    - id: blindspot-probe','      name: blindspot-probe','      config: {}')
     $overlay | Set-Content "$profileDir/cordis.patch.yml"
-    $env:BLINDSPOT_REMOVED=if ($Mode -eq 'removed') {'1'} else {'0'}
+    $env:BLINDSPOT_REMOVED=if ($Mode -in 'removed','incompatible') {'1'} else {'0'}
     $output=Join-Path $work.FullName 'probe-result.txt'
     'NOT RUN' | Set-Content $output
-    dsh --profile headless probe-only *> "$work/host.log"
+    Push-Location $work.FullName
+    try {
+        dsh --profile headless probe-only *> "$work/host.log"
+    } finally { Pop-Location }
     $result=Get-Content -Raw $output
     if ($LASTEXITCODE -or $result -ne 'PASS') { throw "$Mode failed in $work ($result)" }
     Write-Host "$Mode PASS"
@@ -36,15 +51,50 @@ try {
     $env:CI='true'
     $env:DSH_HOME=$work.FullName
     if ((dsh --version) -ne '0.3.0-rc.4') { throw 'This test uses DSH 0.3.0-rc.4' }
-    dsh plugin --profile headless add $archive --offline --ignore-scripts
-    if ($LASTEXITCODE) { throw 'install failed' }
+    Install-Archive $archive
     Invoke-HostProbe 'install'
     Invoke-HostProbe 'restart'
     Invoke-HostProbe 'duplicate'
+    if ($Previous) {
+        Install-Archive $Previous
+        Invoke-HostProbe 'previous'
+        Install-Archive $archive
+        Invoke-HostProbe 'upgrade'
+        Install-Archive $Previous
+        Invoke-HostProbe 'rollback'
+        Install-Archive $archive
+        Invoke-HostProbe 'restore'
+    }
+    'Blindspot test marker: harbor-copper-672' | Set-Content "$work/AGENTS.md"
+    Invoke-HostProbe 'instructions'
+    if ($WithNaturalKorean) {
+        '[]' | Set-Content "$profileDir/cordis.patch.yml"
+        dsh plugin --profile headless add dsh-natural-korean@1.64.0 --ignore-scripts
+        if ($LASTEXITCODE) { throw 'Natural Korean installation failed' }
+        Invoke-HostProbe 'combined'
+    }
     '[]' | Set-Content "$profileDir/cordis.patch.yml"
     dsh plugin --profile headless remove dsh-blindspot
     if ($LASTEXITCODE) { throw 'remove failed' }
     Invoke-HostProbe 'removed'
+    # Only edit a fresh copy. Never modify package-manager hard links.
+    $fixture=New-Item -ItemType Directory -Path "$work/fixture"
+    tar -xf $archive -C $fixture
+    if ($LASTEXITCODE) { throw 'Cannot unpack fixture' }
+    $metadata=Get-Content -Raw "$fixture/package/package.json" | ConvertFrom-Json
+    $metadata.engines.dsh='999.0.0'
+    $metadata | ConvertTo-Json -Depth 10 | Set-Content "$fixture/package/package.json"
+    $manifest=Get-Content -Raw "$fixture/package/rules/manifest.json" | ConvertFrom-Json
+    $manifest.host='999.0.0'
+    $manifest | ConvertTo-Json -Depth 10 | Set-Content "$fixture/package/rules/manifest.json"
+    tar -czf "$fixture/unsupported.tgz" -C $fixture package
+    if ($LASTEXITCODE) { throw 'Cannot pack fixture' }
+    '[]' | Set-Content "$profileDir/cordis.patch.yml"
+    dsh plugin --profile headless add "$fixture/unsupported.tgz" --offline --ignore-scripts *> "$fixture/install.log"
+    if ($LASTEXITCODE -and (Get-Content "$fixture/install.log" -Raw) -notmatch '999\.0\.0|engines\.dsh') {
+        throw "Unexpected fixture error: $(Get-Content "$fixture/install.log" -Tail 4)"
+    }
+    Invoke-HostProbe 'incompatible'
 } finally {
     $env:DSH_HOME=$oldHome
     $env:BLINDSPOT_REMOVED=$oldRemoved

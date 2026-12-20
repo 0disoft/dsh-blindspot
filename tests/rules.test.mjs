@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import core from '../rules/core.json' with {type:'json'}
+import cases from '../evidence/rule-cases.json' with {type:'json'}
 import {detectSignals, orderedRules, selectRules} from '../src/select.mjs'
 import {render} from '../src/render.mjs'
 
@@ -28,7 +29,7 @@ test('catalog uses distinct priorities, IDs and known signals',()=>{
 for(const rule of orderedRules()) {
   test(rule.id+' requires baseline failure and fixed pass in two independent projects',()=>{
     const projects=new Set()
-    for(const id of rule.evidence) {
+    for(const id of cases[rule.id].evidence) {
       const event=events.find(e=>e.id===id)
       assert(event?.sha && event.cause===rule.id && event.replay?.baselineFailure)
       assert.equal(event.replay.fix,'pass')
@@ -37,7 +38,7 @@ for(const rule of orderedRules()) {
     assert(projects.size>=2)
   })
   test(rule.id+' has matching and excluded tasks with genuine trigger overlap',()=>{
-    const {include,exclude}=rule.examples
+    const {include,exclude}=cases[rule.id].examples
     assert(new Set(include).size>=2 && new Set(exclude).size>=2)
     for(const task of include) assert.deepEqual(choose(task),[rule.id],task)
     for(const task of exclude) {
@@ -80,7 +81,7 @@ test('static and dynamic output use identical instructions without evidence or r
     const result=cli('--signals',...rule.require)
     assert.equal(result,render([rule]))
     assert(all.includes(result.split('\n')[2]))
-    assert.equal(cli('--task',rule.examples.include[0]+' unique-secret-marker'),result)
+    assert.equal(cli('--task',cases[rule.id].examples.include[0]+' unique-secret-marker'),result)
   }
 })
 

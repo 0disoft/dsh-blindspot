@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {compatible} from '../src/host/dsh.mjs'
+import meta from '../rules/manifest.json' with {type:'json'}
+import pkg from '../package.json' with {type:'json'}
+import core from '../rules/core.json' with {type:'json'}
+import cases from '../evidence/rule-cases.json' with {type:'json'}
+
+test('host, metadata and rule schema must agree before registration',()=>{
+  assert(compatible())
+  assert.equal(meta.host,'0.3.0-rc.4')
+  assert.equal(meta.plugin,pkg.version)
+  for(const diff of [{schema:2},{catalogSchema:0},{plugin:'0.0.1'},{host:'0.3.0'},
+    {target:null},{target:{...meta.target,provider:'other'}},{target:{...meta.target,model:'other'}}])
+    assert(!compatible({...meta,...diff}))
+})
+
+test('runtime catalog excludes research cases and answer keys',()=>{
+  assert.deepEqual(core.rules.map(r=>r.id).sort(),Object.keys(cases).sort())
+  for(const rule of core.rules){
+    assert(!Object.hasOwn(rule,'examples'))
+    assert(!Object.hasOwn(rule,'evidence'))
+  }
+  assert(!pkg.files.some(s=>/^(tests|evidence|eval|bench|tools|replay)\//.test(s)))
+  assert(pkg.files.includes('rules/manifest.json'))
+  assert(pkg.files.includes('rules/core.json'))
+})

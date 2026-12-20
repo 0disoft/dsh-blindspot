@@ -1,9 +1,9 @@
 {
   "name": "dsh-blindspot",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "DeepSeek Flash 1214 작업별 예방 지침",
   "main": "./src/index.mjs",
-  "files": ["src", "rules/core.json", "cordis.patch.yml"],
+  "files": ["src/index.mjs", "src/host/dsh.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "private": true,
   "type": "module",
@@ -18,6 +18,7 @@
     "report": "node tools/report.mjs",
     "rules": "node tools/rules.mjs",
     "eval": "node eval/cli.mjs",
-    "bench": "node bench/select.mjs"
+    "bench": "node bench/select.mjs",
+    "release": "node tools/release.mjs"
   }
 }
