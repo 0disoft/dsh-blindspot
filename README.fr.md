@@ -1,0 +1,53 @@
+# Blindspot · v0.7.0
+
+[English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
+
+Blindspot ajoute à DeepSeek Harness de courtes consignes adaptées à la tâche. Il aide DeepSeek 4.1 Flash 1214 à distinguer un échec de lecture d’un résultat vide, à regrouper les écritures liées et à préserver l’état actuel face aux réponses tardives.
+
+## Installation
+
+Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un dossier permanent, ouvrez PowerShell dans ce dossier et remplacez `desktop` par le nom de votre profil. Pour compiler les sources, lancez `npm run release` dans le dépôt puis ouvrez `dist`.
+
+```powershell
+$targetProfile = 'desktop'
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
+```
+
+Redémarrez DSH et sélectionnez `deepseek-account/deepseek-flash`. Cet alias a été vérifié pour la version 1214. Si le fournisseur modifie le modèle associé, le module ne le détecte pas automatiquement.
+
+## Exemple
+
+```text
+/blindspot lang fr
+/blindspot preview Enregistre les commandes et les paiements dans deux tables PostgreSQL
+```
+
+L’aperçu explique le choix de la règle `atomic` sans modifier l’état du module. Utilisez `/blindspot on` pour l’activer dans la session en cours et `/blindspot preview` pour voir la dernière sélection et les exclusions. `/blindspot status` affiche les versions et `/blindspot off` désactive le module.
+
+## Langue
+
+Choisissez la langue de la session avec `/blindspot lang fr`. Le mode `auto` consulte les préférences de DSH puis les variables d’environnement. L’anglais est la langue de repli. La CLI des règles accepte `--lang`.
+
+`en` · `ko` · `zh-Hans` · `hi` · `es` · `fr` · `auto`
+
+```powershell
+node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements dans deux tables PostgreSQL"
+```
+
+## Mise à jour, retour en arrière et suppression
+
+Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
+
+```powershell
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.6.0.tgz').Path
+dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
+```
+
+```powershell
+dsh plugin --profile $targetProfile remove dsh-blindspot
+```
+
+## Limites
+
+Chaque requête reçoit au plus deux consignes et 256 caractères au total. La détection par mots-clés peut mal interpréter le contexte. Le module ne conserve pas les demandes originales et ne lance aucun appel supplémentaire au modèle. Les consignes sont comptées dans l’entrée. Évitez de les répéter dans `AGENTS.md`. L’effet sur la qualité du code reste à mesurer.

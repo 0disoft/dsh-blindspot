@@ -1,17 +1,14 @@
 import { planTask } from '../select.mjs'
 import { render } from '../render.mjs'
+import {languages,matchLocale,translate} from '../i18n.mjs'
+import {resolveLocale} from './locale.mjs'
 import manifest from '../../rules/manifest.json' with {type:'json'}
 import core from '../../rules/core.json' with {type:'json'}
 import pkg from '../../package.json' with {type:'json'}
 
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
-const hint = '/blindspot on | off | preview [작업 설명] | status'
-const reasons = {
-  missing: '조회 결과로 상태 변경 또는 판정',
-  atomic: '같은 DB의 연관 쓰기',
-  stale: '지연된 결과와 최신 상태의 경합'
-}
+const hint=t=>'/blindspot on | off | preview ['+t.task+'] | status | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -31,6 +28,10 @@ export function mount(ctx) {
   const enabled = new WeakSet()
   const current = new WeakMap()
   const last = new WeakMap()
+  const defaults=resolveLocale()
+  const overrides=new WeakMap()
+  const language=agent=>overrides.get(agent)??defaults
+  const ui=translate(defaults)
 
   function claim({agent,message}) {
     if (!enabled.has(agent)) return
@@ -41,7 +42,7 @@ export function mount(ctx) {
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
-      const decision = planTask(text)
+      const decision = planTask(text,undefined,language(agent))
       current.set(agent,decision.selected)
       last.set(agent,decision)
     } catch { current.delete(agent) }
@@ -54,30 +55,39 @@ export function mount(ctx) {
   }
 
   function command({agent,rawInput=''}) {
+    const t=translate(language(agent))
     try {
       const [,action,task=''] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
-      if (action!=='preview' && task) return response(hint,'error')
+      if (action==='lang') {
+        if(task==='auto') overrides.delete(agent)
+        else if(matchLocale(task)) overrides.set(agent,matchLocale(task))
+        else if(task) return response(hint(t),'error')
+        const locale=language(agent)
+        if(task) { last.delete(agent); current.delete(agent) }
+        return response(translate(locale).language+' · '+locale)
+      }
+      if (action!=='preview' && task) return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
       }
       if (!supports(agent.model.current())) {
         disable(agent)
-        return response('Blindspot OFF · 지원 모델은 deepseek-account/deepseek-flash입니다.')
+        return response('Blindspot OFF · '+t.supported+' · '+manifest.target.provider+'/'+manifest.target.model)
       }
       if (action==='on') enabled.add(agent)
       const status = enabled.has(agent) ? 'Blindspot ON' : 'Blindspot OFF'
       if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+
-        '\n규칙 '+manifest.rules+' · 근거 '+manifest.evidence+'\n'+hint)
-      if (action==='on') return response(status+' · '+hint)
-      if (action!=='preview') return response(hint,'error')
-      const {selected,excluded} = task ? planTask(task) : last.get(agent) ?? {selected:[],excluded:[]}
-      const skipped = excluded.map(r=>'\n제외 · '+r.id+' — '+r.detail).join('')
-      if (!selected.length) return response(status+' · 선택된 규칙 없음'+skipped)
-      const why = selected.map(r=>r.id+' — '+reasons[r.id]).join('\n')
-      return response(status+' · 미리보기\n'+why+skipped+'\n\n'+render(selected))
-    } catch { return response('Blindspot 상태를 확인하지 못했습니다.','error') }
+        '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+'\n'+hint(t))
+      if (action==='on') return response(status+' · '+hint(t))
+      if (action!=='preview') return response(hint(t),'error')
+      const {selected,excluded} = task ? planTask(task,undefined,language(agent)) : last.get(agent) ?? {selected:[],excluded:[]}
+      const skipped = excluded.map(r=>'\n'+t.excluded+' · '+r.id+' — '+r.detail).join('')
+      if (!selected.length) return response(status+' · '+t.none+skipped)
+      const why = selected.map(r=>r.id+' — '+t[r.id]).join('\n')
+      return response(status+' · '+t.preview+'\n'+why+skipped+'\n\n'+render(selected,language(agent)))
+    } catch { return response('Blindspot · '+t.error,'error') }
   }
 
   const dispose = []
@@ -97,10 +107,10 @@ export function mount(ctx) {
     dispose.push(ctx.on('agent/status',({agent,status})=>{
       if (status==='idle') current.delete(agent)
     }))
-    dispose.push(ctx.on('agent/disposed',({agent})=>disable(agent)))
+    dispose.push(ctx.on('agent/disposed',({agent})=>{disable(agent);overrides.delete(agent)}))
     dispose.push(ctx.commands.register({
-      name:'blindspot', definitionId:SECTION, description:'Flash 1214 예방 지침',
-      input:{hint}, recordInput:false, handler:command
+      name:'blindspot', definitionId:SECTION, description:ui.description,
+      input:{hint:hint(ui)}, recordInput:false, handler:command
     }))
     dispose.push(ctx.systemPrompt.section({
       name:SECTION, interpolate:false,
@@ -114,13 +124,13 @@ export function mount(ctx) {
             if (modelSelection) disable(agent)
             return ''
           }
-          return render(current.get(agent) ?? [])
+          return render(current.get(agent) ?? [],language(agent))
         } catch { return '' }
       }
     }))
   } catch {
     close()
-    console.warn('Blindspot registration skipped')
+    console.warn('Blindspot · '+ui.skipped)
   }
   return close
 }

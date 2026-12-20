@@ -1,4 +1,7 @@
-export function render(rules) {
+import {translate} from './i18n.mjs'
+
+export function render(rules,locale='ko') {
   if (!rules.length) return ''
-  return ['## 구현 시 확인할 사항','',...rules.map(r=>'- '+r.instruction),''].join('\n')
+  const t=translate(locale)
+  return ['## '+t.title,'',...rules.map(r=>'- '+(t[r.id+'Text']??r.instruction)),''].join('\n')
 }

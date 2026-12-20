@@ -12,7 +12,7 @@ const ids=rules=>rules.map(r=>r.id)
 const choose=task=>ids(selectRules(detectSignals(task)))
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const events=read('../evidence/events.jsonl').trim().split('\n').map(line=>JSON.parse(line))
-const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../tools/rules.mjs',import.meta.url)),...args],{encoding:'utf8'})
+const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../tools/rules.mjs',import.meta.url)),'--lang','ko',...args],{encoding:'utf8'})
 
 test('catalog uses distinct priorities, IDs and known signals',()=>{
   for(const field of ['id','priority'])
@@ -50,7 +50,7 @@ for(const rule of orderedRules()) {
 }
 
 test('unknown signals fail closed and exclusions take precedence',()=>{
-  assert.throws(()=>selectRules(['lookup','effect','preview-typo']),/Unknown/)
+  assert.throws(()=>selectRules(['lookup','effect','preview-typo']),/preview-typo/)
   assert.deepEqual(ids(selectRules(['db','coupled','distributed','lookup','effect'])),['missing'])
   assert.deepEqual(choose('DB의 두 테이블을 함께 저장하는 문서만 수정'),[])
 })

@@ -43,8 +43,13 @@ module.exports = {
       } else {
         const initial=await run('status')
         assert.match(initial,/OFF/)
-        if(version==='0.6.0') assert(initial.includes('v0.6.0') && initial.includes('4.1 Flash 1214'))
-        else assert(!initial.includes('v0.6.0'))
+        assert(initial.includes('v'+version) && initial.includes('4.1 Flash 1214'))
+        if(version==='0.7.0'){
+          for(const [tag,title] of Object.entries({en:'Implementation checks',es:'Comprobaciones',fr:'Points à vérifier',hi:'कार्यान्वयन की जाँच','zh-Hans':'实现时要检查的事项',ko:'구현 시 확인할 사항'})){
+            assert((await run('lang '+tag)).endsWith(tag))
+            assert((await run('preview SQLite에 두 테이블을 함께 저장해')).includes('## '+title))
+          }
+        }
         assert.match(await run('on'),/ON/)
         const task='SQLite에 두 테이블을 함께 저장해'
         const preview=await run('preview '+task)
@@ -93,6 +98,7 @@ module.exports = {
           .replaceAll('\r\n','\n').trim().split('\n').slice(2)
         for(const task of require('./tasks.json')){
           const agent=await create()
+          if(version==='0.7.0') await ctx.commands.execute(agent,'/blindspot lang ko',[],new AbortController().signal)
           const result=await ctx.commands.execute(agent,'/blindspot on',[],new AbortController().signal)
           assert.equal(result.result.kind,'success')
           agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,

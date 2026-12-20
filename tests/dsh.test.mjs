@@ -6,7 +6,24 @@ import {mount, supports} from '../src/host/dsh.mjs'
 const flash={provider:'deepseek-account',model:'deepseek-flash'}
 const other={...flash,model:'deepseek-pro'}
 const agent=()=>({model:{current:()=>flash}})
+process.env.LC_ALL='ko_KR.UTF-8'
+delete process.env.DSH_HOME
+delete process.env.DSH_PROFILE_DIR
 const task='파일을 스캔해서 사라진 항목을 삭제해'
+
+test('language override is scoped to one session and updates the injected text',()=>{
+  const f=fixture(),a=agent(),b=agent()
+  f.run(a,'on')
+  f.run(b,'on')
+  assert.match(f.run(a,'lang fr-CA'),/Langue · fr/)
+  f.claim(a,task)
+  f.claim(b,task)
+  assert.match(f.render(a),/Points à vérifier/)
+  assert.match(f.render(b),/구현 시 확인/)
+  assert(f.run(a,'preview').endsWith(f.render(a)))
+  assert.match(f.run(a,'lang auto'),/언어 · ko/)
+  assert.equal(f.render(a),'')
+})
 
 test('preview explains suppressed candidates without sending diagnostics to the model',()=>{
   const f=fixture(),a=agent()

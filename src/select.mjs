@@ -1,5 +1,6 @@
 import core from '../rules/core.json' with { type: 'json' }
 import {render} from './render.mjs'
+import {translate} from './i18n.mjs'
 
 const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim()
 const patterns = Object.entries(core.signals).map(([key,terms]) => [
@@ -30,38 +31,26 @@ export function orderedRules(catalog=core) {
     .sort((a,b)=>a.priority-b.priority || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0))
 }
 
-export function selectRules(signals, catalog=core) {
+export function selectRules(signals, catalog=core, locale='ko') {
   if (!Array.isArray(signals)) throw new TypeError('expected an array of signals')
   const seen=new Set(signals)
   for (const name of seen) {
     if (typeof name!=='string' || !Object.hasOwn(catalog.signals,name))
-      throw new Error('Unknown signal: '+String(name))
+      throw new Error(translate(locale).unknown+' ('+String(name)+')')
   }
-  return decide([seen],catalog).selected
+  return decide([seen],catalog,locale).selected
 }
 
-const exclusions={
-  irrelevant:'문서·표현만 변경',
-  preview:'읽기 전용 또는 미리보기',
-  distributed:'외부 서비스 또는 여러 DB에 걸친 작업',
-  independent:'순서와 무관한 작업',
-  noWrite:'연관된 쓰기 동작이 없음',
-  negated:'요청에서 해당 동작을 제외함',
-  metric:'순서 처리 없이 통계만 표시',
-  conflict:'우선순위가 높은 지침과 충돌',
-  duplicate:'같은 문구가 이미 선택됨',
-  limit:'최대 두 개 제한',
-  length:'삽입 길이 제한'
-}
-const write=/(저장|기록|갱신|수정|삽입|추가|삭제|변경|동기화|쓰기|업데이트|이체|\b(?:insert|update|write|save|delete|commit|transfer)\b)/u
+const write=/(저장|기록|갱신|수정|삽입|추가|삭제|변경|동기화|쓰기|업데이트|이체|保存|写入|更新|删除|插入|सहेज|लिख|अपडेट|हटाएँ|guardar?|actualiza|escrib|insertar|enregistr|écri|mettre à jour|mets à jour|modifi|\b(?:insert|update|write|save|delete|commit|transfer)\b)/u
 const negative=/(?:삭제|저장|기록|갱신|쓰기|변경|덮어쓰기|정리|수정|동기화|재시도|재할당)(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)|\b(?:do not|don't|never|without)\s+(?:delete|update|write|save|retry|sync|overwrite|deleting|writing|saving)\b/gu
-const metrics=/(?:횟수|지연\s*시간|통계|차트|평균|latency|retry count|statistics)/u
-const stateChange=/(?:재할당|순서 역전|응답|완료 처리|결과 반영|reclaim|late response|out.of.order)/u
+const localNegative=/不(?:要|应)?(?:删除|保存|重试|更新|覆盖)|禁止(?:删除|保存|更新)|(?:हटाएँ|हटाना|हटाओ|सहेजें|सहेजो|लिखें) मत|(?:न|मत) (?:हटाएँ|हटाओ|सहेजें|सहेजो|लिखें)|\b(?:no |sin )(?:borr\w*|elimin\w*|guard\w*|actualiz\w*)|\bne (?:pas )?(?:supprim\w*|enregistr\w*|modifi\w*)(?: pas)?/gu
+const metrics=/(?:횟수|지연\s*시간|통계|차트|평균|latency|retry count|statistics|统计|आँकड़े|estadísticas|statistiques)/u
+const stateChange=/(?:재할당|순서 역전|응답|완료 처리|결과 반영|reclaim|late response|out.of.order|重新分配|响应|फिर से सौंप|reasigna|réaffect)/u
 
 // Carry only the preceding clause for explicit continuations. A worker may be
 // described separately from its delayed response, as in the kiln contract.
 function contexts(task) {
-  const chunks=proseOf(task).split(/[\r\n;。！？]+|[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
+  const chunks=proseOf(task).split(/[\r\n;。！？।]+|[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
   const result=[]
   let previous='', asyncWindow=0
   for(const chunk of chunks){
@@ -77,7 +66,7 @@ function contexts(task) {
       if(seen.has('ordering') && stateChange.test(text)) seen.add('asyncState')
       asyncWindow--
     }
-    const allowed=text.replace(negative,' ')
+    const allowed=text.replace(negative,' ').replace(localNegative,' ')
     if(text!==allowed){
       const after=new Set(signalsOf(allowed))
       if(!after.has('effect')) seen.add('noEffect')
@@ -102,7 +91,8 @@ function veto(rule,seen) {
 }
 
 export const MAX_CHARS=256
-function decide(groups,catalog) {
+function decide(groups,catalog,locale) {
+  const t=translate(locale)
   const selected=[], excluded=[]
   for(const rule of orderedRules(catalog)){
     let reason, relevant=false
@@ -117,14 +107,14 @@ function decide(groups,catalog) {
       if(selected.some(r=>r.instruction===rule.instruction||r.id===rule.id)) reason='duplicate'
       else if(selected.some(r=>r.conflicts?.includes(rule.id)||rule.conflicts?.includes(r.id))) reason='conflict'
       else if(selected.length>=2) reason='limit'
-      else if([...render([...selected,rule])].length>MAX_CHARS) reason='length'
+      else if([...render([...selected,rule],locale)].length>MAX_CHARS) reason='length'
     }
-    if(reason) excluded.push({id:rule.id,reason,detail:exclusions[reason]??reason})
+    if(reason) excluded.push({id:rule.id,reason,detail:t[reason==='preview'?'previewOnly':reason]??reason})
     else selected.push(rule)
   }
   return {selected,excluded}
 }
 
-export function planTask(task,catalog=core) {
-  return decide(contexts(task),catalog)
+export function planTask(task,catalog=core,locale='ko') {
+  return decide(contexts(task),catalog,locale)
 }

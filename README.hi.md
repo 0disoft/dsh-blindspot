@@ -1,0 +1,53 @@
+# Blindspot · v0.7.0
+
+[English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
+
+Blindspot काम के अनुसार DeepSeek Harness में छोटे निर्देश जोड़ता है। ये DeepSeek 4.1 Flash 1214 को विफल खोज और खाली नतीजे में अंतर करने, संबंधित डेटाबेस बदलाव एक साथ करने और पुराने जवाब से नई स्थिति को बदलने से बचने में मदद करते हैं।
+
+## इंस्टॉल करें
+
+`dsh --version` से जाँचें कि संस्करण `0.3.0-rc.4` है। पैकेज को स्थायी फ़ोल्डर में रखें और वहीं PowerShell खोलें। `desktop` की जगह अपने प्रोफ़ाइल का नाम दें। स्रोत से बनाने के लिए रिपॉज़िटरी में `npm run release` चलाएँ और `dist` फ़ोल्डर खोलें।
+
+```powershell
+$targetProfile = 'desktop'
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
+```
+
+DSH फिर से शुरू करें और `deepseek-account/deepseek-flash` चुनें। इस नाम के लिए बिल्ड 1214 की पुष्टि हुई है। यदि प्रदाता इसे बदलता है तो प्लगइन अपने आप बदलाव नहीं पहचान सकता।
+
+## उदाहरण
+
+```text
+/blindspot lang hi
+/blindspot preview PostgreSQL की दो तालिकाओं में ऑर्डर और भुगतान एक साथ सहेजें
+```
+
+पूर्वावलोकन में `atomic` चुनने की वजह दिखती है। इससे प्लगइन चालू नहीं होता। इस सत्र में `/blindspot on` से चालू करें। `/blindspot preview` से पिछला चयन और नियम छोड़ने की वजह देखें। `/blindspot status` से संस्करण देखें और `/blindspot off` से बंद करें।
+
+## भाषा
+
+इस सत्र की भाषा के लिए `/blindspot lang hi` चलाएँ। `auto` पहले DSH की पसंद और फिर परिवेश की भाषा देखता है। कोई समर्थित भाषा न मिलने पर अंग्रेज़ी का उपयोग होता है। नियमों के CLI में `--lang` दें।
+
+`en` · `ko` · `zh-Hans` · `hi` · `es` · `fr` · `auto`
+
+```powershell
+node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिकाओं में ऑर्डर और भुगतान एक साथ सहेजें"
+```
+
+## अपडेट, वापसी और हटाना
+
+पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
+
+```powershell
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.6.0.tgz').Path
+dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
+```
+
+```powershell
+dsh plugin --profile $targetProfile remove dsh-blindspot
+```
+
+## सीमाएँ
+
+हर अनुरोध में अधिकतम दो निर्देश और कुल 256 अक्षर जुड़ते हैं। कीवर्ड के आधार पर चयन में संदर्भ छूट सकता है। प्लगइन मॉडल को अलग से कॉल नहीं करता और मूल अनुरोध सहेजता नहीं है। निर्देश इनपुट में गिने जाते हैं। उन्हें `AGENTS.md` में न दोहराएँ। कोड की गुणवत्ता पर असर अभी मापा नहीं गया है।

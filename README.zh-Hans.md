@@ -1,0 +1,53 @@
+# Blindspot · v0.7.0
+
+[English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
+
+Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，帮助 DeepSeek 4.1 Flash 1214 区分查询失败和空结果、统一处理相关数据库写入，并防止迟到的响应覆盖最新状态。
+
+## 安装
+
+运行 `dsh --version` 确认版本为 `0.3.0-rc.4`。将安装包保存在固定目录，在该目录打开 PowerShell，把 `desktop` 换成实际配置名称。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
+
+```powershell
+$targetProfile = 'desktop'
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
+```
+
+重启 DSH 并选择 `deepseek-account/deepseek-flash`。已确认该别名对应 1214 版本。如果提供商更改映射，插件无法自动识别。
+
+## 使用示例
+
+```text
+/blindspot lang zh-Hans
+/blindspot preview 在 PostgreSQL 的两张表中同时保存订单和付款记录
+```
+
+预览会解释为何选择 `atomic`，不会改变启用状态。用 `/blindspot on` 在当前会话中启用插件，`/blindspot preview` 查看上次的选择和排除原因，`/blindspot status` 查看版本，`/blindspot off` 停用插件。
+
+## 语言
+
+使用 `/blindspot lang zh-Hans` 设置当前会话的语言。选择 `auto` 时依次读取 DSH 偏好和环境变量，默认使用英语。规则命令行工具支持 `--lang`。
+
+`en` · `ko` · `zh-Hans` · `hi` · `es` · `fr` · `auto`
+
+```powershell
+node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时保存订单和付款记录"
+```
+
+## 升级、回退与卸载
+
+保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
+
+```powershell
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.6.0.tgz').Path
+dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
+```
+
+```powershell
+dsh plugin --profile $targetProfile remove dsh-blindspot
+```
+
+## 限制
+
+每次请求最多添加两条提示，共计不超过 256 个字符。关键词匹配可能误判上下文。插件不会额外调用模型，也不保存请求原文。提示会计入输入用量，请避免在 `AGENTS.md` 中重复添加。尚未测量对代码质量的影响。
