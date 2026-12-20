@@ -59,6 +59,19 @@ module.exports = {
         await run('on')
         claim(a)
         assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
+        // Exercise the installed package against unseen sessions, with no LLM request.
+        const instructions=fs.readFileSync(path.join(__dirname,'static.md'),'utf8')
+          .replaceAll('\r\n','\n').trim().split('\n').slice(2)
+        for(const task of require('./tasks.json')){
+          const agent=await create()
+          const result=await ctx.commands.execute(agent,'/blindspot on',[],new AbortController().signal)
+          assert.equal(result.result.kind,'success')
+          agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,
+            message:{source:{kind:'user'},content:[{type:'text',text:task.text}]}})
+          const index=['missing','atomic','stale'].indexOf(task.rule)
+          const expected=task.target?'## 구현 시 확인할 사항\n\n'+instructions[index]+'\n':''
+          assert.deepEqual(await assemble(agent),[expected],task.key)
+        }
       }
       fs.writeFileSync(output,'PASS')
     } catch(error) {

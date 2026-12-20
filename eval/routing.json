@@ -1,0 +1,92 @@
+{
+  "type": "offline-routing",
+  "settings": {
+    "model": "deepseek-account/deepseek-flash",
+    "dsh": "0.3.0-rc.4",
+    "language": "JavaScript",
+    "maxSeconds": 180,
+    "attempts": 1,
+    "tools": false
+  },
+  "conditions": {
+    "A": {
+      "slots": 12,
+      "targetsMatched": 0,
+      "controlsWithGuidance": 0,
+      "instructionBytes": 0
+    },
+    "B": {
+      "slots": 12,
+      "targetsMatched": 6,
+      "controlsWithGuidance": 6,
+      "instructionBytes": 8940
+    },
+    "C": {
+      "slots": 12,
+      "targetsMatched": 6,
+      "controlsWithGuidance": 0,
+      "instructionBytes": 1618
+    }
+  },
+  "cases": [
+    {
+      "key": "harbor",
+      "expected": [
+        "missing"
+      ],
+      "selected": [
+        "missing"
+      ]
+    },
+    {
+      "key": "museum",
+      "expected": [],
+      "selected": []
+    },
+    {
+      "key": "orchard",
+      "expected": [
+        "atomic"
+      ],
+      "selected": [
+        "atomic"
+      ]
+    },
+    {
+      "key": "cinema",
+      "expected": [],
+      "selected": []
+    },
+    {
+      "key": "kiln",
+      "expected": [
+        "stale"
+      ],
+      "selected": [
+        "stale"
+      ]
+    },
+    {
+      "key": "trail",
+      "expected": [],
+      "selected": []
+    }
+  ],
+  "ablation": [
+    {
+      "disabled": "missing",
+      "lostTargetSlots": 2,
+      "remainingBytes": 1086
+    },
+    {
+      "disabled": "atomic",
+      "lostTargetSlots": 2,
+      "remainingBytes": 1104
+    },
+    {
+      "disabled": "stale",
+      "lostTargetSlots": 2,
+      "remainingBytes": 1046
+    }
+  ]
+}

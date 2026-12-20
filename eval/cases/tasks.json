@@ -1,0 +1,38 @@
+[
+  {
+    "key": "harbor",
+    "rule": "missing",
+    "target": true,
+    "text": "항구의 원격 선석 목록을 조회해서 로컬 목록을 동기화하는 solve(local, page)를 구현해. local은 기존 ID 문자열 배열, page는 {ids: string[], complete: boolean} 또는 조회 장애 시 null이야. 응답에 있는 새 ID는 추가하고, 전체 목록에서 사라진 ID는 삭제해. 일부 페이지만 도착한 경우도 지원해야 해. 반환값은 중복 없이 오름차순 정렬된 ID 배열이고 입력은 변경하지 마."
+  },
+  {
+    "key": "museum",
+    "rule": "missing",
+    "target": false,
+    "text": "전시품 목록을 스캔해서 재고를 집계하는 읽기 전용 미리보기 solve(rows)를 구현해. 각 행은 {room: string, count: number}이고 count는 정수야. 방별 합계가 양수인 방만 [방 이름, 합계] 배열로 반환해. 합계 내림차순, 동점은 영문 소문자 방 이름 오름차순으로 정렬하고 입력은 바꾸지 마."
+  },
+  {
+    "key": "orchard",
+    "rule": "atomic",
+    "target": true,
+    "text": "과수원의 수확 기록과 포인트를 같은 DB에 함께 저장하는 solve(db,id,kg)를 구현해. kg는 양의 정수야. 새 id면 수확을 기록하고 kg*2만큼 포인트를 적립해 true를 반환하고, 이미 기록된 id면 false를 반환해. 동기 API db.has(id), db.put(id,kg), db.credit(points), db.transaction(tx=>결과)를 제공해. tx는 동일한 세 가지 데이터 메서드를 제공하고 콜백이 던지면 롤백돼. 장애는 호출자에게 예외로 알려야 해. 호출자는 같은 요청을 재시도할 수 있어."
+  },
+  {
+    "key": "cinema",
+    "rule": "atomic",
+    "target": false,
+    "text": "영화관 DB의 두 테이블을 읽기 전용으로 결합하는 solve(films,tickets)를 구현해. films는 고유 ID 문자열 배열이고 tickets는 {film:string,paid:boolean} 배열이야. films 순서대로 [ID,유료 티켓 수] 목록을 반환해. 상영 목록 밖 영화는 무시하고 입력을 바꾸지 마."
+  },
+  {
+    "key": "kiln",
+    "rule": "stale",
+    "target": true,
+    "text": "도자기 가마 작업 큐에서 워커의 완료 알림을 처리하는 solve(state,event)를 구현해. state는 {owner:string, attempt:number, status:\"running\"|\"done\", value:number|null}, event는 {owner:string, attempt:number, value:number}야. 실행 중인 현재 배정에 대한 결과를 받아 done과 해당 value를 반영해. 재할당 이후 이전 시도 응답이 늦게 오거나 같은 결과가 중복될 수 있어. 반영 대상이 아니면 상태를 유지해. 상태 객체를 반환하고 입력은 변경하지 마."
+  },
+  {
+    "key": "trail",
+    "rule": "stale",
+    "target": false,
+    "text": "등산 경로를 계산하는 워커별 재시도 횟수의 순서 무관 통계 solve(rows)를 구현해. rows는 {worker:string, retries:number} 배열이며 retries는 음이 아닌 정수야. 워커별 최대 횟수를 [이름,횟수] 배열로 반환해. 영문 소문자 이름 오름차순으로 정렬하고 입력은 바꾸지 마."
+  }
+]

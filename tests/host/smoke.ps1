@@ -11,6 +11,8 @@ function Invoke-HostProbe([string] $Mode) {
     $probe=Join-Path $profileDir 'node_modules/blindspot-probe'
     New-Item -ItemType Directory -Path $probe -Force | Out-Null
     Copy-Item -LiteralPath "$PSScriptRoot/probe.cjs" -Destination "$probe/index.js"
+    Copy-Item -LiteralPath "$PSScriptRoot/../../eval/cases/tasks.json" -Destination "$probe/tasks.json"
+    Copy-Item -LiteralPath "$PSScriptRoot/../../examples/AGENTS.md.example" -Destination "$probe/static.md"
     '{"name":"blindspot-probe","version":"0.0.1","main":"index.js"}' | Set-Content "$probe/package.json"
     $overlay=@(
         '- id: headless-runner'

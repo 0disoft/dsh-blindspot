@@ -4,7 +4,13 @@ DeepSeek 4.1 Flash 1214가 코드 작성 중 반복해서 놓치는 부분을 �
 
 여러 프로젝트의 초기 구현과 검증된 수정 내역을 비교해 반복되는 실수와 발생 조건을 정리하고, 이를 플러그인의 개발 지침에 반영합니다.
 
-## v0.3.0 · DSH 플러그인
+## v0.4.0 · 효과 비교 파일럿
+
+[평가 방법과 결과](eval/README.md) · [오프라인 선택 검증](eval/routing.json)
+
+신규 6과제에서 기본 Flash, 정적 AGENTS.md, 조건부 플러그인을 두 번씩 비교하는 실험을 준비합니다. `node eval/cli.mjs routing`으로 모델 호출 없이 지침 선택을 확인할 수 있습니다. 생성 세션과 분리된 판정기 및 실험 자료는 소스 저장소에만 있습니다. 실제 모델 효과를 확인하기 전까지 지침 세 개와 적용 범위를 유지합니다.
+
+## DSH 플러그인
 
 DSH 0.3.0-rc.4에서 확인한 로컬 플러그인입니다. 설치 직후 기본값은 OFF입니다. 현재 사용자가 확인한 1214 매핑인 `deepseek-account/deepseek-flash` 조합에만 적용합니다. 별칭이 나중에 다른 빌드로 바뀌면 매핑을 다시 확인해야 합니다.
 
@@ -15,7 +21,7 @@ DSH 0.3.0-rc.4에서 확인한 로컬 플러그인입니다. 설치 직후 기�
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 npm pack --pack-destination dist
-$archive = (Resolve-Path dist/dsh-blindspot-0.3.0.tgz).Path
+$archive = (Resolve-Path dist/dsh-blindspot-0.4.0.tgz).Path
 dsh plugin --profile desktop add $archive --offline --ignore-scripts
 ```
 
@@ -35,7 +41,7 @@ dsh plugin --profile desktop add $archive --offline --ignore-scripts
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.3.0.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.4.0.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트 두 개에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.
