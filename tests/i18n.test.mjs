@@ -29,6 +29,13 @@ test('locale preferences, fallback and explicit overrides',()=>{
   assert.equal(preference('locale:\n  preference: hi-IN'),'hi-IN')
   assert.equal(preference('- id: locale\n- id: theme\n  config:\n    preference: dark'),undefined)
 })
+test('locale ignores preferences nested under unrelated namespaces',()=>{
+  assert.equal(preference('- id: locale\n  "config": # language\n    preference: es'),'es')
+  assert.equal(preference('locale:\n  theme:\n    preference: fr\n  preference: ko'),'ko')
+  assert.equal(preference('- id: locale\n  config:\n    theme:\n      preference: fr\n    preference: ko'),'ko')
+  assert.equal(preference('- id: locale\n  config:\n    other: true\n  theme:\n    preference: fr'),undefined)
+})
+
 test('numeric region in DSH profile takes precedence over environment language',t=>{
   const dir=mkdtempSync(join(tmpdir(),'blindspot-locale-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))

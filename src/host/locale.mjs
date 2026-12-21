@@ -6,14 +6,23 @@ import {matchLocale} from '../i18n.mjs'
 // Other namespaces (e.g. theme.preference) do not select a language.
 /** @param {string} yaml */
 export function preference(yaml){
-  let parent=-1
+  let parent=-1, child=-1, configChild=-1
   for(const line of yaml.split(/\r?\n/)){
     if(/^\s*(?:#|$)/.test(line)) continue
     const depth=line.search(/\S/)
     if(depth<=parent) parent=-1
     if(/^\s*(?:-\s*)?(?:(?:id|name):\s*["']?(?:locale|@deepseek-ai\/dsh-client-locale)["']?|locale:)\s*(?:#.*)?$/.test(line)){
       parent=depth
+      child=configChild=-1
     } else if(parent>=0){
+      if(child<0) child=depth
+      if(depth===child){
+        configChild=/^\s*(?:config|"config"|'config'):\s*(?:#.*)?$/.test(line) ? 0 : -1
+      } else {
+        if(configChild<0) continue
+        if(configChild===0) configChild=depth
+        if(depth!==configChild) continue
+      }
       const value=line.match(/^\s*preference\s*:\s*["']?([a-zA-Z_-]+(?:[-_][0-9]{3})?)["']?\s*(?:#.*)?$/)?.[1]
       if(value) return value
     }
