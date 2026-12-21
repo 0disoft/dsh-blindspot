@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto'
+import {scopeFor,createSession,policy} from '../verify.mjs'
 import { orderedRules, planTask } from '../select.mjs'
 import { render, explain } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
@@ -9,7 +11,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on | off | preview ['+t.task+'] | status | exclude <id> | include <id> | reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -26,7 +28,17 @@ const response = (text, kind='success') => ({kind,text})
 
 export function mount(ctx) {
   if (!compatible() || active.has(ctx)) return () => {}
-  const enabled = new WeakSet()
+  const sessions=new WeakMap()
+  const approvals=new WeakMap()
+  function activeSession(agent){
+    const session=sessions.get(agent)
+    if(!session||closed)return
+    try{
+      if(supports(agent.model.current())&&scopeFor(ctx,agent,session.scope.name,false).id===session.scope.id)
+        return session
+    }catch{}
+    disable(agent)
+  }
   const current = new WeakMap()
   const last = new WeakMap()
   const defaults=resolveLocale()
@@ -37,7 +49,7 @@ export function mount(ctx) {
   const ui=translate(defaults)
 
   function claim({agent,message}) {
-    if (!enabled.has(agent)) return
+    if (!activeSession(agent)) return
     try {
       if (message?.source?.kind !== 'user') return
       current.delete(agent)
@@ -52,7 +64,9 @@ export function mount(ctx) {
   }
 
   function disable(agent) {
-    enabled.delete(agent)
+    approvals.delete(agent)
+    sessions.get(agent)?.cancel('off')
+    sessions.delete(agent)
     exclusions.delete(agent)
     current.delete(agent)
     last.delete(agent)
@@ -61,7 +75,7 @@ export function mount(ctx) {
   function command({agent,rawInput=''}) {
     const t=translate(language(agent))
     try {
-      const [,action,task=''] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
+      let [,action,task=''] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
       if (action==='lang') {
         if(task==='auto') overrides.delete(agent)
         else if(matchLocale(task)) overrides.set(agent,matchLocale(task))
@@ -70,8 +84,18 @@ export function mount(ctx) {
         if(task) { last.delete(agent); current.delete(agent) }
         return response(translate(locale).language+' · '+locale)
       }
+      if(closed)return response('Blindspot OFF','error')
+      if(action==='on'&&!task)return response(t.migrate+'\n'+hint(t),'error')
+      if(['exclude','include','reset'].includes(action))
+        return response(t.hintOnly+'\n/blindspot hint '+action+(action==='reset'?'':' <id>'),'error')
+      if(action==='hint'){
+        const args=/^(exclude|include|reset)(?:\s+(\S+))?$/.exec(task)
+        if(!args)return response(hint(t),'error')
+        action=args[1]
+        task=args[2]??''
+      }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : action!=='preview' && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview'].includes(action) && task) return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -80,8 +104,37 @@ export function mount(ctx) {
         disable(agent)
         return response('Blindspot OFF · '+t.supported+' · '+manifest.target.provider+'/'+manifest.target.model)
       }
-      if (action==='on') enabled.add(agent)
-      const status = enabled.has(agent) ? 'Blindspot ON' : 'Blindspot OFF'
+      if(action==='on'){
+        approvals.delete(agent)
+        const match=/^(verify|repair)(?:\s+(\S+))?$/.exec(task)
+        if(!match)return response(hint(t),'error')
+        const mode=match[1],nonce=randomUUID().slice(0,8)
+        let scope
+        try{scope=scopeFor(ctx,agent,match[2]??'label.js')}
+        catch{return response(t.unsafeScope,'error')}
+        approvals.set(agent,{scope,mode,nonce,expires:Date.now()+60000})
+        return response([t.approval,scope.file,mode+' · '+policy.checker+' · '+policy.maxBytes+' B · '+policy.maxMs+' ms',
+          t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
+      }
+      if(action==='approve'){
+        const request=approvals.get(agent)
+        approvals.delete(agent)
+        if(!request||request.nonce!==task||Date.now()>=request.expires)return response(t.unsafeScope,'error')
+        try{
+          const scope=scopeFor(ctx,agent,request.scope.name)
+          if(scope.id!==request.scope.id)return response(t.unsafeScope,'error')
+          sessions.get(agent)?.cancel('replaced')
+          current.delete(agent)
+          last.delete(agent)
+          sessions.set(agent,createSession(scope,request.mode))
+        }catch{return response(t.unsafeScope,'error')}
+      }
+      const session=activeSession(agent)
+      const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(action==='status'||action==='results')session?.refresh()
+      if(action==='results')return response(JSON.stringify({policy,records:session?.records??[]}))
+      if(action==='patch')return response(session?.patch()??t.noPatch)
+      const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
       if(change||action==='reset'){
         const ids=new Set(exclusions.get(agent))
@@ -97,8 +150,10 @@ export function mount(ctx) {
       if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
-        '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+'\n'+hint(t))
-      if (action==='on') return response(status+' · '+hint(t))
+        '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
+        (session?'\n'+session.scope.file+' · '+policy.checker+' · '+t.noWriteAccess:'')+
+        (latest?'\n'+latest.status+' · '+latest.reason:'')+'\n'+hint(t))
+      if(action==='approve')return response(status+' · '+t.noWriteAccess,session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')
       const plan = task ? planFor(agent,task) : last.get(agent) ?? {selected:[],excluded:[]}
       const {text,diagnostics:d}=explain(plan,language(agent))
@@ -125,8 +180,27 @@ export function mount(ctx) {
   active.add(ctx)
   try {
     dispose.push(ctx.on('agent/inbox/claimed',claim))
+    // Observe after host authorization. Never alter arguments, decisions or tool results.
+    dispose.push(ctx.on('tools/execute',async(exec,next)=>{
+      const session=activeSession(exec.agent)
+      if(session){
+        try{session.begin(exec)}catch{session.record('unverified','observer')}
+      }
+      return next()
+    }))
+    dispose.push(ctx.on('tools/result',(exec,result)=>{
+      const session=activeSession(exec.agent)
+      if(session){
+        try{session.end(exec,result)}catch{session.record('unverified','observer')}
+      }
+    }))
     dispose.push(ctx.on('agent/status',({agent,status})=>{
-      if (status==='idle') current.delete(agent)
+      if(status==='idle'){
+        current.delete(agent)
+        const session=activeSession(agent)
+        session?.cancel('incomplete')
+        session?.refresh()
+      }
     }))
     dispose.push(ctx.on('agent/disposed',({agent})=>{disable(agent);overrides.delete(agent)}))
     dispose.push(ctx.commands.register({
@@ -140,7 +214,7 @@ export function mount(ctx) {
         try {
           const {agent,modelSelection} = context
           if (closed) return ''
-          if (!enabled.has(agent)) return ''
+          if (!activeSession(agent)) return ''
           if (!supports(modelSelection)) {
             if (modelSelection) disable(agent)
             return ''

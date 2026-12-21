@@ -1,4 +1,4 @@
-# Blindspot · v0.12.1
+# Blindspot · v1.0.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -28,11 +28,26 @@ Redémarrez DSH et sélectionnez `deepseek-account/deepseek-flash`. Cet alias a 
 /blindspot preview Enregistre les commandes et les paiements dans deux tables PostgreSQL
 ```
 
-L’aperçu explique le choix de la règle `atomic` sans modifier l’état du module. Utilisez `/blindspot on` pour l’activer dans la session en cours et `/blindspot preview` pour voir la dernière sélection et les exclusions. `/blindspot status` affiche les versions et `/blindspot off` désactive le module.
+Désactivé par défaut. `/blindspot on` ne donne plus accès. Choisissez un mode et vérifiez le chemin. Si le fichier est fiable et que la limite compte des points de code Unicode, lancez la commande `/blindspot approve <code>` affichée sous 60 secondes.
+
+```text
+/blindspot on verify label.js
+/blindspot on repair label.js
+```
+
+`verify` contrôle les opérations DSH `write` et `edit` à correspondance unique. `repair` vérifie aussi une proposition en mémoire. Aucun mode ne modifie les fichiers ni n’exécute le code du projet. `/blindspot results` affiche les 32 derniers contrôles, `/blindspot patch` la proposition et `/blindspot off` efface autorisation et historique.
+
+Un chemin relatif `.js` ou `.mjs` de 16 Kio maximum, par défaut `label.js`. Seul un module contenant la fonction ci-dessous ou sa version corrigée est reconnu. La limite est un entier positif ou nul. Les autres formes et les modifications externes ou par terminal ne sont pas garanties.
+
+```js
+export function truncateLabel(value, limit) { return value.slice(0, limit); }
+```
 
 ## Règles de session
 
-Utilisez `/blindspot exclude atomic` pour écarter une règle en double et `/blindspot include atomic` pour la rétablir. Consultez les identifiants avec `/blindspot status`. Lancez `/blindspot reset` ou désactivez le module pour effacer les exclusions.
+Ajoutez `hint` devant `exclude`, `include` et `reset`. Seuls les rappels sont concernés, les contrôles autorisés restent actifs.
+
+Utilisez `/blindspot hint exclude atomic` pour écarter une règle en double et `/blindspot hint include atomic` pour la rétablir. Consultez les identifiants avec `/blindspot status`. Lancez `/blindspot hint reset` ou désactivez le module pour effacer les exclusions.
 
 ## Langue
 
@@ -49,7 +64,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

@@ -1,4 +1,4 @@
-# Blindspot · v0.12.1
+# Blindspot · v1.0.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -28,11 +28,26 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 /blindspot preview 在 PostgreSQL 的两张表中同时保存订单和付款记录
 ```
 
-预览会解释为何选择 `atomic`，不会改变启用状态。用 `/blindspot on` 在当前会话中启用插件，`/blindspot preview` 查看上次的选择和排除原因，`/blindspot status` 查看版本，`/blindspot off` 停用插件。
+默认关闭。旧命令 `/blindspot on` 不再授权。请选择以下一种模式并核对路径。仅当文件可信且按 Unicode 码点计数时，才在 60 秒内执行显示的 `/blindspot approve <代码>`。
+
+```text
+/blindspot on verify label.js
+/blindspot on repair label.js
+```
+
+`verify` 检查已授权文件的 DSH `write` 与单次匹配的 `edit`。`repair` 还会在内存中复核一个修改建议。两者都不会写文件或执行项目代码。用 `/blindspot results` 查看最近 32 条记录，`/blindspot patch` 查看最新建议，`/blindspot off` 清除授权和记录。
+
+仅支持一个不超过 16 KiB 的本地 `.js` 或 `.mjs` 相对路径，默认 `label.js`。模块只能包含下列函数或其修正形式，长度为非负整数。其他实现、Shell 及外部编辑不保证验证。
+
+```js
+export function truncateLabel(value, limit) { return value.slice(0, limit); }
+```
 
 ## 会话规则
 
-用 `/blindspot exclude atomic` 排除重复规则，用 `/blindspot include atomic` 恢复。用 `/blindspot status` 查看 ID。执行 `/blindspot reset` 或关闭插件会清空排除列表。
+旧的 `exclude`、`include`、`reset` 前需加 `hint`。这仅控制提示，不会跳过已授权检查。
+
+用 `/blindspot hint exclude atomic` 排除重复规则，用 `/blindspot hint include atomic` 恢复。用 `/blindspot status` 查看 ID。执行 `/blindspot hint reset` 或关闭插件会清空排除列表。
 
 ## 语言
 
@@ -49,7 +64,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

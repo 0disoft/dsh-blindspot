@@ -1,0 +1,206 @@
+import {createHash,randomUUID} from 'node:crypto'
+import {isAbsolute,resolve,relative,parse} from 'node:path'
+import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {performance} from 'node:perf_hooks'
+
+const digest=value=>createHash('sha256').update(value).digest('hex')
+export const policy=Object.freeze({
+  schema:1,checker:'text/code-points@1',transform:'text/array-slice@1',
+  maxBytes:16384,maxAttempts:1,maxMs:250,modelCalls:0,write:false
+})
+
+export function workspace(ctx,agent){
+  if(!agent.session||ctx.workingDirectory.host(agent.session)!==undefined)throw Error('local only')
+  const cwd=ctx.workingDirectory.get(agent.session)
+  if(!cwd||!isAbsolute(cwd)||/^[\\/]{2}|[\x00-\x1f]/u.test(cwd))throw Error('invalid workspace')
+  const root=realpathSync.native(cwd)
+  const stat=lstatSync(root)
+  if(!stat.isDirectory()||root===parse(root).root||relative(root,resolve(cwd)))throw Error('unsafe root')
+  return {root,identity:digest(JSON.stringify([root,stat.dev,stat.ino]))}
+}
+
+export function scopeFor(ctx,agent,name,checkFile=true){
+  const root=workspace(ctx,agent)
+  // Only ordinary relative JS paths, without drive names, parent traversal or device aliases.
+  const parts=name.split(/[\\/]/u)
+  if(!/\.(?:js|mjs)$/u.test(name)||parts.some(x=>!/^[-a-zA-Z0-9_][-.a-zA-Z0-9_]*$/u.test(x)||
+      x.endsWith('.')||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu.test(x)))throw Error('invalid file')
+  const file=resolve(root.root,...parts)
+  let parent=root.root
+  for(const part of parts.slice(0,-1)){
+    parent=resolve(parent,part)
+    if(!lstatSync(parent).isDirectory()||relative(parent,realpathSync.native(parent)))throw Error('unsafe parent')
+  }
+  const scope={...root,file,name:parts.join('/'),id:digest(JSON.stringify([root.identity,file]))}
+  if(checkFile)inspect(scope)
+  return scope
+}
+
+function inspect(scope){
+  let stat
+  try{stat=lstatSync(scope.file)}catch(e){if(e.code==='ENOENT')return null;throw e}
+  if(!stat.isFile()||stat.nlink!==1||stat.size>policy.maxBytes||
+      relative(scope.file,realpathSync.native(scope.file)))throw Error('unsupported file')
+  return stat
+}
+
+function snapshot(scope){
+  const stat=inspect(scope)
+  if(!stat)return {hash:'absent',source:null}
+  const fd=openSync(scope.file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
+  try{
+    const opened=fstatSync(fd)
+    if(!opened.isFile()||opened.nlink!==1||opened.ino!==stat.ino||opened.dev!==stat.dev||
+        opened.size!==stat.size)throw Error('changed')
+    const bytes=Buffer.alloc(stat.size+1)
+    if(readSync(fd,bytes,0,bytes.length,0)!==stat.size)throw Error('changed')
+    const data=bytes.subarray(0,stat.size)
+    return {hash:digest(data),source:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data)}
+  }finally{closeSync(fd)}
+}
+
+// A closed grammar, not an evaluator. Only these two whole-module forms are recognized.
+const prefix='export function truncateLabel(value, limit) { return '
+const oldBody='value.slice(0, limit)'
+const newBody="[...value].slice(0, limit).join('')"
+export const original=prefix+oldBody+'; }'
+export const corrected=prefix+newBody+'; }'
+const cases=[['',1,''],['abc',0,''],['abc',2,'ab'],['가나',3,'가나'],['a😀b',2,'a😀'],['😀x',1,'😀']]
+
+function formOf(source){
+  // Keep the return expression on the same line to respect automatic semicolon insertion.
+  const match=/^\s*export\s+function\s+truncateLabel\s*\(\s*value\s*,\s*limit\s*\)\s*\{\s*return[ \t]+(value\.slice\(0, ?limit\)|\[\.\.\.value\]\.slice\(0, ?limit\)\.join\(''\))(?:[ \t]*;)?\s*\}\s*$/u.exec(source??'')
+  return match?.[1]
+}
+
+function check(source){
+  const form=formOf(source)
+  if(!form)return 'unverified'
+  for(const [value,limit,want] of cases){
+    const actual=form.startsWith('value.')?value.slice(0,limit):[...value].slice(0,limit).join('')
+    if(actual!==want)return 'failed'
+  }
+  return 'passed'
+}
+
+export function createSession(scope,mode){
+  if(!['verify','repair'].includes(mode))throw Error('invalid mode')
+  const records=[],pending=new Map()
+  let proposal
+  function record(status,reason,fields={}){
+    proposal=undefined
+    const row={schema:1,id:randomUUID(),scope:scope.id,mode,checker:policy.checker,
+      before:null,after:null,candidate:null,attempts:0,modelCalls:0,ms:0,...fields,status,reason}
+    records.push(row)
+    if(records.length>32)records.shift()
+    return row
+  }
+  function finish(item,status,reason,fields={}){
+    const ms=performance.now()-item.start
+    if(ms>policy.maxMs&&status!=='cancelled')return record('held','timeout',{before:item.before,...fields,ms})
+    return record(status,reason,{before:item.before,ms,...fields})
+  }
+  function begin(exec){
+    if(['read','read_image'].includes(exec.name))return
+    proposal=undefined
+    if(!exec.token||exec.host!==undefined||!['write','edit'].includes(exec.name)){
+      record('unverified','unsupported-tool')
+      return
+    }
+    if(exec.signal?.aborted){record('cancelled','aborted');return}
+    const args=exec.arguments
+    if(typeof args?.file_path!=='string'||resolve(scope.root,args.file_path)!==scope.file){
+      record('unverified','outside-scope')
+      return
+    }
+    if(pending.size){
+      for(const item of pending.values())item.conflict=true
+      record('held','concurrent')
+      return
+    }
+    const start=performance.now()
+    try{
+      const {hash:before,source}=snapshot(scope)
+      let expected=args.content
+      if(exec.name==='edit'){
+        const {old_string:from,new_string:to}=args
+        if(!source||!from||typeof from!=='string'||typeof to!=='string'||to.length>policy.maxBytes||
+          source.indexOf(from)<0||source.indexOf(from)!==source.lastIndexOf(from))throw Error('edit')
+        expected=source.replace(from,()=>to)
+      }
+      if(typeof expected!=='string'||Buffer.byteLength(expected)>policy.maxBytes)throw Error('size')
+      const token=exec.token
+      const item={start,before,expected:digest(expected),existing:check(source)}
+      item.timer=setTimeout(()=>{
+        if(pending.delete(token))finish(item,'held','timeout')
+      },policy.maxMs)
+      item.timer.unref()
+      pending.set(token,item)
+    }catch{record('unverified','snapshot')}
+  }
+  function end(exec,result){
+    const item=pending.get(exec.token)
+    if(!item)return
+    pending.delete(exec.token)
+    clearTimeout(item.timer)
+    if(exec.signal?.aborted)return finish(item,'cancelled','aborted')
+    if(item.conflict)return finish(item,'held','concurrent')
+    if(exec.host!==undefined||result?.isError!==false||result.value?.path!==scope.file)
+      return finish(item,'unverified','tool-result')
+    try{
+      const {hash:after,source}=snapshot(scope)
+      if(after!==item.expected)return finish(item,'held','changed',{after})
+      if(after===item.before)return finish(item,'unverified','unchanged',{after})
+      const status=check(source)
+      if(status==='unverified')return finish(item,status,'unsupported-form',{after})
+      if(status==='passed')return finish(item,status,'checks',{after})
+      if(item.existing==='failed')return finish(item,'held','preexisting',{after})
+      if(item.before!=='absent'&&item.existing==='unverified')return finish(item,'held','unknown-baseline',{after})
+      if(mode==='verify')return finish(item,'failed','unicode',{after})
+      const candidate=source.replace(formOf(source),newBody)
+      const fields={after,candidate:digest(candidate),transform:policy.transform,attempts:1}
+      if(check(candidate)!=='passed'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
+      const row=finish(item,'proposed','verified-candidate',fields)
+      if(row.status==='proposed')proposal=row
+    }catch{finish(item,'unverified','snapshot')}
+  }
+  function refresh(){
+    if(pending.size)return
+    const last=records.at(-1)
+    if(!last?.after||!['passed','failed','proposed'].includes(last.status))return
+    try{if(snapshot(scope).hash===last.after)return}catch{}
+    record('unverified','external-change')
+  }
+  function patch(){
+    if(!proposal)return
+    try{
+      const {source,hash}=snapshot(scope)
+      if(hash===proposal.after){
+        const lines=source.split('\n')
+        const from=formOf(source)
+        const index=lines.findIndex(line=>line.includes(from))
+        if(index<0)return
+        const count=lines.length-Number(source.endsWith('\n'))
+        const diff=['--- a/'+scope.name,'+++ b/'+scope.name,'@@ -1,'+count+' +1,'+count+' @@']
+        for(const line of lines.slice(0,index))diff.push(' '+line)
+        for(const [sign,line] of [['-',lines[index]],['+',lines[index].replace(from,newBody)]]){
+          diff.push(sign+line)
+          if(index===lines.length-1)diff.push('\\ No newline at end of file')
+        }
+        for(const line of lines.slice(index+1,source.endsWith('\n')?-1:undefined))diff.push(' '+line)
+        if(index<lines.length-1&&!source.endsWith('\n'))diff.push('\\ No newline at end of file')
+        return diff.join('\n')+'\n'
+      }
+    }catch{}
+    record('held','changed')
+  }
+  function cancel(reason){
+    for(const item of pending.values()){
+      clearTimeout(item.timer)
+      finish(item,reason==='incomplete'?'unverified':'cancelled',reason)
+    }
+    pending.clear()
+    if(reason!=='incomplete')proposal=undefined
+  }
+  return {scope,mode,records,record,begin,end,patch,cancel,refresh}
+}

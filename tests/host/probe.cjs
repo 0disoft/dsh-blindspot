@@ -6,7 +6,7 @@ const {mode,version,current,target}=require('./trial.json')
 const {setTimeout:wait} = require('node:timers/promises')
 
 module.exports = {
-  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit','pluginPackages'],
+  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit','pluginPackages','tools'],
   async apply(ctx) {
     const output=path.join(process.env.DSH_HOME,'probe-result.txt')
     const selection={provider:target.provider,model:target.model}
@@ -45,6 +45,16 @@ module.exports = {
         assert.equal(result.kind,'success')
         return result.text
       }
+      const enable=async(agent,mode='verify')=>{
+        const command=async input=>(await ctx.commands.execute(agent,'/blindspot '+input,[],new AbortController().signal)).result
+        if(!current)return (await command('on')).text
+        const challenge=await command('on '+mode)
+        const token=challenge.text.match(/approve [0-9a-f]{8}/)?.[0]
+        assert(token,challenge.text)
+        const result=await command(token)
+        assert.equal(result.kind,'success')
+        return result.text
+      }
       const assemble=async(agent,modelSelection=selection)=>{
         const result=await ctx.systemPrompt.assemble({agent,session:agent.session,scope:agent,modelSelection})
         return result.sections.filter(x=>x.name==='dsh-blindspot').map(x=>x.text)
@@ -55,6 +65,13 @@ module.exports = {
       } else {
         const initial=await run('status')
         assert.match(initial,/OFF/)
+        if(current){
+          for(const old of ['on','exclude text','include text','reset']){
+            const response=await ctx.commands.execute(a,'/blindspot '+old,[],new AbortController().signal)
+            assert.equal(response.result.kind,'error')
+          }
+          assert.match(await run('status'),/OFF/)
+        }
         assert(initial.includes('v'+version) && initial.includes(target.build))
         for(const [tag,title] of Object.entries({en:'Implementation checks',es:'Comprobaciones',fr:'Points à vérifier',hi:'कार्यान्वयन की जाँच','zh-Hans':'实现时要检查的事项',ko:'구현 시 확인할 사항'})){
           assert((await run('lang '+tag)).endsWith(tag))
@@ -62,7 +79,7 @@ module.exports = {
         }
         assert.match(await run('preview 검색 결과를 강조하지 마'),/0 자 · 0 B.*\n제외 · text \[negated\]/)
         assert.match(await run('preview 검색 결과에서 일치하는 문자열을 강조해'),/접미사/)
-        assert.match(await run('on'),/ON/)
+        assert.match(await enable(a),/ON/)
         const task='SQLite에 두 테이블을 함께 저장해'
         const preview=await run('preview '+task)
         const claim=agent=>agent.ctx.emit('agent/inbox/claimed',{
@@ -102,31 +119,45 @@ module.exports = {
         }
         if(current){
           assert.match(await run('status'),/별칭/)
-          await run('exclude atomic')
+          await run('hint exclude atomic')
           assert.match(await run('preview '+task),/atomic \[session\]/)
           claim(a)
           assert.deepEqual(await assemble(a),[''])
-          await run('include atomic')
+          await run('hint include atomic')
           claim(a)
           assert.deepEqual(await assemble(a),sections)
-          await run('exclude atomic')
-          await run('reset')
+          await run('hint exclude atomic')
+          await run('hint reset')
           assert.equal(await run('preview '+task),preview)
         }
         await run('off')
         assert.deepEqual(await assemble(a),[''])
-        await run('on')
+        await enable(a)
         claim(a)
         assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
         if(mode==='install'){
+          const server=await create()
+          assert.match(await enable(server,'repair'),/ON/)
+          const source='export function truncateLabel(value, limit) { return value.slice(0, limit); }'
+          const file=path.join(process.env.DSH_HOME,'label.js')
+          const {results}=await ctx.tools.execute({agent:server,signal:AbortSignal.timeout(10000),calls:[
+            {type:'tool-call',name:'write',id:crypto.randomUUID(),arguments:JSON.stringify({file_path:file,content:source})}
+          ]})
+          assert.equal(results[0].result.isError,false,JSON.stringify(results[0].result.error))
+          const report=await ctx.commands.execute(server,'/blindspot results',[],new AbortController().signal)
+          assert.equal(JSON.parse(report.result.text).records.at(-1)?.status,'proposed',report.result.text)
+          const patch=await ctx.commands.execute(server,'/blindspot patch',[],new AbortController().signal)
+          assert(patch.result.text.includes('[...value].slice'))
+          assert.equal(fs.readFileSync(file,'utf8'),source)
           const ko=require('./ko.json'), observations=[]
           for(const project of require('./projects.json')){
             for(const arm of ['off','on']){
               const agent=await create()
-              for(const cmd of ['lang ko',arm]){
+              for(const cmd of ['lang ko']){
                 const {result}=await ctx.commands.execute(agent,'/blindspot '+cmd,[],new AbortController().signal)
                 assert.equal(result.kind,'success')
               }
+              if(arm==='on')assert.match(await enable(agent),/ON/)
               agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,
                 message:{source:{kind:'user'},content:[{type:'text',text:project.prompt}]}})
               const expected=arm==='off'?'':'## '+ko.title+'\n\n'+project.ids.map(id=>'- '+ko[id+'Text']+'\n').join('')
@@ -143,8 +174,7 @@ module.exports = {
         for(const task of require('./tasks.json')){
           const agent=await create()
           await ctx.commands.execute(agent,'/blindspot lang ko',[],new AbortController().signal)
-          const result=await ctx.commands.execute(agent,'/blindspot on',[],new AbortController().signal)
-          assert.equal(result.result.kind,'success')
+          assert.match(await enable(agent),/ON/)
           agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,
             message:{source:{kind:'user'},content:[{type:'text',text:task.text}]}})
           const index=['missing','atomic','stale'].indexOf(task.rule)

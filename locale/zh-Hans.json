@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Blindspot",
-    "description": "根据当前任务，提醒 DeepSeek Flash 注意容易遗漏的实现细节。"
+    "description": "为 DeepSeek Flash 提供实现提示，并检查已授权 JS 文件的 Unicode 截断。"
   },
   "description": "Flash 1214 编程提示",
   "task": "任务说明",
@@ -40,5 +40,11 @@
   "chars": "个字符",
   "session": "本次会话已排除",
   "sessionExcluded": "会话排除列表",
-  "aliasOnly": "该版本已确认，运行时只能看到模型别名。"
+  "aliasOnly": "该版本已确认，运行时只能看到模型别名。",
+  "migrate": "旧版 on 已停用。请选择 verify 或 repair。",
+  "hintOnly": "仅隐藏提示，已批准的检查仍会执行。",
+  "approval": "如要对这个可信文件执行 truncateLabel 码点检查，请在 60 秒内确认。",
+  "unsafeScope": "确认已过期或本地范围不受支持。",
+  "noWriteAccess": "不写入文件，不调用模型。repair 每次更改最多建议一个补丁。",
+  "noPatch": "暂无有效补丁。"
 }

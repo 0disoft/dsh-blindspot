@@ -1,0 +1,231 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,linkSync,symlinkSync,mkdirSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {setTimeout as wait} from 'node:timers/promises'
+import {mount} from '../src/host/dsh.mjs'
+import {original,corrected,policy} from '../src/verify.mjs'
+import {languages,translate} from '../src/i18n.mjs'
+
+test('three matching rules still verify the hidden third, then invalidate external changes',async t=>{
+  const {run,approve,agent,events,change,file,last}=setup(t)
+  approve('repair')
+  const text='Scan and delete files. Update two tables in SQLite. Highlight search results.'
+  events.get('agent/inbox/claimed')({agent,message:{source:{kind:'user'},content:[{type:'text',text}]}})
+  assert.match(run('preview').text,/text \[limit\]/)
+  await change(original)
+  assert.equal(last().status,'proposed')
+  await change(corrected)
+  assert.equal(last().status,'passed')
+  writeFileSync(file,'external edit')
+  assert.equal(last().reason,'external-change')
+  await change(original)
+  assert.equal(last().reason,'unknown-baseline')
+})
+
+test('multiline patch applies cleanly in an isolated copy and retains surrounding lines',async t=>{
+  const {approve,run,change,file,root}=setup(t)
+  approve('repair')
+  const multiline=s=>s.replace('{ return','{\n  return').replace('; }',';\n}\n')
+  await change(multiline(original))
+  const patch=run('patch').text
+  assert.equal(readFileSync(file,'utf8'),multiline(original))
+  execFileSync('git',['-c','core.autocrlf=false','apply','-'],{cwd:root,input:patch})
+  assert.equal(readFileSync(file,'utf8'),multiline(corrected))
+})
+
+function setup(t){
+  const root=mkdtempSync(join(tmpdir(),'blindspot-check-')),file=join(root,'label.js')
+  const events=new Map()
+  let command
+  const agent={session:{},model:{current:()=>({provider:'deepseek-account',model:'deepseek-flash'})}}
+  const cwd={get:()=>root,host:()=>undefined}
+  const close=mount({workingDirectory:cwd,
+    commands:{register(c){command=c.handler;return ()=>{}}},
+    systemPrompt:{getSectionOrder:()=>0,section:()=>()=>{}},
+    on:(event,cb)=>{events.set(event,cb);return ()=>events.delete(event)}
+  })
+  t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
+  const run=(rawInput,a=agent)=>command({agent:a,rawInput})
+  const approve=(mode='verify',path='label.js')=>{
+    const r=run('on '+mode+' '+path)
+    assert.equal(r.kind,'success',r.text)
+    const token=r.text.match(/approve [a-f0-9]{8}/)[0]
+    assert.match(run(token).text,/ON/)
+    return token
+  }
+  const call=(content=original)=>({agent,token:Symbol(),name:'write',arguments:{file_path:file,content}})
+  const result={isError:false,value:{path:file}}
+  const begin=async exec=>{
+    let calls=0
+    const actual=await events.get('tools/execute')(exec,()=>{calls++;return result})
+    assert.equal(actual,result)
+    assert.equal(calls,1)
+  }
+  const end=(exec,out=result)=>events.get('tools/result')(exec,out)
+  const change=async(source=original)=>{
+    const e=call(source)
+    await begin(e)
+    writeFileSync(file,source)
+    end(e)
+  }
+  const records=()=>JSON.parse(run('results').text).records
+  return {root,file,cwd,agent,run,approve,call,begin,end,events,change,records,last:()=>records().at(-1)}
+}
+
+test('legacy commands cannot activate, expand permissions or change exclusions in any locale',t=>{
+  const {run,approve}=setup(t)
+  for(const lang of languages){
+    run('lang '+lang)
+    assert(run('on').text.includes(translate(lang).migrate))
+    assert.match(run('status').text,/OFF/)
+    approve()
+    for(const input of ['on','on auto','exclude text','include text','reset','hint reset text'])
+      assert.equal(run(input).kind,'error')
+    assert.match(run('status').text,/ON · verify/)
+    assert.match(run('preview Highlight search results').text,/text —/)
+    run('off')
+  }
+})
+
+test('approval is local, expiring, single-use, session and mode bound',t=>{
+  const {run,approve,agent,cwd,root}=setup(t)
+  const pending=()=>run('on repair').text.match(/approve [a-f0-9]{8}/)[0]
+  const old=pending()
+  assert.equal(run(old,{...agent,session:{}}).kind,'error')
+  run('off')
+  assert.equal(run(old).kind,'error')
+  const token=approve()
+  assert.equal(run(token).kind,'error')
+  const expires=pending(),now=Date.now()
+  t.mock.method(Date,'now',()=>now+61000)
+  assert.equal(run(expires).kind,'error')
+  assert.match(run('status').text,/ON · verify/)
+  mkdirSync(join(root,'other'))
+  const moved=pending()
+  cwd.get=()=>join(root,'other')
+  assert.equal(run(moved).kind,'error')
+  assert.match(run('status').text,/OFF/)
+  cwd.host=()=>({id:'remote'})
+  assert.equal(run('on verify').kind,'error')
+})
+
+test('scope rejects traversal, devices, absolute paths, hardlinks and linked directories',t=>{
+  const {file,run,root}=setup(t)
+  writeFileSync(file,original)
+  linkSync(file,join(root,'copy.js'))
+  mkdirSync(join(root,'nested'))
+  symlinkSync(join(root,'nested'),join(root,'alias'),'junction')
+  for(const name of ['../a.js','foo/../label.js','nul.js','test.ts',file,'copy.js','alias/test.js','file:other.js'])
+    assert.equal(run('on repair '+name).kind,'error',name)
+  assert.equal(run('on verify nested/new.mjs').kind,'success')
+})
+
+test('hint exclusions and message limits cannot suppress the independent verify check',async t=>{
+  const {run,approve,change,last,file}=setup(t)
+  approve()
+  run('hint exclude text')
+  assert.match(run('preview Highlight search results').text,/text \[session\]/)
+  await change()
+  assert.equal(last().status,'failed')
+  assert.equal(last().attempts,0)
+  assert.equal(last().before,'absent')
+  assert.doesNotMatch(run('patch').text,/^---/)
+  assert.equal(readFileSync(file,'utf8'),original)
+  await change(corrected)
+  assert.equal(last().status,'passed')
+  assert.equal(last().modelCalls,0)
+})
+
+test('repair checks a memory candidate and proposes a usable patch, never writes the original',async t=>{
+  const {run,approve,change,last,file,root}=setup(t)
+  approve('repair')
+  await change()
+  assert.equal(last().status,'proposed')
+  assert.equal(last().attempts,1)
+  assert.notEqual(last().candidate,last().after)
+  const patch=run('patch').text
+  assert.match(patch,/^\-\-\- a\/label\.js/)
+  assert(!run('results').text.includes('truncateLabel'))
+  assert(!run('results').text.includes(root))
+  assert.equal(readFileSync(file,'utf8'),original)
+  execFileSync('git',['apply','--check','-'],{cwd:root,input:patch})
+  writeFileSync(file,'external')
+  assert.doesNotMatch(run('patch').text,/^---/)
+  assert.equal(last().reason,'changed')
+  assert.equal(readFileSync(file,'utf8'),'external')
+})
+
+test('edit path verifies a multiline change, and holds a preexisting failure',async t=>{
+  const {approve,call,begin,end,file,last,change}=setup(t)
+  approve('repair')
+  writeFileSync(file,corrected)
+  const exec=call()
+  exec.name='edit'
+  const next=original.replace('{ return','{\n  return')
+  exec.arguments={file_path:'label.js',old_string:corrected,new_string:next}
+  await begin(exec)
+  writeFileSync(file,next)
+  end(exec)
+  assert.equal(last().status,'proposed')
+  await change(original)
+  assert.equal(last().reason,'preexisting')
+})
+
+test('errors, scope mismatch, concurrent edits, abort, idle and late results fail closed',async t=>{
+  const {approve,call,begin,end,file,last,agent,events,run,records}=setup(t)
+  approve('repair')
+  for(const [extra,reason] of [[{host:{}},'unsupported-tool'],[{name:'shell'},'unsupported-tool'],
+    [{arguments:{file_path:'other.js'}},'outside-scope']]){
+    await begin({...call(),...extra})
+    assert.equal(last().reason,reason)
+  }
+  const failed=call()
+  await begin(failed)
+  end(failed,{isError:true})
+  assert.equal(last().reason,'tool-result')
+  const conflict=call()
+  await begin(conflict)
+  await begin(call())
+  end(conflict)
+  assert.equal(last().reason,'concurrent')
+  const controller=new AbortController(),aborted={...call(),signal:controller.signal}
+  await begin(aborted)
+  controller.abort()
+  end(aborted)
+  assert.equal(last().status,'cancelled')
+  const stale=call()
+  await begin(stale)
+  writeFileSync(file,'another writer')
+  end(stale)
+  assert.equal(last().reason,'changed')
+  const idle=call()
+  await begin(idle)
+  events.get('agent/status')({agent,status:'idle'})
+  end(idle)
+  assert.equal(last().reason,'incomplete')
+  const delayed=call()
+  await begin(delayed)
+  await wait(policy.maxMs+30)
+  end(delayed)
+  assert.equal(last().reason,'timeout')
+  for(const stop of [()=>run('off'),()=>events.get('agent/disposed')({agent})]){
+    const pending=call()
+    await begin(pending)
+    stop()
+    end(pending)
+    assert.deepEqual(records(),[])
+    approve()
+  }
+})
+
+test('unrecognized source is never evaluated and history stays bounded',async t=>{
+  const {approve,change,records}=setup(t)
+  approve('repair')
+  for(let i=0;i<35;i++)await change('throw Error("marker'+i+'")')
+  assert.equal(records().length,32)
+  assert(records().every(r=>r.status==='unverified'))
+  assert(!JSON.stringify(records()).includes('marker'))
+})

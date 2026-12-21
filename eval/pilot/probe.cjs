@@ -19,10 +19,17 @@ async function observe(ctx,slot,cwd){
   }
   if(!agent)throw Error('no agent')
   const signal=AbortSignal.timeout(30000)
-  for(const command of ['lang ko',slot.arm==='C'?'on':'off']){
-    const {result}=await ctx.commands.execute(agent,'/blindspot '+command,[],signal)
-    if(result.kind!=='success'||command==='on'&&!result.text.includes(' ON'))throw Error('command')
+  const run=async cmd=>{
+    const {result}=await ctx.commands.execute(agent,'/blindspot '+cmd,[],signal)
+    if(result.kind!=='success')throw Error('command')
+    return result.text
   }
+  await run('lang ko')
+  if(slot.arm==='C'){
+    // Isolated synthetic work folders only. This probe never requests repair.
+    const confirm=(await run('on verify')).match(/approve [0-9a-f]{8}/)?.[0]
+    if(!confirm||!(await run(confirm)).includes(' ON'))throw Error('approval')
+  }else await run('off')
   const message={id:crypto.randomUUID(),source:{kind:'user'},content:[{type:'text',text:slot.prompt}]}
   agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,message})
   const decision=await agent.dispatch.waterfall('agent/pre-step',

@@ -1,4 +1,4 @@
-# Blindspot · v0.12.1
+# Blindspot · v1.0.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -28,11 +28,26 @@ DSH फिर से शुरू करें और `deepseek-account/deepseek
 /blindspot preview PostgreSQL की दो तालिकाओं में ऑर्डर और भुगतान एक साथ सहेजें
 ```
 
-पूर्वावलोकन में `atomic` चुनने की वजह दिखती है। इससे प्लगइन चालू नहीं होता। इस सत्र में `/blindspot on` से चालू करें। `/blindspot preview` से पिछला चयन और नियम छोड़ने की वजह देखें। `/blindspot status` से संस्करण देखें और `/blindspot off` से बंद करें।
+शुरुआत में OFF है। पुराना `/blindspot on` अनुमति नहीं देता। एक मोड चुनें और पथ जाँचें। विश्वसनीय फ़ाइल में सीमा यूनिकोड कोड पॉइंट गिनती हो तभी दिखाया गया `/blindspot approve <कोड>` 60 सेकंड में चलाएँ।
+
+```text
+/blindspot on verify label.js
+/blindspot on repair label.js
+```
+
+`verify` स्वीकृत फ़ाइल पर DSH के `write` और एक मिलान वाले `edit` को जाँचता है। `repair` एक सुझाव की मेमोरी में दोबारा जाँच करता है। कोई भी मोड फ़ाइल नहीं लिखता या प्रोजेक्ट कोड नहीं चलाता। `/blindspot results` से पिछले 32 रिकॉर्ड और `/blindspot patch` से सुझाव देखें। `/blindspot off` अनुमति और इतिहास मिटाता है।
+
+एक स्थानीय `.js` या `.mjs` सापेक्ष पथ चुनें। डिफ़ॉल्ट `label.js` है और आकार सीमा 16 KiB है। केवल नीचे का फ़ंक्शन या उसका सुधरा रूप स्वीकार है। सीमा शून्य या धनात्मक पूर्णांक हो। अन्य कोड और बाहरी या शेल बदलावों की जाँच की गारंटी नहीं है।
+
+```js
+export function truncateLabel(value, limit) { return value.slice(0, limit); }
+```
 
 ## सत्र के नियम
 
-दोहराए गए नियम को हटाने के लिए `/blindspot exclude atomic` और वापस लाने के लिए `/blindspot include atomic` चलाएँ। `/blindspot status` से आईडी देखें। `/blindspot reset` या प्लगइन बंद करने से सूची साफ़ होती है।
+पुराने `exclude`, `include`, `reset` के आगे `hint` लगाएँ। इससे केवल संकेत बदलते हैं। स्वीकृत जाँच जारी रहती है।
+
+दोहराए गए नियम को हटाने के लिए `/blindspot hint exclude atomic` और वापस लाने के लिए `/blindspot hint include atomic` चलाएँ। `/blindspot status` से आईडी देखें। `/blindspot hint reset` या प्लगइन बंद करने से सूची साफ़ होती है।
 
 ## भाषा
 
@@ -49,7 +64,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

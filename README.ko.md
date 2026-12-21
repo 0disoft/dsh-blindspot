@@ -1,4 +1,4 @@
-# Blindspot · v0.12.1
+# Blindspot · v1.0.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -28,11 +28,26 @@ DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이
 /blindspot preview PostgreSQL의 두 테이블에 주문과 결제를 함께 저장해
 ```
 
-미리보기는 `atomic`을 선택한 이유를 보여주며 활성화 상태를 바꾸지 않습니다. `/blindspot on`으로 현재 세션에서 켜고 `/blindspot preview`로 마지막 선택 및 제외 이유를 확인하세요. `/blindspot status`는 버전을 표시하고 `/blindspot off`는 지침을 끕니다.
+기본은 OFF입니다. 기존 `/blindspot on`은 권한을 부여하지 않습니다. 아래 두 모드 중 하나를 선택하고 파일 경로를 확인하세요. 신뢰하는 파일에서 `limit`이 유니코드 코드 포인트 수일 때만 60초 안에 표시된 `/blindspot approve <코드>`를 실행하세요.
+
+```text
+/blindspot on verify label.js
+/blindspot on repair label.js
+```
+
+`verify`는 승인한 로컬 JS 파일의 DSH `write`와 단일 `edit`를 검사합니다. `repair`는 변경당 교정안 한 개를 메모리에서 재검증합니다. 두 모드 모두 파일을 수정하거나 프로젝트 코드를 실행하지 않습니다. `/blindspot results`로 최근 32건을, `/blindspot patch`로 최신 교정안을 확인하세요. `/blindspot off`는 승인과 기록을 지웁니다.
+
+최대 16 KiB의 `.js` 또는 `.mjs` 상대 경로 하나를 선택합니다. 경로를 생략하면 `label.js`입니다. 지원 대상은 아래 함수만 있는 모듈과 그 교정 형태입니다. `limit`은 음이 아닌 정수입니다. 다른 구현, 셸 편집 및 외부 변경은 검증을 보장하지 않습니다.
+
+```js
+export function truncateLabel(value, limit) { return value.slice(0, limit); }
+```
 
 ## 세션별 규칙 설정
 
-`/blindspot exclude atomic`으로 중복 규칙을 끄고 `/blindspot include atomic`으로 복구하세요. `/blindspot status`에서 ID를 확인할 수 있습니다. `/blindspot reset`은 제외 목록만 비우고, `/blindspot off`는 목록을 비우면서 플러그인을 끕니다.
+구형 `exclude`, `include`, `reset` 앞에 `hint`를 붙이세요. 이 명령은 지침만 제어하며 승인한 검사에는 영향을 주지 않습니다.
+
+`/blindspot hint exclude atomic`으로 중복 규칙을 끄고 `/blindspot hint include atomic`으로 복구하세요. `/blindspot status`에서 ID를 확인할 수 있습니다. `/blindspot hint reset`은 제외 목록만 비우고, `/blindspot off`는 목록을 비우면서 플러그인을 끕니다.
 
 ## 언어
 
@@ -49,7 +64,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

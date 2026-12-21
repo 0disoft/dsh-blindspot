@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Blindspot",
-    "description": "Recuerda a DeepSeek Flash qué detalles de implementación revisar en cada tarea."
+    "description": "Guía a DeepSeek Flash y comprueba el truncamiento Unicode en un archivo JS autorizado."
   },
   "description": "Indicaciones de programación para Flash 1214",
   "task": "tarea",
@@ -40,5 +40,11 @@
   "chars": "caracteres",
   "session": "Excluida en esta sesión",
   "sessionExcluded": "Exclusiones de la sesión",
-  "aliasOnly": "Versión verificada. En ejecución solo se ve el alias."
+  "aliasOnly": "Versión verificada. En ejecución solo se ve el alias.",
+  "migrate": "El antiguo on no activa el complemento. Elige verify o repair.",
+  "hintOnly": "Solo se ocultan avisos. Las comprobaciones autorizadas siguen activas.",
+  "approval": "Confirma en 60 segundos la comprobación de puntos de código de truncateLabel en este archivo de confianza.",
+  "unsafeScope": "Autorización caducada o ámbito local no admitido.",
+  "noWriteAccess": "Sin escrituras ni llamadas al modelo. repair propone un parche como máximo por cambio.",
+  "noPatch": "No hay un parche vigente."
 }

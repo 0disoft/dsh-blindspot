@@ -1,8 +1,30 @@
 # 개발 및 평가 안내
 
+## v1.0.0 로컬 검증 후보
+
+정식 배포와 모델 효과 판정은 보류한다. 프로젝트 파일을 덮어쓰는 권한은 제공하지 않는다. 릴리스 명령은 로컬 설치용 tgz만 생성한다.
+
+### 이전과 복귀
+
+- v0.12.1의 `on`은 오류와 이전 안내만 반환한다. v1은 항상 OFF로 시작한다. 신뢰하는 로컬 DSH 폴더에서 `/blindspot on verify src/label.js` 또는 `/blindspot on repair src/label.js`로 확인 요청을 만든다. 기본 대상은 label.js다. 경로·모드·검사를 확인하고 표시된 일회용 `/blindspot approve <코드>`를 60초 안에 직접 입력해야 한다. 승인 전에는 이전 활성 세션의 권한이 유지된다. 새 승인 시 이전 결과와 후보가 폐기된다. 세션별 코드 확인은 다른 DSH 플러그인에 대한 보안 경계가 아니다.
+- `/blindspot hint exclude text`, `hint include text`, `hint reset`은 표시만 제어한다. 2개·256자 상한과 관계없이 승인된 JS 검사기가 실행된다. 기존 exclude·include·reset은 오류와 안내만 반환한다. preview와 CLI는 여전히 문구 선택 진단용이다.
+- `/blindspot off`로 승인과 제안을 폐기한 후 v0.12.1 패키지를 재설치하고 DSH를 재시작한다. 이전 프로필에 권한을 이관하지 않는다. 이미 사람이 적용한 패치는 자동으로 복원되지 않는다. 예전 실험 배치는 당시 체크아웃에서 실행한다.
+
+### 관찰 경계와 결과 계약
+
+- src/host/dsh.mjs는 workingDirectory.get/host로 로컬 작업 폴더와 세션을 대조한다. src/verify.mjs의 scopeFor는 파일 하나만 허용한다. 상대 경로 구성 요소는 영문·숫자·하이픈·밑줄·점으로 제한하며 상위 경로, 절대 경로, 링크, 장치 별칭을 거부한다. 부모 폴더가 존재해야 한다. 사용자가 신뢰하는 폴더에서만 사용한다.
+- tools/execute에서 승인된 실제 DSH write 또는 단일 일치 edit 직전의 해시와 예상 결과 해시를 계산한다. next를 한 번 호출하고 도구 결과는 바꾸지 않는다. tools/result에서 동일한 실행 토큰·성공·절대 경로·실제 해시가 확인돼야 판정한다. 파일은 UTF-8, 최대 16 KiB다. 관찰 시간은 실행당 250 ms로 제한하고 지연·누락·취소·경합을 통과로 세지 않는다. 동기 파일 시스템 호출을 강제 중단하는 제한은 아니다. 셸·다른 도구·외부 편집을 전부 관찰할 수 없다. 승인 범위는 Blindspot에만 적용된다.
+- 검사 범위는 export function truncateLabel(value, limit) 하나만 포함하는 모듈이다. 문자열과 음이 아닌 정수 코드 포인트 한도라는 명시적 계약에서 value.slice(0, limit)와 [...value].slice(0, limit).join('') 두 형태만 해석한다. 허용 문법과 대응하는 내장 연산으로 기본 동작과 보조 평면 문자 등 여섯 입력을 검사한다. 임의 코드·저장소 테스트·모델을 실행하지 않는다. 그래핌 단위 자르기, 일반 목적 JS 및 코드베이스 전체의 정확성을 판정하지 않는다.
+- `/blindspot results`는 policy와 최근 32개 records를 JSON으로 반환한다. 스키마 1은 id·scope·mode·checker·before·after·candidate·attempts·modelCalls·ms·status·reason을 기록하며 후보 생성 시 transform을 추가한다. before가 absent이면 신규 파일, null은 정보 없음이다. 경로는 상태 안내와 패치에만 표시한다. 원문·로그·패치 본문은 기록에 남기지 않는다. off·dispose·범위 이탈로 세션이 해제되면 기록도 사라진다.
+- passed는 지원 동작 통과, failed는 해당 검사의 실패, unverified는 확인 불가, held는 기존 실패·불명확한 기준선·경합 등 보류, cancelled는 취소다. proposed는 메모리 후보만 재검증된 상태다. `/blindspot patch`는 파일 해시를 다시 확인해 유효한 최신 제안만 출력한다. 외부 편집까지 포괄하는 조건부 반영이 보장되지 않아 원본 쓰기와 자동 적용은 하지 않는다. DSH 턴 종료와 검증 판정도 분리된다.
+
+### 검증
+
+`npm test`에 권한·메시지 제한·도구 실패·제안 폐기·패치 적용 가능성·기존 평가 자료 검사를 포함한다. tests/host/probe.cjs의 설치 검증은 임시 폴더에서 DSH의 실제 write를 호출한다. 변경 전후 원본과 제안의 차이를 확인하고 구형 명령 차단 및 v0.12.1 롤백도 점검한다. eval/pilot/probe.cjs는 격리 실험 세션에서만 verify를 승인한다. 이 평가의 관측 성공은 실제 Flash의 생성 효과를 의미하지 않는다.
+
 ## v0.12 · 세션 제어와 축소 현장 검증
 
-`/blindspot exclude <id>`, `include <id>`, `reset`은 에이전트별 제외 목록을 관리합니다. 명령 실행은 플러그인을 켜지 않습니다. 변경 후 다음 입력부터 다시 선택하며 직전 지침과 미리보기를 비웁니다. 제외한 규칙은 충돌 판정과 2개·256자 한도에 포함하지 않습니다. off, 세션 폐기, 지원하지 않는 모델로의 전환 시 제외 목록을 제거합니다.
+`/blindspot hint exclude <id>`, `hint include <id>`, `hint reset`은 에이전트별 제외 목록을 관리합니다. 명령 실행은 플러그인을 켜지 않습니다. 변경 후 다음 입력부터 다시 선택하며 직전 지침과 미리보기를 비웁니다. 제외한 규칙은 충돌 판정과 2개·256자 한도에 포함하지 않습니다. off, 세션 폐기, 지원하지 않는 모델로의 전환 시 제외 목록을 제거합니다.
 
 [4개 프로젝트 축소 검증](eval/field/README.md)은 `npm run field`로 실행합니다. 실제 호스트의 8개 OFF/ON 세션은 아래 패키지 검사의 install 단계에서 확인합니다. 기존 90개 파일럿 관측과 별도입니다.
 
@@ -33,7 +55,7 @@ node replay/persistence.mjs $root
 
 기존 36회 평가 설계의 고정 지침과 규칙별 비교는 원래 대상 3개로 한정합니다. 동적 선택에는 전체 규칙을 적용해 신규 오탐도 감지합니다. `text`와 `persist`에 대한 생성 효과는 이 평가에서 산출하지 않습니다.
 
-## v0.12.1 패키지 검증
+## v1.0.0 패키지 검증
 
 소스 저장소에서 Node.js와 npm, tar, PowerShell 7 및 DSH 0.3.0-rc.4를 사용합니다. npm run release는 dist에 tgz를 생성하고 실제 아카이브의 파일 목록, 소스 일치, 절대 경로와 사건 ID 포함 여부를 검사합니다. 실패한 결과물은 설치하지 마세요.
 
@@ -43,7 +65,7 @@ npm run release
 pwsh -NoProfile -File tests/host/smoke.ps1 -WithNaturalKorean -ReportDir dist/host
 ```
 
-이전 패키지는 9c50039의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
+이전 패키지는 55918d3의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
 
 호스트 버전 범위는 package.json의 engines.dsh로 DSH 로더에 전달합니다. rules/manifest.json의 host·plugin·catalogSchema가 패키지와 일치해야 등록합니다. rules는 마지막으로 선택 로직이 바뀐 버전이며 evidence는 근거를 추가한 연구 회차입니다. 모델 별칭은 계정별 확인값입니다. 자동으로 다른 별칭을 허용하지 않습니다.
 
@@ -70,7 +92,7 @@ npm run bench
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.12.1.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-1.0.0.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.

@@ -8,7 +8,7 @@ import {mount, supports} from '../src/host/dsh.mjs'
 
 const flash={provider:'deepseek-account',model:'deepseek-flash'}
 const other={...flash,model:'deepseek-pro'}
-const agent=()=>({model:{current:()=>flash}})
+const agent=()=>({session:{},model:{current:()=>flash}})
 process.env.LC_ALL='ko_KR.UTF-8'
 delete process.env.DSH_HOME
 delete process.env.DSH_PROFILE_DIR
@@ -19,13 +19,13 @@ for(const lang of languages)test(lang+' session controls promote the next candid
   const f=fixture(),a=agent(),b=agent(),t=translate(lang)
   for(const x of [a,b]){
     f.run(x,'lang '+lang)
-    f.run(x,'on')
+    enable(f,x)
     f.claim(x,crowded)
   }
   const initial=f.render(a)
   assert(initial.includes(t.missingText)&&initial.includes(t.atomicText))
   assert(f.run(a,'status').includes(t.aliasOnly))
-  assert(f.run(a,'exclude missing').includes(t.sessionExcluded))
+  assert(f.run(a,'hint exclude missing').includes(t.sessionExcluded))
   assert.equal(f.render(a),'')
   assert(!f.run(a,'preview').includes(t.missingText))
   f.claim(a,crowded)
@@ -35,29 +35,29 @@ for(const lang of languages)test(lang+' session controls promote the next candid
   assert(f.render(a).includes(t.staleText)&&f.render(a).includes(t.atomicText))
   assert(!f.render(a).includes(t.missingText))
   assert.equal(f.render(b),initial)
-  f.run(a,'exclude atomic')
-  f.run(a,'include missing')
+  f.run(a,'hint exclude atomic')
+  f.run(a,'hint include missing')
   f.claim(a,crowded)
   assert(f.render(a).includes(t.missingText)&&!f.render(a).includes(t.atomicText))
-  f.run(a,'reset')
+  f.run(a,'hint reset')
   f.claim(a,crowded)
   assert.equal(f.render(a),initial)
 })
 
-test('exclude does not enable, invalid IDs do not mutate, off, dispose and model switch clear exclusions',()=>{
+test('hint exclude does not enable, invalid IDs do not mutate, off, dispose and model switch clear exclusions',()=>{
   const f=fixture(),a=agent()
   for(const stop of [()=>f.run(a,'off'),()=>f.emit('disposed',{agent:a}),()=>f.render(a,other)]){
-    assert.match(f.run(a,'exclude missing'),/OFF/)
+    assert.match(f.run(a,'hint exclude missing'),/OFF/)
     assert.match(f.run(a,'preview '+task),/missing \[session\]/)
-    f.run(a,'on')
+    enable(f,a)
     f.claim(a,task)
     assert.equal(f.render(a),'')
-    for(const cmd of ['include unknown','exclude','reset missing','include missing extra']){
+    for(const cmd of ['hint include unknown','exclude','hint reset missing','hint include missing extra']){
       assert.match(f.run(a,cmd),/\/blindspot/)
       assert.match(f.run(a,'preview'),/missing \[session\]/)
     }
     stop()
-    f.run(a,'on')
+    enable(f,a)
     f.claim(a,task)
     assert(f.render(a))
     f.run(a,'off')
@@ -66,7 +66,7 @@ test('exclude does not enable, invalid IDs do not mutate, off, dispose and model
 
 test('CLI and host agree on selection, exclusions and injected size in every language',()=>{
   const f=fixture(),a=agent(),cli=fileURLToPath(new URL('../tools/rules.mjs',import.meta.url))
-  f.run(a,'on')
+  enable(f,a)
   for(const lang of languages){
     f.run(a,'lang '+lang)
     const input='검색 결과를 강조하지 마. Update two tables in SQLite. unique-private-marker'
@@ -89,8 +89,8 @@ test('CLI and host agree on selection, exclusions and injected size in every lan
 
 test('language override is scoped to one session and updates the injected text',()=>{
   const f=fixture(),a=agent(),b=agent()
-  f.run(a,'on')
-  f.run(b,'on')
+  enable(f,a)
+  enable(f,b)
   assert.match(f.run(a,'lang fr-CA'),/Langue · fr/)
   f.claim(a,task)
   f.claim(b,task)
@@ -103,7 +103,7 @@ test('language override is scoped to one session and updates the injected text',
 
 test('preview explains suppressed candidates without sending diagnostics to the model',()=>{
   const f=fixture(),a=agent()
-  f.run(a,'on')
+  enable(f,a)
   const mixed='DB 두 테이블 조회\n워커 재할당 처리'
   f.claim(a,mixed)
   const preview=f.run(a,'preview '+mixed)
@@ -115,6 +115,11 @@ test('preview explains suppressed candidates without sending diagnostics to the 
   assert.match(f.run(a,'preview 워커 재시도 횟수 통계'),/제외 · stale.*통계/)
   assert.match(f.run(a,'preview 조회 후 삭제하지 마'),/제외 · missing.*제외/)
 })
+function enable(f,a,mode='verify',name='label.js'){
+  const info=f.run(a,'on '+mode+' '+name)
+  assert(info.includes('/blindspot approve '),info)
+  return f.run(a,info.split('/blindspot ').at(-1))
+}
 function fixture() {
   const events=new Map(), commands=new Map(), sections=new Map()
   function install(map,key,value) {
@@ -124,6 +129,7 @@ function fixture() {
   }
   let unload
   const ctx={
+    workingDirectory:{get:()=>process.cwd(),host:()=>undefined},
     effect(start){unload=start()},
     on:(name,callback)=>install(events,name,callback),
     commands:{register:def=>install(commands,def.name,def)},
@@ -132,7 +138,7 @@ function fixture() {
   plugin.apply(ctx)
   const emit=(name,payload)=>events.get('agent/'+name)(payload)
   return {
-    ctx,emit,unload:()=>unload(),
+    ctx,emit,events,unload:()=>unload(),
     counts:()=>[events.size,commands.size,sections.size],
     run:(agent,rawInput)=>commands.get('blindspot').handler({agent,rawInput}).text,
     claim:(agent,text,kind='user')=>emit('inbox/claimed',{agent,message:{source:{kind},content:[{type:'text',text}]}}),
@@ -150,7 +156,7 @@ test('opt-in is per agent, previews do not activate or overwrite production sele
   f.claim(a,task)
   assert.equal(f.render(a),'')
   assert.match(f.run(a,'preview '+task),/OFF.*미리보기/)
-  assert.match(f.run(a,'on'),/ON/)
+  assert.match(enable(f,a),/ON/)
   assert.equal(f.render(a),'')
   f.claim(a,task)
   f.claim(b,task)
@@ -172,7 +178,7 @@ test('opt-in is per agent, previews do not activate or overwrite production sele
 test('off, model switch, disposal and malformed input cannot revive an old request',()=>{
   const f=fixture(),a=agent()
   for(const stop of [()=>f.run(a,'off'),()=>f.emit('disposed',{agent:a}),()=>f.render(a,other)]){
-    f.run(a,'on')
+    enable(f,a)
     f.claim(a,task)
     assert(f.render(a))
     assert.equal(f.render(a,{}),'')
@@ -181,7 +187,7 @@ test('off, model switch, disposal and malformed input cannot revive an old reque
     f.claim(a,task)
     assert.equal(f.render(a),'')
   }
-  f.run(a,'on')
+  enable(f,a)
   f.claim(a,task)
   f.emit('inbox/claimed',{agent:a,message:{source:{kind:'user'},content:null}})
   assert.equal(f.render(a),'')
@@ -191,10 +197,10 @@ test('off, model switch, disposal and malformed input cannot revive an old reque
 })
 test('single registration, cleanup and clean remount',()=>{
   const f=fixture(),a=agent()
-  f.run(a,'on')
+  enable(f,a)
   f.claim(a,task)
   mount(f.ctx)()
-  assert.deepEqual(f.counts(),[3,1,1])
+  assert.deepEqual(f.counts(),[5,1,1])
   assert(f.render(a))
   f.unload()
   assert.deepEqual(f.counts(),[0,0,0])
