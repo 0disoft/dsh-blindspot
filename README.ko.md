@@ -1,4 +1,4 @@
-# Blindspot · v0.8.0
+# Blindspot · v0.9.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -7,13 +7,15 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 `text`는 검색 결과를 강조하거나 이름 길이를 제한할 때 문자 경계와 접미사가 유지되는지 확인하도록 안내합니다.
 `persist`는 로컬 저장 실패 후 성공 표시나 잔액 변경이 남는지 점검합니다.
 
+미리보기와 CLI `--explain`에서 동일한 규칙 ID, 제외 코드, 삽입 길이(유니코드 코드 포인트·UTF-8 바이트)를 확인할 수 있습니다.
+
 ## 설치
 
 `dsh --version`으로 `0.3.0-rc.4`를 확인하세요. 설치 파일을 계속 보관할 폴더에서 PowerShell을 열고 `desktop`을 실제 프로필 이름으로 바꾸세요. 소스에서 빌드하려면 저장소에서 `npm run release`를 실행한 뒤 `dist` 폴더로 이동하세요.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.8.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -43,7 +45,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

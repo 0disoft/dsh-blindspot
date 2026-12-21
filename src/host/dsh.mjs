@@ -1,5 +1,5 @@
 import { planTask } from '../select.mjs'
-import { render } from '../render.mjs'
+import { render, explain } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
 import {resolveLocale} from './locale.mjs'
 import manifest from '../../rules/manifest.json' with {type:'json'}
@@ -82,11 +82,14 @@ export function mount(ctx) {
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+'\n'+hint(t))
       if (action==='on') return response(status+' · '+hint(t))
       if (action!=='preview') return response(hint(t),'error')
-      const {selected,excluded} = task ? planTask(task,undefined,language(agent)) : last.get(agent) ?? {selected:[],excluded:[]}
-      const skipped = excluded.map(r=>'\n'+t.excluded+' · '+r.id+' — '+r.detail).join('')
-      if (!selected.length) return response(status+' · '+t.none+skipped)
-      const why = selected.map(r=>r.id+' — '+t[r.id]).join('\n')
-      return response(status+' · '+t.preview+'\n'+why+skipped+'\n\n'+render(selected,language(agent)))
+      const plan = task ? planTask(task,undefined,language(agent)) : last.get(agent) ?? {selected:[],excluded:[]}
+      const {text,diagnostics:d}=explain(plan,language(agent))
+      const lines=[
+        status+' · '+(d.selected.length?t.preview:t.none)+' · '+d.chars+' '+t.chars+' · '+d.bytes+' B',
+        ...d.reasons.map(r=>r.id+' — '+r.detail),
+        ...d.excluded.map(r=>t.excluded+' · '+r.id+' ['+r.reason+'] — '+r.detail)
+      ]
+      return response(lines.join('\n')+(text?'\n\n'+text:''))
     } catch { return response('Blindspot · '+t.error,'error') }
   }
 

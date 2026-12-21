@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import {languages,translate} from '../src/i18n.mjs'
 import plugin from '../src/index.mjs'
 import {mount, supports} from '../src/host/dsh.mjs'
 
@@ -10,6 +13,29 @@ process.env.LC_ALL='ko_KR.UTF-8'
 delete process.env.DSH_HOME
 delete process.env.DSH_PROFILE_DIR
 const task='파일을 스캔해서 사라진 항목을 삭제해'
+
+test('CLI and host agree on selection, exclusions and injected size in every language',()=>{
+  const f=fixture(),a=agent(),cli=fileURLToPath(new URL('../tools/rules.mjs',import.meta.url))
+  f.run(a,'on')
+  for(const lang of languages){
+    f.run(a,'lang '+lang)
+    const input='검색 결과를 강조하지 마. Update two tables in SQLite. unique-private-marker'
+    const d=JSON.parse(execFileSync(process.execPath,[cli,'--lang',lang,'--explain',input],{encoding:'utf8'}))
+    f.claim(a,input)
+    const preview=f.run(a,'preview'), text=f.render(a)
+    assert.equal(preview,f.run(a,'preview '+input))
+    assert.deepEqual(d.selected,['atomic'])
+    assert.deepEqual(d.excluded.map(r=>[r.id,r.reason]),[['text','negated']])
+    for(const r of d.excluded) assert(preview.includes(r.id+' ['+r.reason+'] — '+r.detail))
+    for(const r of d.reasons) assert(preview.includes(r.id+' — '+r.detail))
+    assert.equal(d.chars,[...text].length)
+    assert.equal(d.bytes,Buffer.byteLength(text))
+    assert(preview.includes(d.chars+' '+translate(lang).chars+' · '+d.bytes+' B'))
+    assert(preview.endsWith(text))
+    assert(!text.includes('negated'))
+    assert(!JSON.stringify([preview,d]).includes('unique-private-marker'))
+  }
+})
 
 test('language override is scoped to one session and updates the injected text',()=>{
   const f=fixture(),a=agent(),b=agent()

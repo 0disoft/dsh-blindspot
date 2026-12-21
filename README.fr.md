@@ -1,4 +1,4 @@
-# Blindspot · v0.8.0
+# Blindspot · v0.9.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -7,13 +7,15 @@ Blindspot ajoute à DeepSeek Harness de courtes consignes adaptées à la tâche
 `text` invite à vérifier les limites du surlignage des résultats et les suffixes des noms de longueur limitée.
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
 
+L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs d’exclusion et longueurs des consignes (points de code Unicode et octets UTF-8).
+
 ## Installation
 
 Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un dossier permanent, ouvrez PowerShell dans ce dossier et remplacez `desktop` par le nom de votre profil. Pour compiler les sources, lancez `npm run release` dans le dépôt puis ouvrez `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.8.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -43,7 +45,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
