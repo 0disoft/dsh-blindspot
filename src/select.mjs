@@ -118,19 +118,14 @@ function contexts(task) {
     const linked=/^(?:그 결과|이를 기반|이 결과|그 다음|이어서|then\b|using (?:these|those) results\b)/u.test(clause)
     const text=linked ? previous+' '+clause : clause
     previous=clause
+    const carriesAsync=asyncWindow>0
+    if(carriesAsync) asyncWindow--
     const signals=signalsOf(text)
-    if(!signals.length){
-      // Unmatched clauses still consume a step in the worker context.
-      if(asyncWindow>0) asyncWindow--
-      continue
-    }
+    if(!signals.length) continue
     const seen=new Set(signals)
     actionContext(text,seen)
     if(seen.has('asyncState')) asyncWindow=seen.has('irrelevant')||seen.has('independent') ? 0 : 3
-    else if(asyncWindow>0){
-      if(seen.has('ordering') && stateChange.test(text)) seen.add('asyncState')
-      asyncWindow--
-    }
+    else if(carriesAsync&&seen.has('ordering')&&stateChange.test(text)) seen.add('asyncState')
     if(seen.has('effect')||seen.has('ordering')||seen.has('coupled')){
       const allowed=text.replace(negative,' ').replace(localNegative,' ')
       if(text!==allowed){
