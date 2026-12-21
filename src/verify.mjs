@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {spread,fromArray,spreadBody,replacement,compareCandidates} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
@@ -8,9 +9,11 @@ import {performance} from 'node:perf_hooks'
 
 const digest=value=>createHash('sha256').update(value).digest('hex')
 export const policy=Object.freeze({
-  schema:1,checker:'text/code-points@2',transform:'text/array-slice@1',
+  schema:1,checker:'text/code-points@3',transform:spread,transforms:Object.freeze([spread]),
   maxBytes:16384,maxAttempts:1,maxMs:250,modelCalls:0,write:false
 })
+
+export const comparisonPolicy=Object.freeze({...policy,maxAttempts:2,transforms:Object.freeze([spread,fromArray])})
 
 export function workspace(ctx,agent){
   if(!agent.session||ctx.workingDirectory.host(agent.session)!==undefined)throw Error('local only')
@@ -62,32 +65,34 @@ function snapshot(scope){
   }finally{closeSync(fd)}
 }
 
-// A closed grammar, not an evaluator. Only these two whole-module forms are recognized.
+// A closed grammar, not an evaluator. Only these whole-module forms are recognized.
 const prefix='export function truncateLabel(value, limit) { return '
 const oldBody='value.slice(0, limit)'
-const newBody="[...value].slice(0, limit).join('')"
 export const original=prefix+oldBody+'; }'
-export const corrected=prefix+newBody+'; }'
+export const corrected=prefix+spreadBody+'; }'
 const cases=[['',1,''],['abc',0,''],['abc',2,'ab'],['가나',3,'가나'],['a😀b',2,'a😀'],['😀x',1,'😀']]
 
 function formOf(source){
   // Keep the return expression on the same line to respect automatic semicolon insertion.
-  const match=/^\s*export\s+function\s+truncateLabel\s*\(\s*value\s*,\s*limit\s*\)\s*\{\s*return[ \t]+(value\.slice\(0, ?limit\)|\[\.\.\.value\]\.slice\(0, ?limit\)\.join\(''\))(?:[ \t]*;)?\s*\}\s*$/u.exec(source??'')
+  const match=/^\s*export\s+function\s+truncateLabel\s*\(\s*value\s*,\s*limit\s*\)\s*\{\s*return[ \t]+(value\.slice\(0,[ \t]{0,32}limit\)|(?:\[\.\.\.value\]|Array\.from\(value\))\.slice\(0,[ \t]{0,32}limit\)\.join\(''\))(?:[ \t]*;)?\s*\}\s*$/u.exec(source??'')
   return match?.[1]
 }
 
-const contract=Object.freeze({
-  checker:policy.checker,policy:digest(JSON.stringify(policy)),inputs:digest(JSON.stringify(cases))
-})
+const contracts=new Map([policy,comparisonPolicy].map(config=>[config,Object.freeze({
+  checker:config.checker,policy:digest(JSON.stringify(config)),inputs:digest(JSON.stringify(cases))
+})]))
 
-function check(source,compare){
+function check(source,compare,config){
+  const contract=contracts.get(config)
   if(source===null)return Object.freeze({...contract,outcome:'absent',failures:null})
   function run(){
     const form=formOf(source)
     if(!form)return null
+    if(config===policy&&form.startsWith('value.')&&form!==oldBody&&form!==oldBody.replace(', ',','))return null
     const failures=[]
     for(const [index,[value,limit,want]] of cases.entries()){
-      const actual=form.startsWith('value.')?value.slice(0,limit):[...value].slice(0,limit).join('')
+      const actual=form.startsWith('value.')?value.slice(0,limit):
+        (form.startsWith('Array.')?Array.from(value):[...value]).slice(0,limit).join('')
       if(actual!==want)failures.push('slice-'+index+'-'+digest(JSON.stringify(actual)))
     }
     return failures
@@ -97,21 +102,23 @@ function check(source,compare){
   return {outcome:!failures?'unverified':failures.length?'failed':'passed'}
 }
 
-// Both accepted forms are closed expressions. No project imports, lockfiles,
+// All accepted forms are closed expressions. No project imports, lockfiles,
 // clock, locale or environment variables participate in this check.
-export function verificationPlan(scope){
-  const plan=Object.freeze({...contract,scope:scope.id,pure:true,
+export function verificationPlan(scope,config=policy){
+  const plan=Object.freeze({...contracts.get(config),scope:scope.id,pure:true,
     dependencies:Object.freeze([]),locks:Object.freeze([]),runtime:process.version+' / '+process.versions.v8})
-  return createReuse(plan,source=>check(source,true))
+  return createReuse(plan,source=>check(source,true,config))
 }
 
-export function createSession(scope,mode){
+export function createSession(scope,mode,dual=false){
+  if(dual&&mode!=='repair')throw Error('repair required')
+  const config=dual?comparisonPolicy:policy
   if(!['verify','repair'].includes(mode))throw Error('invalid mode')
   const records=[],pending=new Map()
-  const cache=verificationPlan(scope)
+  const cache=verificationPlan(scope,config)
   let proposal,compare=true,reuse=true
   function inspectSnapshot(hash,source){
-    if(!compare||!reuse||source===null)return {result:check(source,compare),method:source===null?'absent':'full'}
+    if(!compare||!reuse||source===null)return {result:check(source,compare,config),method:source===null?'absent':'full'}
     return cache.inspect(hash,source)
   }
   function record(status,reason,fields={}){
@@ -204,10 +211,12 @@ export function createSession(scope,mode){
           (compare&&!['regression','created'].includes(fields.attribution)))
         return finish(item,'held','unknown-baseline',fields)
       if(mode==='verify')return finish(item,'failed','unicode',fields)
-      const candidate=source.replace(formOf(source),newBody)
-      Object.assign(fields,{candidate:digest(candidate),transform:policy.transform,attempts:1})
-      if(check(candidate,compare).outcome!=='passed'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
-      const row=finish(item,'proposed','verified-candidate',fields)
+      const choices=compare?config:policy
+      const decision=compareCandidates(source,formOf(source),choices,
+        candidate=>check(candidate,compare,config),digest)
+      Object.assign(fields,decision)
+      if(decision.selection==='none'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
+      const row=finish(item,'proposed',decision.selection==='tie'?'review-tie':'verified-candidate',fields)
       if(row.status==='proposed')proposal=row
       return row
     }catch{finish(item,'unverified','snapshot')}
@@ -219,19 +228,24 @@ export function createSession(scope,mode){
     try{if(snapshot(scope).hash===last.after)return}catch{}
     record('unverified','external-change')
   }
-  function patch(){
+  function patch(number){
     if(!proposal)return
+    const trial=number?proposal.trials[number-1]:proposal.trials.find(t=>t.transform===proposal.transform)
+    if(number&&trial?.outcome!=='passed')return
     try{
       const {source,hash}=snapshot(scope)
       if(hash===proposal.after){
         const lines=source.split('\n')
         const from=formOf(source)
+        if(!trial)return '/blindspot patch 1\n/blindspot patch 2'
+        const body=replacement(from,trial.transform)
+        if(digest(source.replace(from,body))!==trial.candidate)throw Error('candidate changed')
         const index=lines.findIndex(line=>line.includes(from))
         if(index<0)return
         const count=lines.length-Number(source.endsWith('\n'))
         const diff=['--- a/'+scope.name,'+++ b/'+scope.name,'@@ -1,'+count+' +1,'+count+' @@']
         for(const line of lines.slice(0,index))diff.push(' '+line)
-        for(const [sign,line] of [['-',lines[index]],['+',lines[index].replace(from,newBody)]]){
+        for(const [sign,line] of [['-',lines[index]],['+',lines[index].replace(from,body)]]){
           diff.push(sign+line)
           if(index===lines.length-1)diff.push('\\ No newline at end of file')
         }
@@ -260,7 +274,7 @@ export function createSession(scope,mode){
     cancel('policy-change')
     reuse=enabled
   }
-  return {hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
+  return {config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

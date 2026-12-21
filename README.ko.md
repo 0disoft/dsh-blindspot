@@ -1,4 +1,4 @@
-# Blindspot · v1.3.0
+# Blindspot · v1.4.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,8 @@ DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이
 ```
 
 `verify`는 승인한 로컬 JS 파일의 DSH `write`와 단일 `edit`를 검사합니다. `repair`는 변경당 교정안 한 개를 메모리에서 재검증합니다. 두 모드 모두 파일을 수정하거나 프로젝트 코드를 실행하지 않습니다. `/blindspot results`로 최근 32건을, `/blindspot patch`로 최신 교정안을 확인하세요. `/blindspot off`는 승인과 기록을 지웁니다.
+
+`/blindspot on repair label.js --compare`로 새로 승인하면 동일 원본에서 최대 두 후보를 검사합니다. `/blindspot patch`는 통과한 후보 중 삽입·삭제 바이트 합이 가장 작은 패치를 보여 줍니다. 동률이면 `/blindspot patch 1`과 `/blindspot patch 2`로 각각 확인하세요. 옵션을 빼고 다시 승인하면 단일 후보 방식으로 돌아갑니다.
 
 변경 전후에 같은 검사를 각각 두 번 실행합니다. 통과에서 실패로 바뀐 경우만 새 회귀로 봅니다. 기존 실패나 원인이 불분명하거나 결과가 일관되지 않은 실패에는 패치를 제안하지 않습니다. 새로 만든 것이 확인된 파일(`created`)에는 교정안을 제안할 수 있습니다.
 
@@ -72,7 +74,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

@@ -47,5 +47,6 @@
   "approval": "Confirma en 60 segundos la comprobación de puntos de código de truncateLabel en este archivo de confianza.",
   "unsafeScope": "Autorización caducada o ámbito local no admitido.",
   "noWriteAccess": "Sin escrituras ni llamadas al modelo. repair propone un parche como máximo por cambio.",
+  "compareAccess": "Sin escrituras ni llamadas al modelo. Compara hasta dos parches por cambio.",
   "noPatch": "No hay un parche vigente."
 }

@@ -1,5 +1,15 @@
 # 개발 및 평가 안내
 
+## v1.4.0 검증된 교정안 중 최소 변경 선택
+
+기본 /blindspot on repair label.js는 기존 펼침 문법 후보 하나만 허용한다. 두 후보를 비교하려면 /blindspot on repair label.js --compare 요청에 표시된 두 변환과 파일을 확인하고 60초 안에 별도 승인한다. 승인 전에는 기존 정책이 유지된다. verify에서는 비교 옵션을 거부한다. attribution off에서는 기존 단일 후보 방식으로 복귀한다.
+
+- src/verify.mjs의 text/code-points@3은 승인 파일의 truncateLabel 단독 모듈에서 문자열과 음이 아닌 정수 한도를 가정한다. 비교 정책은 slice의 쉼표 뒤 공백과 탭을 0~32개까지 허용한다. 새 회귀 또는 생성이 확인된 파일의 실패만 후보 대상이다. 미확인, 기존 실패, 미지원 형태는 제안하지 않는다.
+- src/candidates.mjs는 동일한 불변 문자열에서 독립적으로 두 표현식을 만든다. 1번 text/array-slice@1은 펼침 문법과 표준 간격을 쓰고 2번 text/array-from@1은 Array.from으로 변환하고 기존 slice 간격을 유지한다. 16 KiB 한도를 넘는 후보는 제외한다. 비교 시 매번 고정된 여섯 입력을 두 번 검사하며 검사 결과 캐시를 사용하지 않는다. 플러그인은 프로젝트 코드를 실행하거나 원본을 쓰지 않는다.
+- 통과한 후보에 한해 바뀐 ASCII 표현식의 삽입·삭제 바이트 합을 최소화한다. 바이트 교체는 삭제와 삽입으로 계산한다. /blindspot results의 trials에는 후보 해시, 변환, 결과와 changeBytes를 기록한다. selection은 minimum, only-pass, tie, none 중 하나다. 동률이면 기본 후보를 비워 두고 /blindspot patch 1 또는 /blindspot patch 2로 각각 확인한다. 출력 시 원본과 후보 해시를 다시 확인한다.
+- tests/verify.test.mjs에서 쉼표 뒤 공백 1개, 8개, 9개의 변경 비용은 각각 14 대 21, 21 대 21, 22 대 21바이트다. 여섯 패치를 임시 파일에 각각 적용하고 해시와 함수 동작을 확인한다. 이 값은 모델 호출 수, 재시도 감소나 토큰 절감량을 뜻하지 않는다.
+- 복귀하려면 --compare 없이 repair 또는 verify를 재승인한다. 패키지 전체를 되돌리려면 /blindspot off 후 v1.3.0을 재설치하고 DSH를 재시작한다.
+
 ## v1.3.0 검증된 지침의 반복 비용
 
 src/hints.mjs는 승인 세션마다 독립적으로 지침 조립을 집계한다. 사용자 요청에 truncateLabel이 명시되고 기존 선택기가 text를 선택한 경우에만 축약할 수 있다. 최초 조립과 preview는 최대 두 지침, 256자 이내의 기존 안내를 유지한다. 지침 선택과 필수 검사는 그대로 실행한다.

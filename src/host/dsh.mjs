@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {scopeFor,createSession,policy} from '../verify.mjs'
+import {scopeFor,createSession,policy,comparisonPolicy} from '../verify.mjs'
 import { orderedRules, planTask } from '../select.mjs'
 import { explain } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
@@ -11,7 +11,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | trim observe|on|off | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file] [--compare] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -95,7 +95,8 @@ export function mount(ctx) {
         task=args[2]??''
       }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim'].includes(action) && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim','patch'].includes(action) && task) return response(hint(t),'error')
+      if(action==='patch'&&task&&!/^[12]$/.test(task))return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -106,15 +107,20 @@ export function mount(ctx) {
       }
       if(action==='on'){
         approvals.delete(agent)
+        const flag=' --compare'
+        const dual=task.endsWith(flag)
+        if(dual)task=task.slice(0,-flag.length).trimEnd()
         const match=/^(verify|repair)(?:\s+(\S+))?$/.exec(task)
-        if(!match)return response(hint(t),'error')
+        if(!match||(dual&&match[1]!=='repair'))return response(hint(t),'error')
+        const config=dual?comparisonPolicy:policy
         const mode=match[1],nonce=randomUUID().slice(0,8)
         let scope
         try{scope=scopeFor(ctx,agent,match[2]??'label.js')}
         catch{return response(t.unsafeScope,'error')}
-        approvals.set(agent,{scope,mode,nonce,expires:Date.now()+60000})
+        approvals.set(agent,{scope,mode,dual,nonce,expires:Date.now()+60000})
         return response([t.approval,scope.file,mode+' · '+policy.checker+' · '+policy.maxBytes+' B · '+policy.maxMs+' ms',
-          t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
+          ...(mode==='repair'?[config.transforms.join(' + ')+' · max '+config.maxAttempts]:[]),
+          dual?t.compareAccess:t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
       }
       if(action==='approve'){
         const request=approvals.get(agent)
@@ -126,7 +132,7 @@ export function mount(ctx) {
           sessions.get(agent)?.cancel('replaced')
           sessions.get(agent)?.hints.stop()
           last.delete(agent)
-          sessions.set(agent,createSession(scope,request.mode))
+          sessions.set(agent,createSession(scope,request.mode,request.dual))
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
@@ -149,8 +155,8 @@ export function mount(ctx) {
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
-      if(action==='patch')return response(session?.patch()??t.noPatch)
+      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
       if(change||action==='reset'){
@@ -168,9 +174,9 @@ export function mount(ctx) {
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
-        (session?'\n'+session.scope.file+' · '+policy.checker+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+t.noWriteAccess:'')+
+        (session?'\n'+session.scope.file+' · '+policy.checker+(session.config===comparisonPolicy?' · --compare':'')+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+(session.config===comparisonPolicy?t.compareAccess:t.noWriteAccess):'')+
         (latest?'\n'+[...new Set([latest.status,latest.reason,latest.attribution??'unknown'])].join(' · '):'')+'\n'+hint(t))
-      if(action==='approve')return response(status+' · '+t.noWriteAccess,session?'success':'error')
+      if(action==='approve')return response(status+' · '+(session?.config===comparisonPolicy?t.compareAccess:t.noWriteAccess),session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')
       const plan = task ? planFor(agent,task) : last.get(agent) ?? {selected:[],excluded:[]}
       const {text,diagnostics:d}=explain(plan,language(agent))

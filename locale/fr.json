@@ -47,5 +47,6 @@
   "approval": "Confirmez sous 60 secondes le contrôle des points de code de truncateLabel dans ce fichier de confiance.",
   "unsafeScope": "Autorisation expirée ou périmètre local non pris en charge.",
   "noWriteAccess": "Aucune écriture ni appel au modèle. repair propose au plus un correctif par changement.",
+  "compareAccess": "Aucune écriture ni appel au modèle. Comparaison de deux correctifs au maximum par modification.",
   "noPatch": "Aucun correctif valide."
 }

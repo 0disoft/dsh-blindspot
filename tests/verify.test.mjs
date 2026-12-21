@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
 import {createHints} from '../src/hints.mjs'
+import {createHash} from 'node:crypto'
 import {mount} from '../src/host/dsh.mjs'
 import {original,corrected,policy} from '../src/verify.mjs'
 import {languages,translate} from '../src/i18n.mjs'
@@ -438,4 +439,89 @@ test('successful checks expire and invalidation restores the complete section',(
   assert.notEqual(hints.assemble(session,'en'),first)
   now=hints.stats.ttlMs
   assert.equal(hints.assemble(session,'en'),first)
+})
+
+test('comparison requires a distinct approval and remains bounded by attribution',async t=>{
+  const {run,change,approve,last}=setup(t)
+  approve('repair')
+  for(const input of ['on verify label.js --compare','on repair --compare label.js','on repair label.js --unknown','patch 3'])
+    assert.equal(run(input).kind,'error')
+  const challenge=run('on repair --compare')
+  assert.match(challenge.text,/text\/array-from@1/)
+  await change(original)
+  assert.equal(last().attempts,1)
+  assert.equal(JSON.parse(run('results').text).policy.maxAttempts,1)
+  assert.doesNotMatch(run('patch 2').text,/@@/)
+  run(challenge.text.match(/approve [a-f0-9]{8}/)[0])
+  assert.equal(JSON.parse(run('results').text).policy.maxAttempts,2)
+  assert.doesNotMatch(run('patch').text,/@@/)
+  await change(original+' ')
+  assert.equal(last().reason,'preexisting')
+  assert.equal(last().attempts,0)
+  await change(corrected)
+  await change(original)
+  assert.equal(last().attribution,'regression')
+  assert.equal(last().attempts,2)
+  run('attribution off')
+  assert.doesNotMatch(run('patch').text,/@@/)
+  await change(corrected)
+  await change(original)
+  assert.equal(last().attempts,1)
+  approve('repair')
+  assert.equal(JSON.parse(run('results').text).policy.maxAttempts,1)
+})
+
+for(const spaces of [1,8,9])test('verified patches preserve the original and rank '+spaces+' spaces',async t=>{
+  const {root,file,approve,change,run,last}=setup(t)
+  approve('repair','label.js --compare')
+  const input=original.replace('slice(0, limit)','slice(0,'+' '.repeat(spaces)+'limit)').replace('{ return','{\n  return')+'\n'
+  await change(input)
+  const row=last()
+  assert.equal(row.status,'proposed')
+  assert.equal(row.modelCalls,0)
+  assert.equal(row.attempts,2)
+  assert.deepEqual(row.trials.map(r=>r.outcome),['passed','passed'])
+  assert.deepEqual(row.trials.map(r=>r.changeBytes),[13+spaces,21])
+  const patches=[1,2].map(i=>run('patch '+i).text)
+  assert.equal(readFileSync(file,'utf8'),input)
+  if(spaces===8){
+    assert.equal(row.selection,'tie')
+    assert.equal(row.candidate,null)
+    assert.match(run('patch').text,/patch 1\n\/blindspot patch 2/)
+  }else{
+    const index=spaces===1?0:1
+    assert.equal(row.selection,'minimum')
+    assert.equal(row.candidate,row.trials[index].candidate)
+    assert.equal(run('patch').text,patches[index])
+  }
+  for(const [i,patch] of patches.entries()){
+    writeFileSync(file,input)
+    execFileSync('git',['-c','core.autocrlf=false','apply','-'],{cwd:root,input:patch})
+    const applied=readFileSync(file,'utf8')
+    assert.equal(createHash('sha256').update(applied).digest('hex'),row.trials[i].candidate)
+    const {truncateLabel}=await import('data:text/javascript,'+encodeURIComponent(applied))
+    for(const text of ['','abc','a😀b','가나다','😀😀','x\u0301y']){
+      for(const limit of [0,1,2,3,50])assert.equal(truncateLabel(text,limit),Array.from(text).slice(0,limit).join(''))
+    }
+  }
+  assert.doesNotMatch(run('patch 1').text,/@@/)
+  assert.equal(last().reason,'changed')
+})
+
+test('oversize, unsupported and unverified candidates cannot be proposed',async t=>{
+  const {approve,change,last,run,file}=setup(t)
+  approve('repair','label.js --compare')
+  await change(original.padEnd(policy.maxBytes-14))
+  assert.equal(last().selection,'only-pass')
+  assert.equal(last().trials[1].outcome,'oversize')
+  assert.doesNotMatch(run('patch 2').text,/@@/)
+  writeFileSync(file,corrected)
+  await change(original.padEnd(policy.maxBytes))
+  assert.equal(last().selection,'none')
+  assert.equal(last().status,'held')
+  assert.doesNotMatch(run('patch').text,/@@/)
+  await change('unknown')
+  await change(original)
+  assert.equal(last().reason,'unknown-baseline')
+  assert.equal(last().attempts,0)
 })

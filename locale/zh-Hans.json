@@ -47,5 +47,6 @@
   "approval": "如要对这个可信文件执行 truncateLabel 码点检查，请在 60 秒内确认。",
   "unsafeScope": "确认已过期或本地范围不受支持。",
   "noWriteAccess": "不写入文件，不调用模型。repair 每次更改最多建议一个补丁。",
+  "compareAccess": "不写入文件，不调用模型。每次变更最多比较两个补丁。",
   "noPatch": "暂无有效补丁。"
 }

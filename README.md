@@ -1,4 +1,4 @@
-# Blindspot · v1.3.0
+# Blindspot · v1.4.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,8 @@ Default OFF. The old `/blindspot on` grants no access. Choose one mode below and
 ```
 
 `verify` checks DSH `write` and single-match `edit` on the approved file. `repair` also rechecks one proposed change in memory. Neither mode writes files or runs project code. View the last 32 checks with `/blindspot results` and the latest suggestion with `/blindspot patch`. `/blindspot off` clears access and history.
+
+For a new approval, use `/blindspot on repair label.js --compare` to test up to two alternatives on the same input. Of the passing alternatives, `/blindspot patch` shows the one with the fewest inserted and deleted bytes. On a tie, inspect `/blindspot patch 1` and `/blindspot patch 2`. Omit the flag for the original single candidate.
 
 Blindspot repeats the same checks twice on each snapshot. Only a pass followed by a failure counts as a regression. Existing, inconsistent or unclear failures get no patch. A confirmed new file can still receive a suggestion (`created`).
 
@@ -72,7 +74,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

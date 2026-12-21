@@ -179,6 +179,21 @@ module.exports = {
           const patch=await ctx.commands.execute(server,'/blindspot patch',[],new AbortController().signal)
           assert(patch.result.text.includes('[...value].slice'))
           assert.equal(fs.readFileSync(file,'utf8'),source)
+          const dual=await create()
+          await enable(dual,'repair',' dual.js --compare')
+          const dualPath=path.join(process.env.DSH_HOME,'dual.js')
+          const spaced=source.replace('slice(0, limit)','slice(0,         limit)')
+          const dualWrite=await ctx.tools.execute({agent:dual,signal:AbortSignal.timeout(10000),calls:[
+            {type:'tool-call',name:'write',id:crypto.randomUUID(),arguments:JSON.stringify({file_path:dualPath,content:spaced})}
+          ]})
+          assert.equal(dualWrite.results[0].result.isError,false)
+          const dualRun=async input=>(await ctx.commands.execute(dual,'/blindspot '+input,[],new AbortController().signal)).result.text
+          const picked=JSON.parse(await dualRun('results')).records.at(-1)
+          assert.equal(picked.attempts,2)
+          assert.equal(picked.selection,'minimum')
+          assert.equal(picked.transform,'text/array-from@1')
+          assert.match(await dualRun('patch'),/Array\.from\(value\)/)
+          assert.equal(fs.readFileSync(dualPath,'utf8'),spaced)
           const ko=require('./ko.json'), observations=[]
           for(const project of require('./projects.json')){
             for(const arm of ['off','on']){
