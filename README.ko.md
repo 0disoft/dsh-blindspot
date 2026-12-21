@@ -1,4 +1,4 @@
-# Blindspot · v1.4.0
+# Blindspot · v1.5.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -74,7 +74,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -85,3 +85,31 @@ dsh plugin --profile $targetProfile remove dsh-blindspot
 ## 제한 사항
 
 요청당 최대 두 개, 합계 256자까지 지침을 추가합니다. 키워드 기반이라 문맥을 잘못 판단할 수 있습니다. 별도 모델 호출이 없고 요청 원문을 저장하지 않습니다. 지침은 입력량에 포함되므로 `AGENTS.md`에 같은 문구를 중복해서 넣지 마세요. 코드 품질 개선 효과는 아직 측정 전입니다.
+
+## `--bundle`
+
+같은 폴더의 세 파일을 UI·저장 어댑터·상태 순서로 승인합니다. 아래 동기식 예제의 정해진 형태만 지원합니다. 예제는 교정이 필요한 코드입니다. 롤백·재시도·중복 부작용을 함께 검사하고 묶음 패치만 제안합니다. 자동 적용하지 않습니다.
+
+~~~text
+/blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare
+~~~
+
+`ui.mjs`
+
+~~~js
+import {save} from './store.mjs';
+import {apply} from './state.mjs';
+export function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}
+~~~
+
+`store.mjs`
+
+~~~js
+export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}
+~~~
+
+`state.mjs`
+
+~~~js
+export function apply(state,id){state.push(id)}
+~~~

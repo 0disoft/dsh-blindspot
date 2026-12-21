@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {bundleScope,bundlePolicy,createBundle} from '../bundle.mjs'
 import {scopeFor,createSession,policy,comparisonPolicy} from '../verify.mjs'
 import { orderedRules, planTask } from '../select.mjs'
 import { explain } from '../render.mjs'
@@ -11,7 +12,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file] [--compare] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -26,6 +27,14 @@ export function supports(selection) {
 
 const response = (text, kind='success') => ({kind,text})
 
+function resolveScope(ctx,agent,scope,inspect=true){
+  return scope.files?bundleScope(ctx,agent,scope.names,inspect):scopeFor(ctx,agent,scope.name,inspect)
+}
+
+function access(session,t){
+  return session?.scope.files?t.bundleAccess:session?.config===comparisonPolicy?t.compareAccess:t.noWriteAccess
+}
+
 export function mount(ctx) {
   if (!compatible() || active.has(ctx)) return () => {}
   const sessions=new WeakMap()
@@ -34,7 +43,7 @@ export function mount(ctx) {
     const session=sessions.get(agent)
     if(!session||closed)return
     try{
-      if(supports(agent.model.current())&&scopeFor(ctx,agent,session.scope.name,false).id===session.scope.id)
+      if(supports(agent.model.current())&&resolveScope(ctx,agent,session.scope,false).id===session.scope.id)
         return session
     }catch{}
     disable(agent)
@@ -52,7 +61,8 @@ export function mount(ctx) {
     if (!session) return
     try {
       if (message?.source?.kind !== 'user') return session.hints.block()
-      sessions.get(agent)?.hints.stop()
+      if(session.scope.files)session.cancel('new-task')
+      session.hints.stop()
       last.delete(agent)
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
@@ -110,33 +120,36 @@ export function mount(ctx) {
         const flag=' --compare'
         const dual=task.endsWith(flag)
         if(dual)task=task.slice(0,-flag.length).trimEnd()
-        const match=/^(verify|repair)(?:\s+(\S+))?$/.exec(task)
-        if(!match||(dual&&match[1]!=='repair'))return response(hint(t),'error')
-        const config=dual?comparisonPolicy:policy
-        const mode=match[1],nonce=randomUUID().slice(0,8)
+        const [mode,...args]=task.split(/\s+/u)
+        const bundle=args[0]==='--bundle'
+        if(!['verify','repair'].includes(mode)||(dual&&mode!=='repair')||
+          (bundle?args.length!==4:args.length>1))return response(hint(t),'error')
+        const config=bundle?bundlePolicy(dual):dual?comparisonPolicy:policy
+        const nonce=randomUUID().slice(0,8)
         let scope
-        try{scope=scopeFor(ctx,agent,match[2]??'label.js')}
+        try{scope=bundle?bundleScope(ctx,agent,args.slice(1)):scopeFor(ctx,agent,args[0]??'label.js')}
         catch{return response(t.unsafeScope,'error')}
         approvals.set(agent,{scope,mode,dual,nonce,expires:Date.now()+60000})
-        return response([t.approval,scope.file,mode+' · '+policy.checker+' · '+policy.maxBytes+' B · '+policy.maxMs+' ms',
+        return response([bundle?t.bundleApproval:t.approval,scope.file,mode+' · '+config.checker+' · '+policy.maxBytes+' B · '+policy.maxMs+' ms',
           ...(mode==='repair'?[config.transforms.join(' + ')+' · max '+config.maxAttempts]:[]),
-          dual?t.compareAccess:t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
+          bundle?t.bundleAccess:dual?t.compareAccess:t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
       }
       if(action==='approve'){
         const request=approvals.get(agent)
         approvals.delete(agent)
         if(!request||request.nonce!==task||Date.now()>=request.expires)return response(t.unsafeScope,'error')
         try{
-          const scope=scopeFor(ctx,agent,request.scope.name)
+          const scope=resolveScope(ctx,agent,request.scope)
           if(scope.id!==request.scope.id)return response(t.unsafeScope,'error')
           sessions.get(agent)?.cancel('replaced')
           sessions.get(agent)?.hints.stop()
           last.delete(agent)
-          sessions.set(agent,createSession(scope,request.mode,request.dual))
+          sessions.set(agent,(scope.files?createBundle:createSession)(scope,request.mode,request.dual))
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
       const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(session?.scope.files&&['trim','reuse','attribution'].includes(action))return response(t.bundleAccess,'error')
       if(action==='trim'){
         if(!session||!['observe','on','off'].includes(task))return response(hint(t),'error')
         session.hints.setMode(task)
@@ -174,9 +187,9 @@ export function mount(ctx) {
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
-        (session?'\n'+session.scope.file+' · '+policy.checker+(session.config===comparisonPolicy?' · --compare':'')+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+(session.config===comparisonPolicy?t.compareAccess:t.noWriteAccess):'')+
+        (session?'\n'+session.scope.file+' · '+session.config.checker+(session.config.maxAttempts===2?' · --compare':'')+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+access(session,t):'')+
         (latest?'\n'+[...new Set([latest.status,latest.reason,latest.attribution??'unknown'])].join(' · '):'')+'\n'+hint(t))
-      if(action==='approve')return response(status+' · '+(session?.config===comparisonPolicy?t.compareAccess:t.noWriteAccess),session?'success':'error')
+      if(action==='approve')return response(status+' · '+access(session,t),session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')
       const plan = task ? planFor(agent,task) : last.get(agent) ?? {selected:[],excluded:[]}
       const {text,diagnostics:d}=explain(plan,language(agent))

@@ -48,5 +48,7 @@
   "unsafeScope": "Expired approval or unsupported local scope.",
   "noWriteAccess": "No writes or model calls. Repair proposes at most one patch per change.",
   "compareAccess": "No writes or model calls. Compare up to two patches per change.",
+  "bundleApproval": "Confirm these three files in UI, store, state order within 60 seconds.",
+  "bundleAccess": "Bundle checks only. No writes, model calls, reuse or hint trimming.",
   "noPatch": "No current patch."
 }

@@ -1,4 +1,4 @@
-# Blindspot · v1.4.0
+# Blindspot · v1.5.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Comprueba con `dsh --version` que usas `0.3.0-rc.4`. Conserva el paquete en una 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -74,7 +74,7 @@ node tools/rules.mjs --lang es --task "Guarda los pedidos y los pagos en dos tab
 Conserva el paquete anterior. Instala el nuevo en el mismo perfil, reinicia y comprueba la versión. Para volver atrás, ejecuta los dos primeros comandos y reinicia. El último comando desinstala el complemento.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -85,3 +85,31 @@ dsh plugin --profile $targetProfile remove dsh-blindspot
 ## Límites
 
 Cada solicitud recibe hasta dos indicaciones con un máximo de 256 caracteres en total. Las palabras clave pueden dar lugar a errores de interpretación. No hay llamadas adicionales al modelo y el complemento no guarda el texto original. Las indicaciones cuentan como entrada. Evita duplicarlas en `AGENTS.md`. Aún no se ha medido el efecto sobre el código generado.
+
+## `--bundle`
+
+Autoriza tres archivos del mismo directorio en orden de interfaz, almacenamiento y estado. Solo se admiten las plantillas síncronas exactas del ejemplo, que requiere corrección. Se comprueban reversión, reintento y efectos duplicados juntos. El parche conjunto nunca se aplica automáticamente.
+
+~~~text
+/blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare
+~~~
+
+`ui.mjs`
+
+~~~js
+import {save} from './store.mjs';
+import {apply} from './state.mjs';
+export function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}
+~~~
+
+`store.mjs`
+
+~~~js
+export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}
+~~~
+
+`state.mjs`
+
+~~~js
+export function apply(state,id){state.push(id)}
+~~~

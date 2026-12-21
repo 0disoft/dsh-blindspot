@@ -1,4 +1,4 @@
-# Blindspot · v1.4.0
+# Blindspot · v1.5.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -74,7 +74,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -85,3 +85,31 @@ dsh plugin --profile $targetProfile remove dsh-blindspot
 ## Limits
 
 Each request gets at most two reminders and 256 characters. Matching uses keywords and can miss context. The plugin makes no extra model calls and does not store raw requests. Reminders count toward model input. Avoid duplicating them in `AGENTS.md`. The effect on generated code has not yet been measured.
+
+## `--bundle`
+
+Approve three files in the same directory in UI, store, state order. Only the exact synchronous templates below are supported. The example needs a fix. The plugin checks rollback, retry and duplicate effects together and proposes one combined patch. It never applies it.
+
+~~~text
+/blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare
+~~~
+
+`ui.mjs`
+
+~~~js
+import {save} from './store.mjs';
+import {apply} from './state.mjs';
+export function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}
+~~~
+
+`store.mjs`
+
+~~~js
+export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}
+~~~
+
+`state.mjs`
+
+~~~js
+export function apply(state,id){state.push(id)}
+~~~

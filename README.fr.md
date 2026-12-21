@@ -1,4 +1,4 @@
-# Blindspot · v1.4.0
+# Blindspot · v1.5.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -74,7 +74,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -85,3 +85,31 @@ dsh plugin --profile $targetProfile remove dsh-blindspot
 ## Limites
 
 Chaque requête reçoit au plus deux consignes et 256 caractères au total. La détection par mots-clés peut mal interpréter le contexte. Le module ne conserve pas les demandes originales et ne lance aucun appel supplémentaire au modèle. Les consignes sont comptées dans l’entrée. Évitez de les répéter dans `AGENTS.md`. L’effet sur la qualité du code reste à mesurer.
+
+## `--bundle`
+
+Autorisez trois fichiers du même dossier dans l’ordre interface, stockage et état. Seuls les modèles synchrones exacts de cet exemple à corriger sont pris en charge. Le contrôle couvre annulation, nouvelle tentative et effets en double. Le correctif groupé reste une proposition.
+
+~~~text
+/blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare
+~~~
+
+`ui.mjs`
+
+~~~js
+import {save} from './store.mjs';
+import {apply} from './state.mjs';
+export function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}
+~~~
+
+`store.mjs`
+
+~~~js
+export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}
+~~~
+
+`state.mjs`
+
+~~~js
+export function apply(state,id){state.push(id)}
+~~~

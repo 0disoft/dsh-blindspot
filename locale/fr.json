@@ -48,5 +48,7 @@
   "unsafeScope": "Autorisation expirée ou périmètre local non pris en charge.",
   "noWriteAccess": "Aucune écriture ni appel au modèle. repair propose au plus un correctif par changement.",
   "compareAccess": "Aucune écriture ni appel au modèle. Comparaison de deux correctifs au maximum par modification.",
+  "bundleApproval": "Confirmez sous 60 secondes les trois fichiers dans l’ordre interface, stockage et état.",
+  "bundleAccess": "Vérification groupée sans écriture, appel au modèle, réutilisation ni réduction.",
   "noPatch": "Aucun correctif valide."
 }

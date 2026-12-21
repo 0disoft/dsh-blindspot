@@ -1,4 +1,4 @@
-# Blindspot · v1.4.0
+# Blindspot · v1.5.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -74,7 +74,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -85,3 +85,31 @@ dsh plugin --profile $targetProfile remove dsh-blindspot
 ## सीमाएँ
 
 हर अनुरोध में अधिकतम दो निर्देश और कुल 256 अक्षर जुड़ते हैं। कीवर्ड के आधार पर चयन में संदर्भ छूट सकता है। प्लगइन मॉडल को अलग से कॉल नहीं करता और मूल अनुरोध सहेजता नहीं है। निर्देश इनपुट में गिने जाते हैं। उन्हें `AGENTS.md` में न दोहराएँ। कोड की गुणवत्ता पर असर अभी मापा नहीं गया है।
+
+## `--bundle`
+
+एक ही फ़ोल्डर की तीन फ़ाइलों को इंटरफ़ेस, संग्रह और स्थिति के क्रम में स्वीकृत करें। केवल नीचे दिए गए समकालिक ढाँचे समर्थित हैं। उदाहरण में सुधार की ज़रूरत है। रोलबैक, पुनः प्रयास और दोहरे प्रभाव की जाँच एक साथ होती है। संयुक्त पैच अपने आप लागू नहीं होता।
+
+~~~text
+/blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare
+~~~
+
+`ui.mjs`
+
+~~~js
+import {save} from './store.mjs';
+import {apply} from './state.mjs';
+export function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}
+~~~
+
+`store.mjs`
+
+~~~js
+export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}
+~~~
+
+`state.mjs`
+
+~~~js
+export function apply(state,id){state.push(id)}
+~~~

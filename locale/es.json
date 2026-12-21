@@ -48,5 +48,7 @@
   "unsafeScope": "Autorización caducada o ámbito local no admitido.",
   "noWriteAccess": "Sin escrituras ni llamadas al modelo. repair propone un parche como máximo por cambio.",
   "compareAccess": "Sin escrituras ni llamadas al modelo. Compara hasta dos parches por cambio.",
+  "bundleApproval": "Confirma los tres archivos en orden de interfaz, almacenamiento y estado en 60 segundos.",
+  "bundleAccess": "Solo verificación conjunta. Sin escrituras, llamadas al modelo, reutilización ni recorte.",
   "noPatch": "No hay un parche vigente."
 }

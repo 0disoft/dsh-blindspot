@@ -194,6 +194,25 @@ module.exports = {
           assert.equal(picked.transform,'text/array-from@1')
           assert.match(await dualRun('patch'),/Array\.from\(value\)/)
           assert.equal(fs.readFileSync(dualPath,'utf8'),spaced)
+          const bundle=await create()
+          await enable(bundle,'repair',' --bundle ui.mjs store.mjs state.mjs --compare')
+          const group=async input=>(await ctx.commands.execute(bundle,'/blindspot '+input,[],new AbortController().signal)).result.text
+          const members=[["ui.mjs","import {save} from './store.mjs';\nimport {apply} from './state.mjs';\nexport function submit(db,state,id,notify){apply(state,id);notify(id);return save(db,id)}\n"],["store.mjs","export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id);return true}\n"],["state.mjs","export function apply(state,id){state.push(id)}\n"]]
+          for(const [i,[name,content]] of members.entries()){
+            const file_path=path.join(process.env.DSH_HOME,name)
+            const written=await ctx.tools.execute({agent:bundle,signal:AbortSignal.timeout(10000),calls:[
+              {type:'tool-call',name:'write',id:crypto.randomUUID(),arguments:JSON.stringify({file_path,content})}
+            ]})
+            assert.equal(written.results[0].result.isError,false)
+            const row=JSON.parse(await group('results')).records.at(-1)
+            assert.equal(row.reason,i<2?'partial':'verified-bundle',JSON.stringify(row))
+            if(i<2)assert.doesNotMatch(await group('patch'),/@@/)
+          }
+          const combinedPatch=await group('patch')
+          for(const [name,content] of members){
+            assert(combinedPatch.includes('+++ b/'+name))
+            assert.equal(fs.readFileSync(path.join(process.env.DSH_HOME,name),'utf8'),content)
+          }
           const ko=require('./ko.json'), observations=[]
           for(const project of require('./projects.json')){
             for(const arm of ['off','on']){

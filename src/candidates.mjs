@@ -34,6 +34,10 @@ export function compareCandidates(source,form,policy,verify,digest){
     const outcome=Buffer.byteLength(candidate)>policy.maxBytes?'oversize':verify(candidate).outcome
     trials.push({transform,candidate:digest(candidate),outcome,changeBytes:changeBytes(form,body)})
   }
+  return rankTrials(trials)
+}
+
+export function rankTrials(trials){
   const passed=trials.filter(t=>t.outcome==='passed').sort((a,b)=>a.changeBytes-b.changeBytes)
   const tie=passed.length===2&&passed[0].changeBytes===passed[1].changeBytes
   const winner=tie?undefined:passed[0]

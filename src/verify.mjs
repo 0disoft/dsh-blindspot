@@ -7,7 +7,7 @@ import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
 import {performance} from 'node:perf_hooks'
 
-const digest=value=>createHash('sha256').update(value).digest('hex')
+export const digest=value=>createHash('sha256').update(value).digest('hex')
 export const policy=Object.freeze({
   schema:1,checker:'text/code-points@3',transform:spread,transforms:Object.freeze([spread]),
   maxBytes:16384,maxAttempts:1,maxMs:250,modelCalls:0,write:false
@@ -50,7 +50,7 @@ function inspect(scope){
   return stat
 }
 
-function snapshot(scope){
+export function snapshot(scope){
   const stat=inspect(scope)
   if(!stat)return {hash:'absent',source:null}
   const fd=openSync(scope.file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
@@ -63,6 +63,19 @@ function snapshot(scope){
     const data=bytes.subarray(0,stat.size)
     return {hash:digest(data),source:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data)}
   }finally{closeSync(fd)}
+}
+
+export function expectedHash(exec,source){
+  const args=exec.arguments
+  let expected=args.content
+  if(exec.name==='edit'){
+    const {old_string:from,new_string:to}=args
+    if(!source||!from||typeof from!=='string'||typeof to!=='string'||to.length>policy.maxBytes||
+      source.indexOf(from)<0||source.indexOf(from)!==source.lastIndexOf(from))throw Error('edit')
+    expected=source.replace(from,()=>to)
+  }
+  if(typeof expected!=='string'||Buffer.byteLength(expected)>policy.maxBytes)throw Error('size')
+  return digest(expected)
 }
 
 // A closed grammar, not an evaluator. Only these whole-module forms are recognized.
@@ -155,17 +168,10 @@ export function createSession(scope,mode,dual=false){
     const start=performance.now()
     try{
       const {hash:before,source}=snapshot(scope)
-      let expected=args.content
-      if(exec.name==='edit'){
-        const {old_string:from,new_string:to}=args
-        if(!source||!from||typeof from!=='string'||typeof to!=='string'||to.length>policy.maxBytes||
-          source.indexOf(from)<0||source.indexOf(from)!==source.lastIndexOf(from))throw Error('edit')
-        expected=source.replace(from,()=>to)
-      }
-      if(typeof expected!=='string'||Buffer.byteLength(expected)>policy.maxBytes)throw Error('size')
+      const expected=expectedHash(exec,source)
       const token=exec.token
       const baseline=inspectSnapshot(before,source)
-      const item={start,before,expected:digest(expected),existing:baseline.result,method:baseline.method}
+      const item={start,before,expected,existing:baseline.result,method:baseline.method}
       item.timer=setTimeout(()=>{
         if(pending.delete(token))finish(item,'held','timeout')
       },policy.maxMs)

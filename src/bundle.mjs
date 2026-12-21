@@ -1,0 +1,164 @@
+import {randomUUID} from 'node:crypto'
+import {dirname,resolve} from 'node:path'
+import {performance} from 'node:perf_hooks'
+import {scopeFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
+import {observe,attribute} from './attribution.mjs'
+import {changeBytes,rankTrials} from './candidates.mjs'
+import {createHints} from './hints.mjs'
+import {modules,identify,exercise,repairFlow} from './flow.mjs'
+
+const transforms=['flow/transaction@1','flow/guarded-transaction@1']
+export function bundlePolicy(dual){
+  return Object.freeze({...policy,checker:'flow/commit@1',transform:transforms[0],
+    maxAttempts:dual?2:1,transforms:Object.freeze(transforms.slice(0,dual?2:1))})
+}
+
+export function bundleScope(ctx,agent,names,inspect=true){
+  if(names.length!==3)throw Error('three files required')
+  const files=names.map(name=>scopeFor(ctx,agent,name,inspect))
+  const [ui]=files
+  if(new Set(files.map(f=>f.file.toLowerCase())).size!==3||
+    files.some(f=>f.identity!==ui.identity||dirname(f.file)!==dirname(ui.file)))throw Error('invalid set')
+  return {root:ui.root,files,file:files.map(f=>f.file).join('\n'),names:files.map(f=>f.name),
+    id:digest(JSON.stringify(files.map(f=>f.id)))}
+}
+
+function diff(name,before,after){
+  const lines=s=>s.split('\n').slice(0,s.endsWith('\n')?-1:undefined)
+  const a=lines(before),b=lines(after)
+  const result=['--- a/'+name,'+++ b/'+name,'@@ -1,'+a.length+' +1,'+b.length+' @@']
+  for(const [prefix,part,source] of [['-',a,before],['+',b,after]]){
+    result.push(...part.map(line=>prefix+line))
+    if(!source.endsWith('\n'))result.push('\\ No newline at end of file')
+  }
+  return result.join('\n')+'\n'
+}
+
+export function createBundle(scope,mode,dual){
+  if(!['verify','repair'].includes(mode)||dual&&mode!=='repair')throw Error('invalid mode')
+  const config=bundlePolicy(dual),templates=modules(scope.files),records=[]
+  const generation=hashes=>digest(JSON.stringify([scope.id,...hashes]))
+  const contract={checker:config.checker,policy:digest(JSON.stringify(config)),inputs:digest(JSON.stringify(templates))}
+  let pending,chain,proposal
+  function read(){
+    const parts=scope.files.map(snapshot)
+    const hashes=parts.map(p=>p.hash)
+    return {hashes,id:generation(hashes),sources:parts.map(p=>p.source)}
+  }
+  function inspect(sources){
+    if(sources.every(s=>s===null))return {...contract,outcome:'absent',failures:null}
+    return observe(contract,()=>exercise(identify(templates,sources)))
+  }
+  function record(status,reason,fields={}){
+    proposal=undefined
+    if(!['passed','failed','proposed'].includes(status)&&reason!=='partial')chain=undefined
+    const row={schema:1,id:randomUUID(),scope:scope.id,mode,checker:config.checker,before:null,after:null,
+      candidate:null,attempts:0,modelCalls:0,ms:0,attribution:'unknown',...fields,status,reason}
+    records.push(row)
+    if(records.length>32)records.shift()
+    if(status==='proposed')proposal=row
+    return row
+  }
+  function cancel(reason){
+    if(pending){
+      clearTimeout(pending.timer)
+      pending=undefined
+      record(reason==='incomplete'?'unverified':'cancelled',reason)
+    }
+    chain=undefined
+    if(reason!=='incomplete')proposal=undefined
+  }
+  function begin(exec){
+    if(['read','read_image'].includes(exec.name))return
+    proposal=undefined
+    if(pending){cancel('concurrent');return record('held','concurrent')}
+    if(!exec.token||exec.host!==undefined||!['write','edit'].includes(exec.name))
+      return record('unverified','unsupported-tool')
+    if(exec.signal?.aborted)return record('cancelled','aborted')
+    const path=exec.arguments?.file_path
+    const index=typeof path==='string'?scope.files.findIndex(f=>f.file===resolve(scope.root,path)):-1
+    if(index<0)return record('unverified','outside-scope')
+    const start=performance.now()
+    try{
+      const before=read()
+      if(chain&&chain.id!==before.id)return record('held','external-change')
+      const expected=before.hashes.slice()
+      expected[index]=expectedHash(exec,before.sources[index])
+      const base=chain??{first:before.id,existing:inspect(before.sources)}
+      const item={start,base,index,token:exec.token,expected:generation(expected),before:before.id}
+      item.timer=setTimeout(()=>{if(pending===item){pending=undefined;record('held','timeout')}},config.maxMs)
+      item.timer.unref()
+      pending=item
+    }catch{return record('unverified','snapshot')}
+  }
+  function end(exec,result){
+    if(!pending||pending.token!==exec.token)return
+    const item=pending
+    pending=undefined
+    clearTimeout(item.timer)
+    if(exec.signal?.aborted)return record('cancelled','aborted')
+    if(exec.host!==undefined||result?.isError!==false||result.value?.path!==scope.files[item.index].file)
+      return record('unverified','tool-result')
+    try{
+      const after=read()
+      if(after.id!==item.expected||after.id===item.before)return record('held','changed')
+      const {first,existing}=item.base
+      const fields={before:first,after:after.id,members:after.hashes}
+      function finish(status,reason){
+        if(read().id!==after.id)return record('held','changed')
+        fields.ms=performance.now()-item.start
+        if(fields.ms>config.maxMs)return record('held','timeout',{ms:fields.ms})
+        return record(status,reason,fields)
+      }
+      chain={first,existing,id:after.id}
+      if(after.sources.includes(null))return finish('unverified','partial')
+      const current=inspect(after.sources)
+      const attribution=attribute(existing,current)
+      Object.assign(fields,{attribution,evidence:{before:existing,after:current}})
+      if(current.outcome==='unverified')return finish('unverified','unsupported-form')
+      if(current.outcome==='passed'){
+        chain=undefined
+        return finish('passed','bundle-checks')
+      }
+      if(!['created','regression'].includes(attribution))return finish('held',attribution)
+      if(mode==='verify')return finish('failed','bundle-checks')
+      const ids=identify(templates,after.sources)
+      const trials=[]
+      for(const [index,transform] of config.transforms.entries()){
+        const fixed=repairFlow(templates,after.sources,ids,index+1)
+        const candidate=generation(fixed.map(digest))
+        if(trials.some(t=>t.candidate===candidate))continue
+        const outcome=inspect(fixed).outcome
+        const cost=fixed.reduce((n,s,i)=>s===after.sources[i]?n:n+changeBytes(after.sources[i],s),0)
+        trials.push({transform,candidate,outcome,changeBytes:cost})
+      }
+      Object.assign(fields,rankTrials(trials))
+      if(fields.selection==='none')return finish('held','recheck')
+      return finish('proposed',fields.selection==='tie'?'review-tie':'verified-bundle')
+    }catch{return record('unverified','snapshot')}
+  }
+  function refresh(){
+    if(pending)return
+    const last=records.at(-1)
+    if(!last?.after||!['passed','failed','proposed'].includes(last.status))return
+    try{if(read().id===last.after)return}catch{}
+    record('unverified','external-change')
+  }
+  function patch(number){
+    if(!proposal||pending)return
+    try{
+      const after=read()
+      if(after.id!==proposal.after)throw Error('changed')
+      const trial=number?proposal.trials[number-1]:proposal.trials.find(t=>t.transform===proposal.transform)
+      if(!trial&&!number)return '/blindspot patch 1\n/blindspot patch 2'
+      if(trial?.outcome!=='passed')return
+      const variant=config.transforms.indexOf(trial.transform)+1
+      const fixed=repairFlow(templates,after.sources,identify(templates,after.sources),variant)
+      if(generation(fixed.map(digest))!==trial.candidate||inspect(fixed).outcome!=='passed'||read().id!==after.id)
+        throw Error('stale bundle')
+      return fixed.map((s,i)=>s===after.sources[i]?'':diff(scope.files[i].name,after.sources[i],s)).join('')
+    }catch{record('held','changed')}
+  }
+  return {scope,mode,config,records,hints:createHints(),reuse:'off',attribution:'on',
+    begin,end,record,cancel,patch,refresh}
+}
