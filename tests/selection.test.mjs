@@ -16,6 +16,17 @@ test('English negation covers both apostrophes without suppressing a later reque
   }
 })
 
+test('explicit negation suppresses each English database write and worker reclaim',()=>{
+  for(const verb of core.vocabulary.writeWords){
+    const task=verb+' two tables in SQLite'
+    assert.deepEqual(ids(task),['atomic'],task)
+    assert.deepEqual(ids('Do not '+task),[],task)
+  }
+  assert.deepEqual(ids('Do not reclaim the worker job'),[])
+  assert.deepEqual(ids('Do not reclaim the worker job. Reclaim another worker job.'),['stale'])
+  assert.deepEqual(ids('Do not insert but update two tables in SQLite'),['atomic'])
+})
+
 const intents={
   ko:['검색 결과를 강조해','검색 결과를 강조하지 마','강조하지 말고 이름은 잘라줘','로컬 저장소의 잔액을 읽기만 해','로컬 저장소에 성공 표시하지 마','로컬 저장소에서 성공 표시하지 말고 잔액을 갱신해'],
   en:['Highlight search results','Do not highlight search results','Do not highlight the name but truncate it','Only read the balance in local storage','Do not show success for local storage','Do not show success for local storage but update the balance'],

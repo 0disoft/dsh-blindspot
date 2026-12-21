@@ -447,6 +447,10 @@
       "재할당"
     ],
     "negativeEn": [
+      "insert",
+      "commit",
+      "transfer",
+      "reclaim",
       "delete",
       "update",
       "write",
