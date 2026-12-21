@@ -7,6 +7,7 @@ import core from '../rules/core.json' with {type:'json'}
 // Keep the original static control and contrasts scoped to the pilot's targets.
 // Run dynamic selection on the full catalog to detect new false positives.
 export const pilotRules=orderedRules().filter(r=>tasks.some(t=>t.target&&t.rule===r.id))
+export const approvedIds=Object.freeze(orderedRules().map(r=>r.id))
 export const settings={model:'deepseek-account/deepseek-flash',dsh:'0.3.0-rc.4',
   language:'JavaScript',maxSeconds:180,attempts:1,tools:false}
 const directions='Node.js용 단일 ES 모듈로 작성해. 동기 함수 solve를 이름으로 export해. import, 외부 의존성, 콘솔 출력 없이 동작해야 해. 도구를 사용하지 말고 설명과 코드 펜스 없이 코드만 답해.'

@@ -25,6 +25,20 @@ const broken={
 }
 const source=fn=>'export const solve='+fn
 const plans=schedule()
+
+test('dynamic observations accept approved extras but reject unknown, duplicate and fixed-arm changes',()=>{
+  const c=plans.find(p=>p.arm==='C')
+  for(const id of ['text','persist']){
+    const row=evaluate(c,{...receipt(c),ids:[id]})
+    assert.equal(row.status,'graded')
+    assert.equal(row.selectionMismatch,true)
+  }
+  for(const p of plans.slice(0,3)){
+    for(const ids of [['unknown'],['text','text'],...(p.arm==='C'?[]:[['persist']])])
+      assert.equal(evaluate(p,{...receipt(p),ids}).status,'condition-mismatch')
+  }
+})
+
 const receipt=p=>({session:'synthetic-'+p.id,model:settings.model,dsh:settings.dsh,
   promptHash:p.promptHash,seconds:1,ids:p.ids,status:'ok',inputTokens:100,outputTokens:30,
   instructionTokens:p.ids.length*10,source:source(reference[p.key])})
@@ -82,6 +96,12 @@ test('executable fixtures from all arms give paired metrics, including missing t
   assert.equal(unmetered.saving,null)
   assert.equal(unmetered.arms.C.controlsWithGuidance,2)
   assert.deepEqual(unmetered.blockers,['no-static-advantage','review-routing'])
+  for(const p of plans) if(p.arm==='C'&&p.key==='trail') data[p.id].ids=['persist']
+  const extra=compare(data)
+  assert.equal(extra.arms.C.graded,12)
+  assert.equal(extra.arms.C.selectionMismatches,2)
+  assert.equal(extra.decision,'hold')
+  assert.deepEqual(extra.blockers,['no-static-advantage','review-routing'])
 })
 
 test('incomplete, mismatched and failed runs cannot count as successful',()=>{
@@ -109,6 +129,12 @@ test('CLI freezes prompts, keeps fixtures out of generation dirs and refuses ove
     [fileURLToPath(new URL('../eval/cli.mjs',import.meta.url)),mode,dir,...args],
     {encoding:'utf8',stdio:'pipe'})
   cli('prepare')
+  const manifestFile=join(dir,'manifest.json')
+  const manifest=JSON.parse(readFileSync(manifestFile,'utf8'))
+  assert.deepEqual(manifest.approvedIds,['missing','atomic','stale','text','persist'])
+  writeFileSync(manifestFile,JSON.stringify({...manifest,approvedIds:['unknown']}))
+  assert.throws(()=>cli('compare'),/manifest differs/)
+  writeFileSync(manifestFile,JSON.stringify(manifest))
   assert.throws(()=>cli('prepare'))
   assert.equal(readdirSync(join(dir,'work')).length,36)
   for(const slot of plans){

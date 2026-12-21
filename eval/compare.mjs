@@ -1,4 +1,4 @@
-import {schedule,settings,pilotRules} from './plan.mjs'
+import {schedule,settings,pilotRules,approvedIds} from './plan.mjs'
 import {grade} from './grade.mjs'
 
 const median=values=>{
@@ -20,7 +20,7 @@ export function evaluate(plan,submission){
   if(status!=='ok' && !['aborted','error','timeout'].includes(status)) throw Error('Invalid status '+id)
   if(status!=='ok'||seconds>settings.maxSeconds) return {...slot,status:seconds>settings.maxSeconds?'timeout':status}
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||
-     ids.some(id=>!pilotRules.some(rule=>rule.id===id))||
+     ids.some(id=>!approvedIds.includes(id))||
      (arm!=='C'&&JSON.stringify(ids)!==JSON.stringify(plan.ids)))
     return {...slot,status:'condition-mismatch'}
   const result=grade(key,source)

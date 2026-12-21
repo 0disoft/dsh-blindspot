@@ -1,14 +1,14 @@
 import {mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {routing,schedule,settings,fingerprint} from './plan.mjs'
+import {routing,schedule,settings,fingerprint,approvedIds} from './plan.mjs'
 import {compare} from './compare.mjs'
 
 const [mode,dir,slot,receipt]=process.argv.slice(2)
 const output=value=>process.stdout.write(JSON.stringify(value,null,2)+'\n')
 const plan=schedule()
 const manifest={
-  settings,version:1,
+  settings,version:2,approvedIds,
   slots:plan.map(({prompt,guidance,...p})=>({...p,guidanceHash:fingerprint(guidance)}))
 }
 if(mode==='routing') output(routing())
