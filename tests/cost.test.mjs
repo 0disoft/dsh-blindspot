@@ -198,3 +198,26 @@ test('an incomplete or unmetered turn makes the full task cost unknown',async t=
   assert.equal(h.report().totals.perSuccess,null)
   assert.equal(h.report().evidence.canTrial,false)
 })
+
+test('changed hint exclusions cannot inherit qualified policy evidence',async t=>{
+  const h=setup(t)
+  for(let i=0;i<3;i++){
+    await h.job('fixed',100)
+    await h.job('trial',80)
+  }
+  assert.equal(h.report().evidence.policy,'lean')
+  h.run('hint exclude text')
+  h.start('start')
+  assert.equal(h.render(),'')
+  assert.equal(h.report().active.policy,'fixed')
+  assert.equal(h.report().evidence.pairs,0)
+  await h.write(original)
+  assert.equal(JSON.parse(h.run('results').text).records.at(-1).attempts,2)
+  h.message(70)
+  h.end()
+  h.finish()
+  h.run('hint reset')
+  h.start('start')
+  assert.equal(h.report().active.policy,'lean')
+  assert.equal(h.report().evidence.pairs,3)
+})

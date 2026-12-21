@@ -75,7 +75,10 @@ export function mount(ctx) {
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
-      try{session.cost.claim(session,language(agent),agent.model.current(),text,turn)}
+      try{
+        const excluded=[...(exclusions.get(agent)??[])].sort().join(',')
+        session.cost.claim(session,language(agent),agent.model.current(),text,turn,excluded)
+      }
       catch{session.cost.invalidate('snapshot')}
       const decision = planFor(agent,text)
       session.hints.start(decision.selected,text)

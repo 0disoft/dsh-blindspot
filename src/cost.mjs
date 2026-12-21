@@ -76,7 +76,7 @@ export function createCost(){
     task.invalid??=reason
     task.policy='fixed'
   }
-  function claim(s,locale,model,text,turn){
+  function claim(s,locale,model,text,turn,excluded=''){
     if(!task)return
     const t=task
     t.claims++
@@ -94,7 +94,7 @@ export function createCost(){
     t.initialBytes=s.hints.stats.omittedBytes
     t.effort=model.reasoningEffort??null
     const inputs=(s.scope.files??[s.scope]).map(file=>snapshot(file).hash)
-    t.key=digest(JSON.stringify([signature,inputs,text]))
+    t.key=digest(JSON.stringify([signature,inputs,text,excluded]))
     const evidence=assess(history,t.key)
     const guard=s.guard.status()
     const eligible=!guard.verifyOnly&&!guard.blocked.length&&s.attribution==='on'&&
