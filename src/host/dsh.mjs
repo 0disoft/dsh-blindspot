@@ -41,7 +41,7 @@ function access(session,t){
 
 export function mount(ctx) {
   if (!compatible() || active.has(ctx)) return () => {}
-  const attempts=createAttempts()
+  const attempts=createAttempts(ctx.workingDirectory)
   const monitor=createMonitor()
   const sessions=new WeakMap()
   const approvals=new WeakMap()

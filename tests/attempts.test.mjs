@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync,existsSync} from 'node:fs'
-import {join} from 'node:path'
+import {dirname,join,relative} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mount} from '../src/host/dsh.mjs'
 import {corrected,original} from '../src/verify.mjs'
@@ -11,7 +11,7 @@ function workspace(t){
   const events=new Map()
   let command
   const close=mount({
-    workingDirectory:{get:()=>root,host:()=>undefined},
+    workingDirectory:{get:session=>session.cwd??root,host:()=>undefined},
     commands:{register(c){command=c.handler;return ()=>{}}},
     systemPrompt:{getSectionOrder:()=>0,section:()=>()=>{}},
     on:(event,cb)=>{events.set(event,cb);return ()=>events.delete(event)}
@@ -155,4 +155,23 @@ test('seeded out-of-order writes, cancellations, duplicates and external edits',
     }
   }
   assert(counts.every(n=>n>0))
+})
+
+test('relative writes are resolved from the writer, not the pending verification',async t=>{
+  const {peer}=workspace(t)
+  const a=peer('a.js'),b=peer('b.js')
+  const other=mkdtempSync(join(dirname(a.file),'blindspot-other-'))
+  b.run('off')
+  b.agent.session.cwd=other
+  const pending=await a.begin()
+  await b.begin(corrected,{arguments:{file_path:'a.js',content:corrected}})
+  a.write(corrected)
+  a.end(pending)
+  assert.equal(a.last().status,'passed')
+  const overlapping=await a.begin(original)
+  await b.begin(original,{arguments:{file_path:relative(other,a.file),content:original}})
+  a.write(original)
+  a.end(overlapping)
+  assert.equal(a.last().reason,'concurrent')
+  assert.doesNotMatch(a.run('patch').text,/@@/)
 })

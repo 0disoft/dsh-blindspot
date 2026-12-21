@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {resolve} from 'node:path'
+import {isAbsolute,resolve} from 'node:path'
 import {digest} from './verify.mjs'
 
 const key=path=>process.platform==='win32'?path.toLowerCase():path
@@ -7,7 +7,8 @@ const members=scope=>(scope.files??[scope]).map(s=>key(s.file))
 const version=session=>digest(JSON.stringify([session.config,session.mode,session.attribution,session.reuse]))
 
 // Gate verification only. DSH owns the write and must receive next() exactly once.
-export function createAttempts(){
+/** @param {{ get(session: object): string | undefined, host(session: object): unknown }} workingDirectory */
+export function createAttempts(workingDirectory){
   const active=new Map(),owners=new WeakMap(),seen=new WeakSet()
   function owner(session){
     if(!owners.has(session))owners.set(session,{id:randomUUID(),task:randomUUID(),attempt:0,limit:1})
@@ -42,7 +43,12 @@ export function createAttempts(){
     }
     const path=exec.arguments?.file_path
     const writes=['write','edit'].includes(exec.name)&&typeof path==='string'&&exec.host===undefined
-    const target=writes&&session?key(resolve(session.scope.root,path)):undefined
+    // An agent without an approval may still write into another agent's scope.
+    let root=session?.scope.root
+    if(!session&&writes&&active.size&&exec.agent.session&&workingDirectory.host(exec.agent.session)===undefined)
+      root=workingDirectory.get(exec.agent.session)
+    const target=writes&&root&&isAbsolute(root)?key(resolve(root,path)):
+      writes&&isAbsolute(path)?key(resolve(path)):undefined
     const files=session?members(session.scope):[]
     const eligible=files.includes(target)
     // Consume even rejected write tokens so that a later retry cannot claim their completion.
@@ -55,7 +61,7 @@ export function createAttempts(){
     const conflicts=[]
     for(const other of active.values()){
       const overlap=eligible?files.some(f=>other.files.includes(f)):
-        writes&&other.files.includes(key(resolve(other.session.scope.root,path)))
+        other.files.includes(target)
       if(other.session===session||overlap)conflicts.push(other)
     }
     if(conflicts.length){
