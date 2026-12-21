@@ -1,4 +1,4 @@
-# Blindspot · v1.5.0
+# Blindspot · v1.6.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,8 @@ DSH फिर से शुरू करें और `deepseek-account/deepseek
 ```
 
 `verify` स्वीकृत फ़ाइल पर DSH के `write` और एक मिलान वाले `edit` को जाँचता है। `repair` एक सुझाव की मेमोरी में दोबारा जाँच करता है। कोई भी मोड फ़ाइल नहीं लिखता या प्रोजेक्ट कोड नहीं चलाता। `/blindspot results` से पिछले 32 रिकॉर्ड और `/blindspot patch` से सुझाव देखें। `/blindspot off` अनुमति और इतिहास मिटाता है।
+
+शुरुआत में एक जाँच सक्रिय रहती है। अलग फ़ाइल समूहों की समानांतर जाँच के लिए हर स्वीकृत सत्र में `/blindspot parallel 2` या `4` चलाएँ। सबसे कम सक्रिय सीमा लागू होती है। टकराव पर निर्णय रोक दिया जाता है और DSH का लेखन चलता रहता है। `/blindspot parallel 1` क्रमिक जाँच बहाल करता है।
 
 `/blindspot on repair label.js --compare` को नई मंज़ूरी देने पर उसी मूल फ़ाइल पर अधिकतम दो विकल्प जाँचे जाते हैं। `/blindspot patch` सफल विकल्पों में सबसे कम बाइट जोड़ने और हटाने वाला पैच दिखाता है। बराबरी पर `/blindspot patch 1` और `/blindspot patch 2` देखें। बिना विकल्प के एक ही पैच जाँचा जाता है।
 
@@ -74,7 +76,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

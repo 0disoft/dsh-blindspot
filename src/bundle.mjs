@@ -68,7 +68,7 @@ export function createBundle(scope,mode,dual){
     chain=undefined
     if(reason!=='incomplete')proposal=undefined
   }
-  function begin(exec){
+  function begin(exec,expire){
     if(['read','read_image'].includes(exec.name))return
     proposal=undefined
     if(pending){cancel('concurrent');return record('held','concurrent')}
@@ -86,16 +86,18 @@ export function createBundle(scope,mode,dual){
       expected[index]=expectedHash(exec,before.sources[index])
       const base=chain??{first:before.id,existing:inspect(before.sources)}
       const item={start,base,index,token:exec.token,expected:generation(expected),before:before.id}
-      item.timer=setTimeout(()=>{if(pending===item){pending=undefined;record('held','timeout')}},config.maxMs)
+      item.timer=setTimeout(()=>{if(pending===item){pending=undefined;expire?.();record('held','timeout')}},config.maxMs)
       item.timer.unref()
       pending=item
+      return before.id
     }catch{return record('unverified','snapshot')}
   }
-  function end(exec,result){
+  function end(exec,result,expectedGeneration){
     if(!pending||pending.token!==exec.token)return
     const item=pending
     pending=undefined
     clearTimeout(item.timer)
+    if(expectedGeneration!==undefined&&expectedGeneration!==item.before)return record('held','stale-generation')
     if(exec.signal?.aborted)return record('cancelled','aborted')
     if(exec.host!==undefined||result?.isError!==false||result.value?.path!==scope.files[item.index].file)
       return record('unverified','tool-result')

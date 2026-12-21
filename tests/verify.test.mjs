@@ -525,3 +525,16 @@ test('oversize, unsupported and unverified candidates cannot be proposed',async 
   assert.equal(last().reason,'unknown-baseline')
   assert.equal(last().attempts,0)
 })
+
+test('a new user task revokes a late write even if its expected bytes arrive',async t=>{
+  const {approve,claim,begin,end,call,last,file,run}=setup(t)
+  approve('repair')
+  claim()
+  const stale=call()
+  await begin(stale)
+  claim()
+  writeFileSync(file,original)
+  end(stale)
+  assert.equal(last().reason,'new-task')
+  assert.doesNotMatch(run('patch').text,/@@/)
+})

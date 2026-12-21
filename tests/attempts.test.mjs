@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,writeFileSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {mount} from '../src/host/dsh.mjs'
+import {corrected,original} from '../src/verify.mjs'
+
+function workspace(t){
+  const root=mkdtempSync(join(tmpdir(),'blindspot-attempts-'))
+  const events=new Map()
+  let command
+  const close=mount({
+    workingDirectory:{get:()=>root,host:()=>undefined},
+    commands:{register(c){command=c.handler;return ()=>{}}},
+    systemPrompt:{getSectionOrder:()=>0,section:()=>()=>{}},
+    on:(event,cb)=>{events.set(event,cb);return ()=>events.delete(event)}
+  })
+  t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
+  const emit=(event,...args)=>events.get(event)(...args)
+  function peer(name,scope=name){
+    const file=join(root,name)
+    const agent={session:{},model:{current:()=>({provider:'deepseek-account',model:'deepseek-flash'})}}
+    const run=rawInput=>command({agent,rawInput})
+    const approve=()=>{
+      const prompt=run('on repair '+scope)
+      assert.equal(run(prompt.text.match(/approve [a-f0-9]{8}/)[0]).kind,'success')
+    }
+    approve()
+    const rows=()=>JSON.parse(run('results').text).records
+    const begin=async(content=corrected,extra={})=>{
+      const exec={agent,token:Symbol(),name:'write',arguments:{file_path:file,content},...extra}
+      let calls=0
+      const value=await emit('tools/execute',exec,()=>++calls)
+      assert.equal(value,1)
+      assert.equal(calls,1)
+      return exec
+    }
+    const complete=events.get('tools/result')
+    const end=exec=>complete(exec,{isError:false,value:{path:file}})
+    const write=content=>writeFileSync(file,content)
+    return {agent,run,approve,file,rows,begin,end,write,last:()=>rows().at(-1)}
+  }
+  return {peer,emit,close}
+}
+
+test('serial default, lowest limit, rollback and independent reverse completion',async t=>{
+  const {peer}=workspace(t),a=peer('a.js'),b=peer('b.js')
+  assert.equal(a.run('parallel 3').kind,'error')
+  b.run('parallel 2')
+  const first=await a.begin()
+  const held=await b.begin()
+  b.end(held)
+  assert.equal(b.last().reason,'parallel-limit')
+  a.run('parallel 2')
+  assert.match(a.run('status').text,/parallel 2/)
+  a.end(first)
+  assert.equal(a.last().reason,'policy-change')
+  const one=await a.begin(),two=await b.begin()
+  b.write(corrected);a.write(corrected)
+  b.end(two);a.end(one)
+  assert.equal(a.last().status,'passed')
+  assert.equal(b.last().status,'passed')
+  assert.notEqual(a.last().execution.owner,b.last().execution.owner)
+  const pending=await b.begin(original)
+  b.run('parallel 1')
+  b.write(original);b.end(pending)
+  assert.equal(b.last().reason,'policy-change')
+  assert.doesNotMatch(b.run('patch').text,/@@/)
+})
+
+test('one shared member blocks two bundles or a single file even on different targets',async t=>{
+  const {peer}=workspace(t)
+  const a=peer('ui.mjs','--bundle ui.mjs store.mjs state.mjs')
+  const b=peer('other.mjs','--bundle other.mjs store.mjs cache.mjs')
+  const c=peer('state.mjs')
+  for(const p of [a,b,c])p.run('parallel 4')
+  for(const p of [b,c]){
+    const left=await a.begin(),right=await p.begin()
+    a.end(left);p.end(right)
+    assert.equal(a.last().reason,'concurrent')
+    assert.equal(p.last().reason,'concurrent')
+    const replay=await p.begin(corrected,{token:right.token})
+    p.end(replay)
+    assert.equal(p.last().reason,'replayed-token')
+    assert.doesNotMatch(p.run('patch').text,/@@/)
+  }
+})
+
+test('stale tokens, changed owners, host errors and post-disposal results cannot publish',async t=>{
+  const {peer,emit,close}=workspace(t),p=peer('label.js')
+  const old=await p.begin(original)
+  p.approve()
+  const reused=await p.begin(original,{token:old.token})
+  p.end(reused)
+  assert.equal(p.last().reason,'replayed-token')
+  const active=await p.begin(original)
+  p.write(original);p.end(old)
+  assert.equal(p.last().reason,'replayed-token')
+  p.end(active)
+  assert.equal(p.last().status,'proposed')
+  p.end(active)
+  assert.equal(p.rows().length,2)
+  const stale=await p.begin()
+  p.agent.session={}
+  p.end(stale)
+  assert.deepEqual(p.rows(),[])
+  p.approve()
+  const error=Error('host rejected')
+  await assert.rejects(emit('tools/execute',{agent:p.agent,token:Symbol(),name:'write',
+    arguments:{file_path:p.file,content:corrected}},()=>{throw error}),e=>e===error)
+  assert.equal(p.last().reason,'tool-error')
+  const late=await p.begin()
+  close()
+  p.end(late)
+  assert.equal(p.run('patch').kind,'error')
+})
+
+test('seeded out-of-order writes, cancellations, duplicates and external edits',async t=>{
+  const {peer,emit}=workspace(t)
+  const peers=Array.from({length:4},(_,i)=>peer('p'+i+'.js'))
+  let seed=160
+  function next(n){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return (seed>>>8)%n
+  }
+  const counts=Array(8).fill(0)
+  for(let round=0;round<32;round++){
+    const jobs=[]
+    for(const p of peers){
+      p.approve()
+      p.run('parallel 4')
+      const content=corrected+' '.repeat(round+1)
+      const controller=new AbortController()
+      const exec=await p.begin(content,{signal:controller.signal})
+      jobs.push({p,exec,controller,content})
+    }
+    while(jobs.length){
+      const [{p,exec,controller,content}]=jobs.splice(next(jobs.length),1)
+      const action=next(counts.length)
+      counts[action]++
+      if(action===0)controller.abort()
+      if(action===1)p.run('off')
+      if(action===2)emit('agent/disposed',{agent:p.agent})
+      if(action===3)p.run('attribution off')
+      if(action===4)p.approve()
+      if(action===5)emit('agent/inbox/claimed',{agent:p.agent,message:{source:{kind:'user'},content:[]}})
+      p.write(action===6?'external edit':content)
+      p.end(exec);p.end(exec)
+      assert.equal(p.rows().filter(r=>r.status==='passed').length,Number(action===7))
+      assert(!p.rows().some(r=>r.status==='proposed'))
+      assert(existsSync(p.file))
+      if(action===6)assert.equal(p.last().reason,'changed')
+      if(action===7)assert.equal(p.last().execution.generation,p.last().before)
+    }
+  }
+  assert(counts.every(n=>n>0))
+})

@@ -81,6 +81,9 @@ module.exports = {
         assert.match(await enable(a),/ON/)
         if(current){
           assert.equal(JSON.parse(await run('results')).reuse,'on')
+          assert.equal(JSON.parse(await run('results')).parallel,1)
+          assert.match(await run('parallel 2'),/parallel 2/)
+          assert.match(await run('parallel 1'),/parallel 1/)
           assert.match(await run('reuse off'),/reuse off/)
           assert.match(await run('reuse on'),/reuse on/)
         }
@@ -190,10 +193,28 @@ module.exports = {
           const dualRun=async input=>(await ctx.commands.execute(dual,'/blindspot '+input,[],new AbortController().signal)).result.text
           const picked=JSON.parse(await dualRun('results')).records.at(-1)
           assert.equal(picked.attempts,2)
+          assert.equal(picked.execution.attempt,1)
+          assert.equal(picked.execution.generation,picked.before)
           assert.equal(picked.selection,'minimum')
           assert.equal(picked.transform,'text/array-from@1')
           assert.match(await dualRun('patch'),/Array\.from\(value\)/)
           assert.equal(fs.readFileSync(dualPath,'utf8'),spaced)
+          const peers=await Promise.all([create(),create()])
+          const commands=async(agent,input)=>(await ctx.commands.execute(agent,'/blindspot '+input,[],new AbortController().signal)).result.text
+          await Promise.all(peers.map(async(agent,i)=>{
+            await enable(agent,'verify',' peer'+i+'.js')
+            await commands(agent,'parallel 2')
+          }))
+          const attempts=await Promise.all(peers.map(async(agent,i)=>{
+            const file_path=path.join(process.env.DSH_HOME,'peer'+i+'.js')
+            await ctx.tools.execute({agent,signal:AbortSignal.timeout(10000),calls:[
+              {type:'tool-call',name:'write',id:crypto.randomUUID(),arguments:JSON.stringify({file_path,content})}
+            ]})
+            const row=JSON.parse(await commands(agent,'results')).records.at(-1)
+            assert.equal(row.status,'passed',JSON.stringify(row))
+            return row.execution
+          }))
+          assert.notEqual(attempts[0].owner,attempts[1].owner)
           const bundle=await create()
           await enable(bundle,'repair',' --bundle ui.mjs store.mjs state.mjs --compare')
           const group=async input=>(await ctx.commands.execute(bundle,'/blindspot '+input,[],new AbortController().signal)).result.text

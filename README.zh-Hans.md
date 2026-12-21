@@ -1,4 +1,4 @@
-# Blindspot · v1.5.0
+# Blindspot · v1.6.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,8 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
 `verify` 检查已授权文件的 DSH `write` 与单次匹配的 `edit`。`repair` 还会在内存中复核一个修改建议。两者都不会写文件或执行项目代码。用 `/blindspot results` 查看最近 32 条记录，`/blindspot patch` 查看最新建议，`/blindspot off` 清除授权和记录。
+
+默认同时验证一个任务。在每个参与的授权会话中使用 `/blindspot parallel 2` 或 `4` 可并行验证互不重叠的文件组。以当前最低上限为准。冲突时暂缓判定，不阻塞 DSH 写入。使用 `/blindspot parallel 1` 可恢复串行验证。
 
 重新授权 `/blindspot on repair label.js --compare` 后，最多在同一原始内容上测试两个方案。`/blindspot patch` 显示通过检查且插入与删除字节总数最少的补丁。若并列，请分别查看 `/blindspot patch 1` 和 `/blindspot patch 2`。不加此选项时仅测试一个方案。
 
@@ -74,7 +76,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.4.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

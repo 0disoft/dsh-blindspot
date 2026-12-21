@@ -147,7 +147,7 @@ export function createSession(scope,mode,dual=false){
     if(ms>policy.maxMs&&status!=='cancelled')return record('held','timeout',{before:item.before,...fields,ms})
     return record(status,reason,{before:item.before,ms,...fields})
   }
-  function begin(exec){
+  function begin(exec,expire){
     if(['read','read_image'].includes(exec.name))return
     proposal=undefined
     if(!exec.token||exec.host!==undefined||!['write','edit'].includes(exec.name)){
@@ -173,17 +173,19 @@ export function createSession(scope,mode,dual=false){
       const baseline=inspectSnapshot(before,source)
       const item={start,before,expected,existing:baseline.result,method:baseline.method}
       item.timer=setTimeout(()=>{
-        if(pending.delete(token))finish(item,'held','timeout')
+        if(pending.delete(token)){expire?.();finish(item,'held','timeout')}
       },policy.maxMs)
       item.timer.unref()
       pending.set(token,item)
+      return before
     }catch{record('unverified','snapshot')}
   }
-  function end(exec,result){
+  function end(exec,result,generation){
     const item=pending.get(exec.token)
     if(!item)return
     pending.delete(exec.token)
     clearTimeout(item.timer)
+    if(generation!==undefined&&generation!==item.before)return finish(item,'held','stale-generation')
     if(exec.signal?.aborted)return finish(item,'cancelled','aborted')
     if(item.conflict)return finish(item,'held','concurrent')
     if(exec.host!==undefined||result?.isError!==false||result.value?.path!==scope.file)

@@ -1,5 +1,16 @@
 # 개발 및 평가 안내
 
+## v1.6.0 병렬 작업과 늦은 결과 처리
+
+src/attempts.mjs는 같은 DSH 플러그인 인스턴스에서 진행 중인 검증을 추적한다. 새 승인마다 한도 1로 시작한다. 독립된 에이전트가 각각 /blindspot parallel 2 또는 /blindspot parallel 4를 설정하면 활성 세션과 신규 세션의 최저 한도까지 서로 다른 파일 집합의 검증을 동시에 진행한다. /blindspot status 및 /blindspot results의 parallel 값으로 설정을 확인한다.
+
+- 한 세션은 동시에 하나의 검증만 진행한다. 단일 파일과 세 파일 묶음은 모두 승인된 전체 경로 집합을 비교한다. 한도 초과 시 새 판정은 parallel-limit으로 보류한다. 한 파일이라도 겹치면 기존 검증을 취소하고 새 판정도 concurrent로 보류한다. 자동 재시도나 쓰기 대기열은 없다. DSH의 실제 파일 변경은 계속 진행되며 이후 승인된 새 실행에서 다시 검사해야 한다.
+- tools/execute에서 승인 소유자, 사용자 작업, 시도 번호, 정책 해시, 입력 세대를 묶는다. tools/result는 같은 세션·토큰·시도에서 한 번만 처리한다. 단일 파일과 묶음 검사기가 예상 변경 후 해시를 별도로 확인한다. 기록의 execution.generation은 해당 실행 직전의 해시다. 여러 번에 걸쳐 만든 묶음에서 before는 묶음 작업의 최초 세대라 서로 다를 수 있다.
+- 사용자 요청 교체, 새 승인, 취소, 시간 초과, 정책 전환, off 및 dispose는 진행 중인 판정의 권한을 회수한다. 복구 시 참여 세션마다 /blindspot parallel 1로 되돌리거나 /blindspot off로 종료한다. 패키지 복구는 v1.5.0을 재설치하고 재시작한다.
+- 파일을 잠그거나 별도 프로세스의 쓰기를 제어하지 않는다. 파일 해시로 확인할 수 없는 동일 내용 재작성과 관찰 사이에 변경 후 복원된 내용까지 구별하지는 못한다. 동시성은 도구 실행과 검증 구간의 중첩을 뜻한다. CPU 검사를 별도 스레드에 배분하지 않는다.
+
+tests/attempts.test.mjs는 4개 에이전트의 32회 반복에서 완료 순서와 취소·외부 편집·중복 통지를 교차시킨다. tests/verify.test.mjs에는 다음 사용자 요청에 이전 패치가 노출된 문제의 회귀 테스트가 있다. tests/host/probe.cjs는 임시 DSH 프로필에서 서로 다른 승인 두 개의 실제 write를 함께 시작하고 결과의 소유자가 다른지 확인한다.
+
 ## v1.5.0 UI·저장·상태 묶음 검증
 
 /blindspot on verify --bundle ui.mjs store.mjs state.mjs 또는 /blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare 로 세 파일의 경로와 순서를 확인하고 별도로 승인한다. 하나의 로컬 디렉터리에 서로 다른 .js 또는 .mjs 파일 세 개만 허용한다. 기존 단일 파일 권한은 확장되지 않는다. 기존 파일을 승인하는 것만으로는 검사를 시작하지 않는다. 승인 후 DSH의 write 또는 단일 일치 edit가 필요하다.
