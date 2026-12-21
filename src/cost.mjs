@@ -1,13 +1,27 @@
+/** @import * as T from './contracts.js' */
 import {randomUUID} from 'node:crypto'
 import {digest,snapshot} from './verify.mjs'
 import manifest from '../rules/manifest.json' with {type:'json'}
 
+/**
+ * @typedef {{key?:string,arm:string,success:boolean,critical:boolean,tokens:number|null,
+ *   valid:boolean,reason?:string,id:string,language?:string,calls:number,claims:number,
+ *   aborted:number,checks:number,reused:number,candidates:number,omittedBytes:number}} CostRow
+ * @typedef {{id:string,kind:string,arm:string,policy:string,turns:Set<number>,ended:Set<number>,
+ *   metered:Set<number>,seen:Set<number>,claims:number,calls:number,aborted:number,checks:number,
+ *   reused:number,candidates:number,total:number,complete:boolean,critical:boolean,missing?:boolean,
+ *   invalid?:string,turn?:number,signature?:string,language?:string,initialBytes?:number,
+ *   effort?:string|null,initialRegressions?:number,initialStops?:string,key?:string,decision?:string}} Task
+ */
+/** @param {number} n */
 const count=n=>Number.isSafeInteger(n)&&n>=0
 const target=manifest.target
+/** @param {T.Model|undefined} m @returns {m is T.Model} */
 const matches=m=>m?.provider===target.provider&&m.model===target.model&&
   (m.build===undefined||m.build===target.build)
 
 // DSH reports cache reads and writes separately. Reasoning is part of output.
+/** @param {T.Usage|undefined} u */
 export function tokens(u){
   if(!u)return null
   const parts=[u.inputTokens,u.outputTokens,u.cacheReadTokens??0,u.cacheWriteTokens??0]
@@ -16,20 +30,25 @@ export function tokens(u){
   return count(total)&&total>0&&(u.totalTokens===undefined||u.totalTokens===total)?total:null
 }
 
+/** @param {CostRow[]} rows */
 function summarize(rows){
   const successes=rows.filter(r=>r.success).length
-  const sum=rows.reduce((n,r)=>n+r.tokens,0)
-  const total=rows.every(r=>count(r.tokens))&&count(sum)?sum:null
+  const sum=rows.reduce((n,r)=>n+(r.tokens??0),0)
+  const total=rows.every(r=>r.tokens!==null&&count(r.tokens))&&count(sum)?sum:null
   return {tasks:rows.length,successes,total,perSuccess:successes&&total!==null?total/successes:null}
 }
 
 // Invalid runs retire the entire preceding window. Never drop only the expensive arm.
+/** @param {CostRow[]} history @param {string|undefined} key */
 export function assess(history,key){
-  const fixed=[],trial=[]
+  /** @type {CostRow[]} */
+  const fixed=[]
+  /** @type {CostRow[]} */
+  const trial=[]
   let pending,reason='insufficient'
   for(const row of history){
     if(row.key!==key)continue
-    if(!row.valid||row.critical||!count(row.tokens)||row.tokens===0){
+    if(!row.valid||row.critical||row.tokens===null||!count(row.tokens)||row.tokens===0){
       fixed.length=trial.length=0
       pending=undefined
       reason=row.critical?'regression':row.reason??'incomplete'
@@ -47,13 +66,14 @@ export function assess(history,key){
   if(pending)reason='unpaired'
   else if(fixed.length>=3){
     if(test.successes<base.successes||fixed.some((f,i)=>f.success&&!trial[i].success))reason='completion'
-    else if(saving===null||test.perSuccess>base.perSuccess*0.85)reason='cost'
+    else if(saving===null||test.perSuccess===null||base.perSuccess===null||test.perSuccess>base.perSuccess*0.85)reason='cost'
     else reason='qualified'
   }
   return {policy:reason==='qualified'?'lean':'fixed',reason,pairs:fixed.length,
     fixed:base,trial:test,saving,canTrial:!!pending}
 }
 
+/** @param {T.Approved} s @param {string} locale @param {T.Model} model */
 function context(s,locale,model){
   const guard=s.guard.status()
   return digest(JSON.stringify([target,manifest.host,manifest.plugin,locale,s.scope.id,
@@ -62,20 +82,31 @@ function context(s,locale,model){
 }
 
 export function createCost(){
+  /** @type {CostRow[]} */
   const history=[]
+  /** @type {Task|undefined} */
   let task
+  /** @param {string} kind */
   function start(kind){
     if(task)return false
     task={id:randomUUID(),kind,arm:'fixed',policy:'fixed',turns:new Set(),ended:new Set(),metered:new Set(),seen:new Set(),
       claims:0,calls:0,aborted:0,checks:0,reused:0,candidates:0,total:0,complete:false,critical:false}
     return true
   }
+  /** @param {string} reason */
   function invalidate(reason){
     if(!task)return
     if(['usage','model','identity','language','configuration','sequence'].includes(reason))task.missing=true
     task.invalid??=reason
     task.policy='fixed'
   }
+  /**
+   * @param {T.Approved} s
+   * @param {string} locale
+   * @param {T.Model} model
+   * @param {string} text
+   * @param {number} turn
+   */
   function claim(s,locale,model,text,turn,excluded=''){
     if(!task)return
     const t=task
@@ -108,12 +139,13 @@ export function createCost(){
     }
     t.decision=eligible?evidence.reason:'restricted'
   }
+  /** @param {T.HostEvent} event */
   function event({type,seq,data}){
     const t=task
     if(!t?.claims)return
     if(type==='request/header'){
       const config=data?.header?.config
-      if(!matches(config)||(!data.header.adapterDefaults?.reasoningEffort&&
+      if(!matches(config)||(!data.header?.adapterDefaults?.reasoningEffort&&
           (config.reasoningEffort??null)!==t.effort))invalidate('model')
       return
     }
@@ -130,13 +162,14 @@ export function createCost(){
     t.calls++
     t.metered.add(data.turn)
     if(type==='assistant/message'&&!matches(data.message?.source))invalidate('model')
-    const usage=data.usage??data.stream?.findLast(r=>r.type==='chunk'&&r.chunk?.type==='usage')?.chunk.usage
+    const usage=data.usage??data.stream?.findLast(r=>r.type==='chunk'&&r.chunk?.type==='usage')?.chunk?.usage
     const amount=tokens(usage)
     if(amount===null||!count(t.total+amount)){
       t.missing=true
       invalidate('usage')
     }else t.total+=amount
   }
+  /** @param {T.Row} row */
   function record(row){
     if(!task?.claims)return
     row.costTask=task.id
@@ -145,16 +178,18 @@ export function createCost(){
     task.reused+=Object.values(row.verification??{}).filter(method=>method==='reused').length
     if(row.reason==='reuse-mismatch'||row.reason==='journal-error')invalidate(row.reason)
   }
+  /** @param {T.Approved} s */
   function inspect(s){
     if(!task?.claims)return
     const guard=s.guard.status()
     // Stops are project-wide. Only this approval's new findings belong to this task.
-    if(s.guard.regressionCount>task.initialRegressions){
+    if(task.initialRegressions!==undefined&&s.guard.regressionCount>task.initialRegressions){
       task.critical=true
       invalidate('regression')
     }else if(guard.blocked.slice().sort().join(',')!==task.initialStops)invalidate('guard-change')
     if(guard.verifyOnly)invalidate('monitor-error')
   }
+  /** @param {T.Approved} s @param {string} locale @param {T.Model} model */
   function finish(s,locale,model){
     const t=task
     if(!t)return
@@ -172,7 +207,7 @@ export function createCost(){
       calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
       omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,reason:t.invalid}
     const prior=assess(history,t.key)
-    if(t.arm==='auto'&&(!success||!row.valid||total>prior.fixed.perSuccess*0.85)){
+    if(t.arm==='auto'&&(!success||!row.valid||(total??0)>(prior.fixed.perSuccess??0)*0.85)){
       row.reason??='degraded'
       row.valid=false
     }

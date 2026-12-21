@@ -1,3 +1,4 @@
+/** @import * as T from '../contracts.js' */
 import {randomUUID} from 'node:crypto'
 import {createCost} from '../cost.mjs'
 import {createMonitor} from '../guard.mjs'
@@ -13,9 +14,18 @@ import manifest from '../../rules/manifest.json' with {type:'json'}
 import core from '../../rules/core.json' with {type:'json'}
 import pkg from '../../package.json' with {type:'json'}
 
+/**
+ * @typedef {ReturnType<typeof translate>} Messages
+ * @typedef {{scope:T.Scope,nonce:string,hostSession:object,expires:number} & (
+ *   {incident:T.Stop,session:T.Approved} |
+ *   {incident?:never,mode:T.Mode,dual:boolean,journal:boolean})} Request
+ */
+
 export const SECTION = 'dsh-blindspot'
+/** @type {WeakSet<T.Host>} */
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
+/** @param {Messages} t */
 const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] [--journal] | cost [start|fixed|trial|finish] | guard [recheck <transform>] | journal list|resume <id>|resolve <id>|off | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
@@ -25,27 +35,36 @@ export function compatible(info=manifest) {
     info.target.model==='deepseek-flash' && info.target.build==='4.1 Flash 1214'
 }
 
+/** @param {T.Model|undefined} selection */
 export function supports(selection) {
   return compatible() && selection?.provider===manifest.target.provider && selection.model===manifest.target.model
 }
 
+/** @param {string} text */
 const response = (text, kind='success') => ({kind,text})
 
+/** @param {T.Host} ctx @param {T.Agent} agent @param {T.Scope} scope @param {boolean} inspect */
 function resolveScope(ctx,agent,scope,inspect=true){
   return scope.files?bundleScope(ctx,agent,scope.names,inspect):scopeFor(ctx,agent,scope.name,inspect)
 }
 
+/** @param {T.Session|undefined} session @param {Messages} t */
 function access(session,t){
   return session?.scope.files?t.bundleAccess:session?.config===comparisonPolicy?t.compareAccess:t.noWriteAccess
 }
 
+/** @param {T.Host} ctx */
 export function mount(ctx) {
   if (!compatible() || active.has(ctx)) return () => {}
   const attempts=createAttempts(ctx.workingDirectory)
   const monitor=createMonitor()
+  /** @type {WeakMap<T.Agent,T.Approved>} */
   const sessions=new WeakMap()
+  /** @type {WeakMap<T.Agent,Request>} */
   const approvals=new WeakMap()
+  /** @type {WeakMap<object,T.Cost>} */
   const metered=new WeakMap()
+  /** @param {T.Agent} agent */
   function activeSession(agent){
     const session=sessions.get(agent)
     if(!session||closed)return
@@ -55,14 +74,20 @@ export function mount(ctx) {
     }catch{}
     disable(agent)
   }
+  /** @type {WeakMap<T.Agent,ReturnType<typeof planTask>>} */
   const last = new WeakMap()
   const defaults=resolveLocale()
+  /** @type {WeakMap<T.Agent,string>} */
   const overrides=new WeakMap()
+  /** @type {WeakMap<T.Agent,Set<string>>} */
   const exclusions=new WeakMap()
+  /** @param {T.Agent} agent */
   const language=agent=>overrides.get(agent)??defaults
+  /** @param {T.Agent} agent @param {string} text */
   const planFor=(agent,text)=>planTask(text,core,language(agent),exclusions.get(agent))
   const ui=translate(defaults)
 
+  /** @param {T.Claim} input */
   function claim({agent,message,turn}) {
     const session=activeSession(agent)
     if (!session) return
@@ -86,24 +111,29 @@ export function mount(ctx) {
     } catch { sessions.get(agent)?.hints.stop() }
   }
 
+  /** @param {T.Agent} agent */
   function disable(agent) {
     approvals.delete(agent)
-    if(sessions.has(agent))attempts.revoke(sessions.get(agent),'off')
-    sessions.get(agent)?.hints.stop()
     const approved=sessions.get(agent)
+    if(approved)attempts.revoke(approved,'off')
+    approved?.hints.stop()
     if(approved)metered.delete(approved.hostSession)
     sessions.delete(agent)
     exclusions.delete(agent)
     last.delete(agent)
   }
 
+  /** @param {T.Command} input */
   function command({agent,rawInput=''}) {
     const t=translate(language(agent))
     try {
-      let [,action,task=''] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
+      const parsed=/^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
+      if(!parsed)return response(hint(t),'error')
+      let [,action,task='']=parsed
       if (action==='lang') {
+        const matched=matchLocale(task)
         if(task==='auto') overrides.delete(agent)
-        else if(matchLocale(task)) overrides.set(agent,matchLocale(task))
+        else if(matched) overrides.set(agent,matched)
         else if(task) return response(hint(t),'error')
         const locale=language(agent)
         if(task) { sessions.get(agent)?.cost.invalidate('language'); last.delete(agent); sessions.get(agent)?.hints.stop() }
@@ -139,7 +169,7 @@ export function mount(ctx) {
         if(dual)task=task.slice(0,-flag.length).trimEnd()
         const [mode,...args]=task.split(/\s+/u)
         const bundle=args[0]==='--bundle'
-        if(!['verify','repair'].includes(mode)||(dual&&mode!=='repair')||
+        if((mode!=='verify'&&mode!=='repair')||(dual&&mode!=='repair')||
           (bundle?args.length!==4:args.length>1))return response(hint(t),'error')
         const config=bundle?bundlePolicy(dual):dual?comparisonPolicy:policy
         const nonce=randomUUID().slice(0,8)
@@ -168,16 +198,18 @@ export function mount(ctx) {
             return response('Blindspot ON · '+current.mode+' · '+request.incident.transform)
           }
           const cost=createCost()
-          const approved=(scope.files?createBundle:createSession)(scope,request.mode,request.dual,cost)
+          const approved=scope.files?createBundle(scope,request.mode,request.dual,cost)
+            :createSession(scope,request.mode,request.dual,cost)
           if(request.journal)approved.journal=openJournal(approved)
-          approved.guard=monitor(approved)
-          approved.guard.load()
-          if(sessions.has(agent))attempts.revoke(sessions.get(agent),'replaced')
-          sessions.get(agent)?.hints.stop()
+          const guard=monitor(approved)
+          approved.guard=guard
+          guard.load()
+          const previous=sessions.get(agent)
+          if(previous)attempts.revoke(previous,'replaced')
+          previous?.hints.stop()
           last.delete(agent)
-          if(sessions.has(agent))metered.delete(sessions.get(agent).hostSession)
-          approved.hostSession=agent.session
-          sessions.set(agent,approved)
+          if(previous)metered.delete(previous.hostSession)
+          sessions.set(agent,Object.assign(approved,{cost,guard,hostSession:agent.session}))
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
@@ -241,13 +273,14 @@ export function mount(ctx) {
         if(!session||!['1','2','4'].includes(task))return response(hint(t),'error')
         return response(status+' · parallel '+attempts.limit(session,Number(task)))
       }
-      if(session?.scope.files&&['trim','reuse','attribution'].includes(action))return response(t.bundleAccess,'error')
       if(action==='trim'){
+        if(session?.scope.files)return response(t.bundleAccess,'error')
         if(!session||!['observe','on','off'].includes(task))return response(hint(t),'error')
         session.hints.setMode(task)
         return response(status+' · trim '+task)
       }
       if(action==='reuse'){
+        if(session&&!('setReuse' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
         session.hints.invalidate()
         if((session.reuse==='on')!==(task==='on'))attempts.revoke(session,'policy-change')
@@ -255,6 +288,7 @@ export function mount(ctx) {
         return response(status+' · reuse '+session.reuse)
       }
       if(action==='attribution'){
+        if(session&&!('setAttribution' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
         session.hints.invalidate()
         if(session.attribution!==task)attempts.revoke(session,'policy-change')
@@ -298,6 +332,7 @@ export function mount(ctx) {
     } catch { return response('Blindspot · '+t.error,'error') }
   }
 
+  /** @type {Array<()=>void>} */
   const dispose = []
   let closed = false
   function close() {

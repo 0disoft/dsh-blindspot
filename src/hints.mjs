@@ -1,3 +1,4 @@
+/** @import * as T from './contracts.js' */
 import {performance} from 'node:perf_hooks'
 import {resolve} from 'node:path'
 import {render} from './render.mjs'
@@ -7,7 +8,11 @@ const ttlMs=60_000
 // State is scoped to one approval. Counters measure section assembly, never billing.
 export function createHints(now=()=>performance.now()){
   const stats={mode:'observe',eligible:0,omitted:0,possibleBytes:0,omittedBytes:0,tokens:null,ttlMs}
+  /**
+   * @type {{rules:{id:string,instruction:string}[],initial:boolean,blocked:boolean,token?:T.Exec["token"],proof?:{id:string,expires:number}}|undefined}
+   */
   let task
+  /** @param {{id:string,instruction:string}[]} rules @param {string} text */
   function start(rules,text){
     task={rules,initial:true,blocked:!rules.some(r=>r.id==='text')||!/\btruncateLabel\b/u.test(text)}
   }
@@ -19,10 +24,12 @@ export function createHints(now=()=>performance.now()){
     invalidate()
     if(task)task.blocked=true
   }
+  /** @param {string} mode */
   function setMode(mode){
     if(!['observe','on','off'].includes(mode))throw Error('invalid hint mode')
     stats.mode=mode
   }
+  /** @param {T.Exec} exec @param {T.Scope} scope */
   function begin(exec,scope){
     if(!task||task.blocked)return
     const path=exec.arguments?.file_path
@@ -32,6 +39,7 @@ export function createHints(now=()=>performance.now()){
     invalidate()
     task.token=exec.token
   }
+  /** @param {T.Exec} exec @param {T.Row|undefined} row @param {string} reuse */
   function end(exec,row,reuse){
     if(!task||task.blocked||!task.token||task.token!==exec.token)return
     invalidate()
@@ -41,6 +49,7 @@ export function createHints(now=()=>performance.now()){
       task.proof={id:row.id,expires:now()+ttlMs}
     }
   }
+  /** @param {T.Session} session @param {string} locale */
   function assemble(session,locale){
     if(!task)return ''
     const full=render(task.rules,locale)

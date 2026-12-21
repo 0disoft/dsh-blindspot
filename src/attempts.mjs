@@ -1,23 +1,44 @@
+/** @import * as T from './contracts.js' */
 import {randomUUID} from 'node:crypto'
 import {isAbsolute,resolve} from 'node:path'
 import {policyFingerprint} from './fingerprint.mjs'
 
+/** @param {string} path */
 const key=path=>process.platform==='win32'?path.toLowerCase():path
+/** @param {T.Scope} scope */
 const members=scope=>(scope.files??[scope]).map(s=>key(s.file))
 
 // Gate verification only. DSH owns the write and must receive next() exactly once.
 /** @param {{ get(session: object): string | undefined, host(session: object): unknown }} workingDirectory */
 export function createAttempts(workingDirectory){
-  const active=new Map(),owners=new WeakMap(),seen=new WeakSet()
+  /**
+   * @typedef {{id:string,task:string,attempt:number,limit:number}} Owner
+   * @typedef {{session:T.Approved,files:string[],token:object|symbol,limit:number,signal?:AbortSignal,
+   *   agent:T.Agent,hostSession:object,operation:string,policy:string,owner:string,task:string,
+   *   attempt:number,abort:()=>void,journalId?:string,generation?:string}} Job
+   */
+  /** @type {Map<T.Approved,Job>} */
+  const active=new Map()
+  /** @type {WeakMap<T.Approved,Owner>} */
+  const owners=new WeakMap()
+  /** @type {WeakSet<object|symbol>} */
+  const seen=new WeakSet()
+  /** @param {T.Approved} session */
   function owner(session){
-    if(!owners.has(session))owners.set(session,{id:randomUUID(),task:randomUUID(),attempt:0,limit:1})
-    return owners.get(session)
+    let state=owners.get(session)
+    if(!state){
+      state={id:randomUUID(),task:randomUUID(),attempt:0,limit:1}
+      owners.set(session,state)
+    }
+    return state
   }
+  /** @param {Job} job */
   function release(job){
     if(active.get(job.session)!==job)return
     active.delete(job.session)
     job.signal?.removeEventListener('abort',job.abort)
   }
+  /** @param {T.Approved} session @param {string} reason */
   function revoke(session,reason){
     const job=active.get(session)
     if(job)release(job)
@@ -26,6 +47,7 @@ export function createAttempts(workingDirectory){
     session.hints.invalidate()
     if(reason==='new-task')owner(session).task=randomUUID()
   }
+  /** @param {T.Approved} session @param {number} [value] */
   function limit(session,value){
     const state=owner(session)
     if(value!==undefined&&value!==state.limit){
@@ -35,6 +57,7 @@ export function createAttempts(workingDirectory){
     }
     return state.limit
   }
+  /** @param {T.Approved|undefined} session @param {T.Exec} exec */
   function begin(session,exec){
     if(['read','read_image'].includes(exec.name)){
       session?.hints.begin(exec,session.scope)
@@ -49,10 +72,10 @@ export function createAttempts(workingDirectory){
     const target=writes&&root&&isAbsolute(root)?key(resolve(root,path)):
       writes&&isAbsolute(path)?key(resolve(path)):undefined
     const files=session?members(session.scope):[]
-    const eligible=files.includes(target)
+    const eligible=target!==undefined&&files.includes(target)
     // Consume even rejected write tokens so that a later retry cannot claim their completion.
     const token=exec.token
-    const replay=seen.has(token)
+    const replay=token!==undefined&&seen.has(token)
     let unsupported=false
     if(writes&&token&&!replay){
       try{seen.add(token)}catch{unsupported=true}
@@ -60,7 +83,7 @@ export function createAttempts(workingDirectory){
     const conflicts=[]
     for(const other of active.values()){
       const overlap=eligible?files.some(f=>other.files.includes(f)):
-        other.files.includes(target)
+        target!==undefined&&other.files.includes(target)
       if(other.session===session||overlap)conflicts.push(other)
     }
     if(conflicts.length){
@@ -70,7 +93,7 @@ export function createAttempts(workingDirectory){
     }
     if(!session)return
     session.hints.begin(exec,session.scope)
-    if(!eligible||!exec.token||exec.signal?.aborted)return session.begin(exec)
+    if(!eligible||!token||exec.signal?.aborted)return session.begin(exec)
     if(replay||unsupported){
       session.hints.invalidate()
       return session.record(replay?'held':'unverified',replay?'replayed-token':'unsupported-token')
@@ -83,17 +106,21 @@ export function createAttempts(workingDirectory){
     }
     session.guard?.inspect()
     session.cost?.inspect(session)
+    /** @type {Job} */
     const job={session,files,token,limit:state.limit,signal:exec.signal,agent:exec.agent,
       hostSession:exec.agent.session,operation:exec.name,policy:policyFingerprint(session),
-      owner:state.id,task:state.task,attempt:++state.attempt}
-    job.abort=()=>{if(active.get(session)===job)revoke(session,'aborted')}
-    const save=session.journal?(before,after)=>{job.journalId=session.journal.start(before,after)}:undefined
+      owner:state.id,task:state.task,attempt:++state.attempt,
+      abort:()=>{if(active.get(session)===job)revoke(session,'aborted')}}
+    const journal=session.journal
+    /** @type {T.Save|undefined} */
+    const save=journal?(before,after)=>{job.journalId=journal.start(before,after)}:undefined
     const generation=session.begin(exec,()=>release(job),save)
     if(typeof generation!=='string')return
     job.generation=generation
     active.set(session,job)
     job.signal?.addEventListener('abort',job.abort,{once:true})
   }
+  /** @param {T.Approved} session @param {T.Exec} exec @param {T.Result} result */
   function end(session,exec,result){
     const job=active.get(session)
     if(!job||job.token!==exec.token)return
@@ -106,10 +133,11 @@ export function createAttempts(workingDirectory){
     }
     release(job)
     const row=session.end(exec,result,job.generation)
-    if(row)row.execution={owner:job.owner,task:job.task,attempt:job.attempt,
+    if(row&&job.generation!==undefined)row.execution={owner:job.owner,task:job.task,attempt:job.attempt,
       policy:job.policy,generation:job.generation}
     if(row&&job.journalId){
       try{
+        if(!session.journal)throw Error('journal closed')
         session.journal.finish(job.journalId,row)
         row.journalId=job.journalId
       }catch{
@@ -122,12 +150,14 @@ export function createAttempts(workingDirectory){
     session.guard?.track(row)
     session.hints.end(exec,row,session.reuse)
   }
+  /** @param {T.Approved} session @param {T.Exec} exec */
   function reject(session,exec){
     if(active.get(session)?.token===exec.token&&exec.token)revoke(session,'tool-error')
   }
   function close(){
     for(const session of active.keys())revoke(session,'disposed')
   }
+  /** @param {T.Approved} session */
   function busy(session){
     const files=members(session.scope)
     return [...active.values()].some(job=>files.some(f=>job.files.includes(f)))

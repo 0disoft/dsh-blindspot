@@ -1,3 +1,4 @@
+/** @import * as T from './contracts.js' */
 import {randomUUID} from 'node:crypto'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
@@ -8,17 +9,25 @@ import {describe} from './candidates.mjs'
 import {digest,policyFingerprint} from './fingerprint.mjs'
 import {snapshot} from './verify.mjs'
 
+/** @param {unknown} value @returns {value is Record<string,unknown>} */
+function isRecord(value){
+  return value!==null && typeof value==='object' && !Array.isArray(value)
+}
+
 const validId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const hash=/^[0-9a-f]{64}$/
+/** @param {string[]} a @param {string[]} b */
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i])
 
+/** @param {string} base @param {string} name */
 function directory(base,name){
   const path=join(base,name)
-  try{mkdirSync(path,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
+  try{mkdirSync(path,{mode:0o700})}catch(e){if(!(e instanceof Error)||!('code' in e)||e.code!=='EEXIST')throw e}
   if(!lstatSync(path).isDirectory()||relative(path,realpathSync.native(path)))throw Error('unsafe journal directory')
   return path
 }
 
+/** @param {string[]} before @param {string[][]} targets @param {string[]} current */
 export function classify(before,targets,current){
   if(equal(before,current))return 'unapplied'
   if(targets.some(t=>equal(t,current)))return 'applied'
@@ -34,6 +43,7 @@ function location(){
 }
 
 // Read previously consented stop markers without enabling or creating a journal.
+/** @param {string} identity @returns {T.Stop[]} */
 export function projectStops(identity){
   const {base,profile}=location()
   let dir=base
@@ -48,17 +58,21 @@ export function projectStops(identity){
     const file=join(dir,name)
     const stat=lstatSync(file)
     if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid stop')
+    /** @type {unknown} */
     const data=JSON.parse(readFileSync(file,'utf8'))
-    if(data.schema!==1||data.saved!==true||typeof data.transform!=='string'||
-      name!==digest(data.transform)+'.stop'||!hash.test(data.scope)||!Array.isArray(data.failures)||
-      !data.failures.length||!Array.isArray(data.hashes)||!data.hashes.every(x=>hash.test(x)))
+    if(!isRecord(data)||data.schema!==1||data.saved!==true)throw Error('invalid stop')
+    const {transform,scope,failures,hashes}=data
+    if(typeof transform!=='string'||name!==digest(transform)+'.stop'||
+      typeof scope!=='string'||!hash.test(scope)||!Array.isArray(failures)||!failures.length||
+      !Array.isArray(hashes)||!hashes.every(x=>typeof x==='string'&&hash.test(x)))
       throw Error('invalid stop')
-    records.push(data)
+    records.push({...data,transform,scope,failures,hashes,saved:true})
   }
   return records
 }
 
 // No path, source, patch, execution token or approval is serialized.
+/** @param {T.Session} session */
 export function openJournal(session){
   const scope=session.scope.id
   const files=session.scope.files??[session.scope]
@@ -66,20 +80,25 @@ export function openJournal(session){
   const profileDir=()=>directory(directory(base,'blindspot-journal'),digest(profile))
   const dir=()=>directory(profileDir(),scope)
   const guardDir=()=>directory(profileDir(),'guard-'+files[0].identity)
+  /** @param {string} transform */
   const guardPath=transform=>join(guardDir(),digest(transform)+'.stop')
+  /** @param {T.Incident} incident */
   function stop(incident){
     publishStop(guardPath(incident.transform),incident)
   }
+  /** @param {T.Stop} incident */
   function restore(incident){
     const saved=projectStops(files[0].identity).find(r=>r.transform===incident.transform)
     if(!saved||saved.scope!==scope||!equal(saved.hashes,incident.hashes))throw Error('stale stop')
     unlinkSync(guardPath(incident.transform))
   }
+  /** @param {string} id */
   function path(id){
     if(!validId.test(id))throw Error('invalid journal id')
     return join(dir(),id+'.json')
   }
   const ids=()=>readdirSync(dir()).filter(n=>n.endsWith('.json')&&validId.test(n.slice(0,-5))).map(n=>n.slice(0,-5))
+  /** @param {string} id */
   function load(id){
     const file=path(id)
     const stat=lstatSync(file)
@@ -88,23 +107,30 @@ export function openJournal(session){
     try{
       const opened=fstatSync(fd)
       if(opened.ino!==stat.ino||opened.dev!==stat.dev||opened.size!==stat.size)throw Error('changed journal')
+      /** @type {unknown} */
       const data=JSON.parse(readFileSync(fd,'utf8'))
+      /** @param {unknown} a @returns {a is string[]} */
       const vector=a=>Array.isArray(a)&&a.length===files.length&&a.every(x=>typeof x==='string'&&(x==='absent'||hash.test(x)))
-      if(data.schema!==1||data.scope!==scope||data.id!==id||!hash.test(data.policy)||
-        !['write','patch'].includes(data.kind)||!vector(data.before)||!Array.isArray(data.targets)||
-        data.targets.length<1||data.targets.length>2||!data.targets.every(vector))throw Error('invalid journal')
-      return data
+      if(!isRecord(data)||data.schema!==1||data.scope!==scope||data.id!==id)throw Error('invalid journal')
+      const {policy,kind,before,targets,audit,cap}=data
+      if(typeof policy!=='string'||!hash.test(policy)||(kind!=='write'&&kind!=='patch')||
+        !vector(before)||!Array.isArray(targets)||targets.length<1||targets.length>2||
+        !targets.every(vector))throw Error('invalid journal')
+      return {...data,policy,kind,before,targets,audit,cap}
     }finally{closeSync(fd)}
   }
+  /** @param {string[]} before @param {string[]} expected */
   function start(before,expected){
     if(ids().length>=64)throw Error('journal full')
     const id=randomUUID()
     publish(path(id),{schema:1,id,scope,policy:policyFingerprint(session),kind:'write',before,targets:[expected]})
     return id
   }
+  /** @param {string} id @param {T.Row} row */
   function finish(id,row){
     if(!id||row?.status!=='proposed')return
     const data=load(id)
+    if(!row.trials||!row.after)throw Error('incomplete proposal')
     const before=row.members??[row.after]
     if(!equal(before,data.targets[0])||data.policy!==policyFingerprint(session))throw Error('generation mismatch')
     const targets=row.trials.filter(t=>t.outcome==='passed').map(t=>t.members??[t.candidate])
@@ -122,16 +148,23 @@ export function openJournal(session){
       catch{return {id,kind:'invalid'}}
     })
   }
+  /** @param {string} id */
   function resume(id){
     const data=load(id)
     if(data.policy!==policyFingerprint(session))return session.record('held','journal-policy')
     const current=files.map(f=>snapshot(f).hash)
     const state=classify(data.before,data.targets,current)
+    /** @type {T.Recovery} */
     const recovery={id,kind:data.kind,state}
     if(state==='mixed'||state==='external')return session.record('held','journal-'+state,{recovery})
     if(state==='applied'&&data.kind==='patch'){
-      if(Array.isArray(data.audit)&&data.audit.length===data.targets.length){
-        const pairs=data.targets.map((hashes,i)=>({...data.audit[i],hashes}))
+      const audit=data.audit
+      if(Array.isArray(audit)&&audit.length===data.targets.length){
+        const pairs=data.targets.map((hashes,i)=>{
+          /** @type {unknown} */
+          const entry=audit[i]
+          return isRecord(entry)?{...entry,hashes}:{hashes}
+        })
         session.guard?.inspect(pairs)
         recovery.guard=session.guard?.status().last
       }else recovery.guard={state:'unknown',reason:'legacy'}
@@ -141,6 +174,7 @@ export function openJournal(session){
     if(row.status==='proposed')session.guard?.track(row)
     return row
   }
+  /** @param {string} id */
   function resolve(id){
     if(load(id).policy!==policyFingerprint(session))throw Error('journal policy mismatch')
     unlinkSync(path(id))
