@@ -27,6 +27,17 @@ test('explicit negation suppresses each English database write and worker reclai
   assert.deepEqual(ids('Do not insert but update two tables in SQLite'),['atomic'])
 })
 
+test('path removal preserves punctuation separating independent requests',()=>{
+  for(const path of ['src/main.js','C:\\src\\main.js']){
+    for(const separator of ['.',';','?','!','。','！','？','।']){
+      assert.deepEqual(ids('Scan '+path+separator+' Delete unrelated logs'),[],separator)
+    }
+    assert.deepEqual(ids('Scan '+path+', but delete unrelated logs'),[])
+    assert.deepEqual(ids('Scan '+path+' and delete missing rows'),['missing'])
+    assert.deepEqual(ids('Scan '+path+'. Then delete missing rows'),['missing'])
+  }
+})
+
 const intents={
   ko:['검색 결과를 강조해','검색 결과를 강조하지 마','강조하지 말고 이름은 잘라줘','로컬 저장소의 잔액을 읽기만 해','로컬 저장소에 성공 표시하지 마','로컬 저장소에서 성공 표시하지 말고 잔액을 갱신해'],
   en:['Highlight search results','Do not highlight search results','Do not highlight the name but truncate it','Only read the balance in local storage','Do not show success for local storage','Do not show success for local storage but update the balance'],
