@@ -21,3 +21,18 @@ test('path masking removes signals on both sides of a slash without consuming ad
   assert.deepEqual(planTask('Scan /。 delete'),planTask('Scan 。 delete'))
   assert.deepEqual(planTask('Scan / and delete'),planTask('Scan and delete'))
 })
+
+test('the same negation applies to file effects and display actions',()=>{
+  for(const task of [
+    '조회 후 삭제하지 마. 검색 결과를 강조하지 마',
+    '조회 후 삭제 금지. 검색 결과 강조 금지',
+    'Don’t delete after scan. Don’t highlight search results.',
+    'Never delete after scan. Never highlight search results.'
+  ]){
+    const plan=planTask(task)
+    assert.deepEqual(plan.selected,[],task)
+    assert.deepEqual(plan.excluded.map(r=>[r.id,r.reason]),[
+      ['missing','negated'],['text','negated']
+    ],task)
+  }
+})

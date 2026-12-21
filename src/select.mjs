@@ -67,7 +67,9 @@ export function selectRules(signals, catalog=core, locale='ko') {
 const words=Object.fromEntries(Object.entries(core.vocabulary).map(([key,list])=>
   [key,'(?:'+list.map(escapeTerm).join('|')+')']))
 const write=new RegExp(String.raw`저장(?!소)|${words.write}|\b${words.writeWords}\b`,'u')
-const negative=new RegExp(String.raw`${words.negativeKo}(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)|\b(?:do not|don['’]t|never|without)\s+${words.negativeEn}\b`,'gu')
+const negativeKoSuffix=String.raw`(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)`
+const negativeEnPrefix=String.raw`\b(?:do not|don['’]t|never|without)\s+`
+const negative=new RegExp(String.raw`${words.negativeKo}${negativeKoSuffix}|${negativeEnPrefix}${words.negativeEn}\b`,'gu')
 const localNegative=new RegExp([
   String.raw`不(?:要|应)?${words.negativeZh}|禁止(?:删除|保存|更新)`,
   String.raw`${words.negativeHi} मत|(?:न|मत) ${words.negativeHi}`,
@@ -80,8 +82,8 @@ const stateChange=new RegExp('out.of.order|'+words.stateChange,'u')
 // Remove only the denied action. A second action may still use the same
 // subject, as in "do not highlight the name but truncate it".
 const deniedActions=[
-  /(?:강조|하이라이트|잘라내|자르|잘라|길이 제한|접미사|성공 표시|성공 안내|구매|토스트|잔액|낙관적 업데이트)(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)/gu,
-  /\b(?:do not|don['’]t|never|without)\s+(?:highlight(?:ing)?|truncat(?:e|ing)|(?:add|append) (?:a )?suffix|show(?:ing)? (?:a )?success(?: toast)?|(?:update|change) (?:the )?balance|purchase)\b/gu,
+  new RegExp(String.raw`(?:강조|하이라이트|잘라내|자르|잘라|길이 제한|접미사|성공 표시|성공 안내|구매|토스트|잔액|낙관적 업데이트)${negativeKoSuffix}`,'gu'),
+  new RegExp(String.raw`${negativeEnPrefix}(?:highlight(?:ing)?|truncat(?:e|ing)|(?:add|append) (?:a )?suffix|show(?:ing)? (?:a )?success(?: toast)?|(?:update|change) (?:the )?balance|purchase)\b`,'gu'),
   /(?:不(?:要|应)?|禁止)\s*(?:高亮|截断|截取|显示成功|成功提示|购买|更新余额)/gu,
   /(?:हाइलाइट|छाँटें|सफलता|खरीद)\s+(?:न|मत)(?=\s|$)(?:\s+(?:करें|दिखाएँ))?|(?<!\S)(?:न|मत)\s+(?:हाइलाइट|छाँटें|सफलता दिखाएँ)/gu,
   /\b(?:no|sin) (?:resaltar?|truncar?|mostrar éxito|comprar|actualizar el saldo)\b/gu,
