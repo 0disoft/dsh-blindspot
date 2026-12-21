@@ -11,7 +11,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | attribution on|off | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -95,7 +95,7 @@ export function mount(ctx) {
         task=args[2]??''
       }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : !['on','approve','preview'].includes(action) && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution'].includes(action) && task) return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -131,8 +131,13 @@ export function mount(ctx) {
       }
       const session=activeSession(agent)
       const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(action==='attribution'){
+        if(!session||!['on','off'].includes(task))return response(hint(t),'error')
+        session.setAttribution(task==='on')
+        return response(status+' · attribution '+session.attribution)
+      }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy,records:session?.records??[]}))
+      if(action==='results')return response(JSON.stringify({policy,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch()??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
@@ -151,8 +156,8 @@ export function mount(ctx) {
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
-        (session?'\n'+session.scope.file+' · '+policy.checker+' · '+t.noWriteAccess:'')+
-        (latest?'\n'+latest.status+' · '+latest.reason:'')+'\n'+hint(t))
+        (session?'\n'+session.scope.file+' · '+policy.checker+' · attribution '+session.attribution+' · '+t.noWriteAccess:'')+
+        (latest?'\n'+[...new Set([latest.status,latest.reason,latest.attribution??'unknown'])].join(' · '):'')+'\n'+hint(t))
       if(action==='approve')return response(status+' · '+t.noWriteAccess,session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')
       const plan = task ? planFor(agent,task) : last.get(agent) ?? {selected:[],excluded:[]}

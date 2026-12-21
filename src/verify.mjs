@@ -1,11 +1,12 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {attribute,observe} from './attribution.mjs'
 import {performance} from 'node:perf_hooks'
 
 const digest=value=>createHash('sha256').update(value).digest('hex')
 export const policy=Object.freeze({
-  schema:1,checker:'text/code-points@1',transform:'text/array-slice@1',
+  schema:1,checker:'text/code-points@2',transform:'text/array-slice@1',
   maxBytes:16384,maxAttempts:1,maxMs:250,modelCalls:0,write:false
 })
 
@@ -73,24 +74,35 @@ function formOf(source){
   return match?.[1]
 }
 
-function check(source){
-  const form=formOf(source)
-  if(!form)return 'unverified'
-  for(const [value,limit,want] of cases){
-    const actual=form.startsWith('value.')?value.slice(0,limit):[...value].slice(0,limit).join('')
-    if(actual!==want)return 'failed'
+const contract=Object.freeze({
+  checker:policy.checker,policy:digest(JSON.stringify(policy)),inputs:digest(JSON.stringify(cases))
+})
+
+function check(source,compare){
+  if(source===null)return Object.freeze({...contract,outcome:'absent',failures:null})
+  function run(){
+    const form=formOf(source)
+    if(!form)return null
+    const failures=[]
+    for(const [index,[value,limit,want]] of cases.entries()){
+      const actual=form.startsWith('value.')?value.slice(0,limit):[...value].slice(0,limit).join('')
+      if(actual!==want)failures.push('slice-'+index+'-'+digest(JSON.stringify(actual)))
+    }
+    return failures
   }
-  return 'passed'
+  if(compare)return observe(contract,run)
+  const failures=run()
+  return {outcome:!failures?'unverified':failures.length?'failed':'passed'}
 }
 
 export function createSession(scope,mode){
   if(!['verify','repair'].includes(mode))throw Error('invalid mode')
   const records=[],pending=new Map()
-  let proposal
+  let proposal,compare=true
   function record(status,reason,fields={}){
     proposal=undefined
     const row={schema:1,id:randomUUID(),scope:scope.id,mode,checker:policy.checker,
-      before:null,after:null,candidate:null,attempts:0,modelCalls:0,ms:0,...fields,status,reason}
+      attribution:compare?'unknown':'disabled',before:null,after:null,candidate:null,attempts:0,modelCalls:0,ms:0,...fields,status,reason}
     records.push(row)
     if(records.length>32)records.shift()
     return row
@@ -130,7 +142,7 @@ export function createSession(scope,mode){
       }
       if(typeof expected!=='string'||Buffer.byteLength(expected)>policy.maxBytes)throw Error('size')
       const token=exec.token
-      const item={start,before,expected:digest(expected),existing:check(source)}
+      const item={start,before,expected:digest(expected),existing:check(source,compare)}
       item.timer=setTimeout(()=>{
         if(pending.delete(token))finish(item,'held','timeout')
       },policy.maxMs)
@@ -151,15 +163,25 @@ export function createSession(scope,mode){
       const {hash:after,source}=snapshot(scope)
       if(after!==item.expected)return finish(item,'held','changed',{after})
       if(after===item.before)return finish(item,'unverified','unchanged',{after})
-      const status=check(source)
-      if(status==='unverified')return finish(item,status,'unsupported-form',{after})
-      if(status==='passed')return finish(item,status,'checks',{after})
-      if(item.existing==='failed')return finish(item,'held','preexisting',{after})
-      if(item.before!=='absent'&&item.existing==='unverified')return finish(item,'held','unknown-baseline',{after})
-      if(mode==='verify')return finish(item,'failed','unicode',{after})
+      const current=check(source,compare)
+      const fields={after}
+      if(compare){
+        const attribution=attribute(item.existing,current)
+        Object.assign(fields,{attribution,evidence:{before:item.existing,after:current}})
+        if(['unstable','incompatible','changed-failure','preexisting'].includes(attribution))
+          return finish(item,'held',attribution,fields)
+      }
+      if(current.outcome==='unverified')return finish(item,'unverified','unsupported-form',fields)
+      if(current.outcome==='passed')return finish(item,'passed','checks',fields)
+      if(item.existing.outcome==='failed')return finish(item,'held','preexisting',fields)
+      // Only a confirmed creation or a passing baseline is eligible, even in single-check mode.
+      if(!['passed','absent'].includes(item.existing.outcome)||
+          (compare&&!['regression','created'].includes(fields.attribution)))
+        return finish(item,'held','unknown-baseline',fields)
+      if(mode==='verify')return finish(item,'failed','unicode',fields)
       const candidate=source.replace(formOf(source),newBody)
-      const fields={after,candidate:digest(candidate),transform:policy.transform,attempts:1}
-      if(check(candidate)!=='passed'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
+      Object.assign(fields,{candidate:digest(candidate),transform:policy.transform,attempts:1})
+      if(check(candidate,compare).outcome!=='passed'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
       const row=finish(item,'proposed','verified-candidate',fields)
       if(row.status==='proposed')proposal=row
     }catch{finish(item,'unverified','snapshot')}
@@ -202,5 +224,11 @@ export function createSession(scope,mode){
     pending.clear()
     if(reason!=='incomplete')proposal=undefined
   }
-  return {scope,mode,records,record,begin,end,patch,cancel,refresh}
+  function setAttribution(enabled){
+    if(compare===enabled)return
+    cancel('policy-change')
+    compare=enabled
+  }
+  return {scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,
+    get attribution(){return compare?'on':'off'}}
 }

@@ -1,0 +1,21 @@
+import {it,expect,vi} from 'vitest'
+import {deserializeProject,type ProjectFile} from '../../src/editor/persistence/projectFile'
+
+// tests/e2e/io-persistence.spec.ts: corrupt PNG payload. jsdom needs a decoder failure.
+it('keeps the restoration message for a corrupt PNG',async()=>{
+  vi.stubGlobal('Image',class {
+    onerror?: (event:Event)=>void
+    set src(_value:string){queueMicrotask(()=>this.onerror?.(new Event('error')))}
+  })
+  const project:ProjectFile={
+    format:'pixeldesk-project',version:1,app:'PixelDesk 1.0',name:'injected-project',
+    width:16,height:16,activeLayerId:'a',savedAt:'2026-01-01T00:00:00.000Z',
+    layers:[{id:'a',name:'L',visible:true,opacity:1,dataUrl:'data:image/png;base64,iVBORw0KGgoAAAAA'}]
+  }
+  const error:unknown=await deserializeProject(project).catch((e:unknown)=>e)
+  if(!(error instanceof Error))throw Error('expected a PNG restoration error')
+  const message='이미지를 복원하지 못했습니다'
+  if(error.message.includes(message))console.log('png-message=expected')
+  else if(error.message.includes('PNG 이미지 크기를 확인할 수 없습니다'))console.log('png-message=changed')
+  expect(error.message).toContain(message)
+})

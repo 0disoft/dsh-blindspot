@@ -1,4 +1,4 @@
-# Blindspot · v1.0.0
+# Blindspot · v1.1.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,10 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
 `verify` 检查已授权文件的 DSH `write` 与单次匹配的 `edit`。`repair` 还会在内存中复核一个修改建议。两者都不会写文件或执行项目代码。用 `/blindspot results` 查看最近 32 条记录，`/blindspot patch` 查看最新建议，`/blindspot off` 清除授权和记录。
+
+Blindspot 在变更前后各执行两次相同的检查。只有从通过变为失败才算回归。已有、原因不明或结果不稳定的失败不会得到补丁建议。确认新建的文件（`created`）仍可收到建议。
+
+恢复单次检查 → `/blindspot attribution off` · ↩ `/blindspot attribution on`
 
 仅支持一个不超过 16 KiB 的本地 `.js` 或 `.mjs` 相对路径，默认 `label.js`。模块只能包含下列函数或其修正形式，长度为非负整数。其他实现、Shell 及外部编辑不保证验证。
 
@@ -64,7 +68,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

@@ -1,5 +1,35 @@
 # 개발 및 평가 안내
 
+## v1.1.0 기존 실패 귀속
+
+승인한 파일의 변경 전후 해시가 DSH 작업과 일치해야 비교한다. src/verify.mjs는 각 시점의 문자열을 독립적으로 해석하고 같은 여섯 입력으로 두 번씩 검사한다. 프로젝트 코드는 실행하지 않는다. src/attribution.mjs의 observe와 attribute는 플러그인과 과거 사례 재현에서 함께 쓴다. 동일한 실패란 같은 입력에서 관찰한 오답이 같다는 뜻이며 근본 원인이 같다는 증명은 아니다.
+
+기존 결과 스키마 1에 attribution과 비교 가능한 경우의 evidence를 추가했다. /blindspot results의 evidence.before와 evidence.after에는 검사 버전, 정책과 고정 입력의 해시, 결과, 실패한 입력 번호와 오답 해시가 들어간다. 원문은 저장하지 않는다. 이전 기록에 귀속 정보가 없으면 unknown으로 읽는다.
+
+| attribution | 조건 | repair 모드에서의 처리 |
+| --- | --- | --- |
+| regression | 통과 후 실패 | 후보 1개 재검사 |
+| preexisting | 양쪽에서 같은 실패 | 보류 |
+| changed-failure, unstable, incompatible | 실패 내용 변경, 반복 결과 불일치, 검사 조건 불일치 | 보류 |
+| unknown | 비교 증거 부족 또는 지원하지 않는 작업 | 제안 없음 |
+| created | 파일 부재 확인 후 생성 | 실패 시에만 후보 재검사 |
+| clean, resolved | 계속 통과 또는 실패 후 통과 | 제안 없음 |
+| disabled | 단일 검사 모드 | v1.0 방식으로 기존 실패와 미확인 실패 제외 |
+
+/blindspot attribution off는 현재 승인 세션을 단일 검사로 바꾼다. on으로 복귀할 수 있다. 변경 시 진행 중인 비교를 취소하고 마지막 패치를 폐기한다. 이전 결과는 세션에 남으며 새 승인은 비교 모드로 시작한다. 전체 버전을 복원하려면 /blindspot off 후 dsh-blindspot-1.0.0.tgz를 같은 프로필에 재설치하고 재시작한다.
+
+### 과거 사례 검증
+
+아래 명령은 신뢰하는 실험 저장소의 커밋을 임시 폴더에 풀어 테스트를 실행한다. 로컬 PixelDesk 의존성 및 QuickIndex의 오프라인 Cargo 캐시가 필요하다. 플러그인 설치 파일에는 포함되지 않는다.
+
+~~~powershell
+node replay/attribution.mjs C:\dev\dsh-blindspot-experiments png
+node replay/attribution.mjs C:\dev\dsh-blindspot-experiments reset
+~~~
+
+- PixelDesk에서 tests/e2e/io-persistence.spec.ts의 손상 PNG 입력과 안내 문구를 사용한다. replay/png.ts.in은 jsdom에서 이미지 디코딩 실패만 모의하고 deserializeProject의 예외 문구를 검사한다. 브라우저 화면 전체를 검증하지 않는다. 9945868e700d 통과 → d0161ec13ce4 회귀 → fbbd12cbbe7d 기존 실패 → 45af86ca0d64 해결.
+- QuickIndex에서 replay/reset.rs.in으로 인덱스 커밋 직후의 중단을 재현한다. d6fcf43861bc와 03d20ab05170 모두 문서 0개, 파일 기록 3개로 실패한다. 96ad717be2b8에서 문서와 파일 기록이 모두 0으로 복구됐다. 각 스냅샷에서 두 번씩 결과가 일치했다.
+
 ## v1.0.0 로컬 검증 후보
 
 정식 배포와 모델 효과 판정은 보류한다. 프로젝트 파일을 덮어쓰는 권한은 제공하지 않는다. 릴리스 명령은 로컬 설치용 tgz만 생성한다.

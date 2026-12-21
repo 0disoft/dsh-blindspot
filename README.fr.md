@@ -1,4 +1,4 @@
-# Blindspot · v1.0.0
+# Blindspot · v1.1.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -36,6 +36,10 @@ Désactivé par défaut. `/blindspot on` ne donne plus accès. Choisissez un mod
 ```
 
 `verify` contrôle les opérations DSH `write` et `edit` à correspondance unique. `repair` vérifie aussi une proposition en mémoire. Aucun mode ne modifie les fichiers ni n’exécute le code du projet. `/blindspot results` affiche les 32 derniers contrôles, `/blindspot patch` la proposition et `/blindspot off` efface autorisation et historique.
+
+Blindspot exécute deux fois les mêmes tests avant et après la modification. Seul le passage du succès à l’échec indique une régression. Aucun correctif en cas d’échec antérieur, ambigu ou instable. Un fichier dont la création est confirmée (`created`) peut recevoir une suggestion.
+
+Revenir au contrôle unique → `/blindspot attribution off` · ↩ `/blindspot attribution on`
 
 Un chemin relatif `.js` ou `.mjs` de 16 Kio maximum, par défaut `label.js`. Seul un module contenant la fonction ci-dessous ou sa version corrigée est reconnu. La limite est un entier positif ou nul. Les autres formes et les modifications externes ou par terminal ne sont pas garanties.
 
@@ -64,7 +68,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

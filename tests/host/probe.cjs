@@ -47,7 +47,6 @@ module.exports = {
       }
       const enable=async(agent,mode='verify')=>{
         const command=async input=>(await ctx.commands.execute(agent,'/blindspot '+input,[],new AbortController().signal)).result
-        if(!current)return (await command('on')).text
         const challenge=await command('on '+mode)
         const token=challenge.text.match(/approve [0-9a-f]{8}/)?.[0]
         assert(token,challenge.text)
@@ -146,6 +145,7 @@ module.exports = {
           assert.equal(results[0].result.isError,false,JSON.stringify(results[0].result.error))
           const report=await ctx.commands.execute(server,'/blindspot results',[],new AbortController().signal)
           assert.equal(JSON.parse(report.result.text).records.at(-1)?.status,'proposed',report.result.text)
+          assert.equal(JSON.parse(report.result.text).records.at(-1).attribution,'created')
           const patch=await ctx.commands.execute(server,'/blindspot patch',[],new AbortController().signal)
           assert(patch.result.text.includes('[...value].slice'))
           assert.equal(fs.readFileSync(file,'utf8'),source)
