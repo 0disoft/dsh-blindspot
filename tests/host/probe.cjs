@@ -125,7 +125,7 @@ module.exports = {
         assert.match(diagnostic,/stale/)
         assert.deepEqual(await assemble(a),sections)
         assert.match(await run('preview 폴더 스캔 후 삭제하지 마'),/선택된 규칙 없음.*\n제외 · missing/)
-        if(current){
+        if(current||version==='1.10.0'){
           assert.match((await ctx.commands.execute(b,'/blindspot status',[],new AbortController().signal)).result.text,/AUTO/)
           assert((await assemble(b))[0].trim())
           assert.deepEqual(await assemble(b,{provider:'custom',model:'example'}),await assemble(b))
@@ -198,6 +198,7 @@ module.exports = {
             message:{source:{kind:'user'},content:[{type:'text',text:'Truncate Unicode string with truncateLabel in trim.js.'}]}})
           const initialText=await assemble(check)
           assert.match(initialText[0],/Test Unicode slicing/)
+          assert(initialText[0].includes('Intl.Segmenter'))
           const filename=path.join(process.env.DSH_HOME,'trim.js')
           const content="export function truncateLabel(value, limit) { return [...value].slice(0, limit).join(''); }"
           const applied=await ctx.tools.execute({agent:check,signal:AbortSignal.timeout(10000),calls:[
@@ -211,6 +212,7 @@ module.exports = {
           await trim('trim on')
           const shortened=await assemble(check)
           assert.match(shortened[0],/unique suffixes/)
+          assert(shortened[0].includes('Intl.Segmenter'))
           assert.doesNotMatch(shortened[0],/Test Unicode slicing/)
           assert(JSON.parse(await trim('results')).trim.omittedBytes>0)
           fs.appendFileSync(filename,'\n')

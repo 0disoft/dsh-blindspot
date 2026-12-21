@@ -218,6 +218,20 @@ test('failed registration rolls back only its own subscriptions',t=>{
   assert.deepEqual(f.counts(),[0,0,0])
 })
 
+for(const lang of languages)test(lang+' automatic filename guidance preserves grapheme fallback after code point checks',()=>{
+  const f=fixture(plugin.Config({language:lang})),a=agent(),t=translate(lang)
+  f.claim(a,'파일명 문자열 길이 제한을 처리하고 이모지와 한글이 섞인 긴 이름을 잘라 접미사를 붙여 줘.')
+  const full=f.render(a)
+  assert(full.includes(t.textText))
+  assert.match(full,/👩‍(?:👩‍👧‍👦|💻)/u)
+  assert(t.textText.includes(t.textRemaining))
+  assert(t.textRemaining.includes('Intl.Segmenter'))
+  f.claim(a,'Truncate emoji by visible character limit.')
+  assert.equal(f.render(a),full)
+  f.claim(a,'Show an emoji in a button.')
+  assert.equal(f.render(a),'')
+})
+
 test('default DSH hints require neither commands nor file access and stay session-local',()=>{
   const f=fixture(plugin.Config({})),a=agent(),b=agent()
   let reads=0
