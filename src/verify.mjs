@@ -1,4 +1,5 @@
-import {createHash,randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
+import {digest} from './fingerprint.mjs'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
 import {spread,fromArray,spreadBody,replacement,compareCandidates} from './candidates.mjs'
@@ -7,7 +8,7 @@ import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
 import {performance} from 'node:perf_hooks'
 
-export const digest=value=>createHash('sha256').update(value).digest('hex')
+export {digest}
 export const policy=Object.freeze({
   schema:1,checker:'text/code-points@3',transform:spread,transforms:Object.freeze([spread]),
   maxBytes:16384,maxAttempts:1,maxMs:250,modelCalls:0,write:false

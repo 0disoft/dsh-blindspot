@@ -5,12 +5,12 @@ import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,re
   readdirSync,realpathSync,unlinkSync} from 'node:fs'
 import {publish,publishStop} from './journal-store.mjs'
 import {describe} from './candidates.mjs'
-import {digest,snapshot} from './verify.mjs'
+import {digest,policyFingerprint} from './fingerprint.mjs'
+import {snapshot} from './verify.mjs'
 
 const validId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const hash=/^[0-9a-f]{64}$/
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i])
-const version=session=>digest(JSON.stringify([session.config,session.mode,session.attribution,session.reuse]))
 
 function directory(base,name){
   const path=join(base,name)
@@ -99,14 +99,14 @@ export function openJournal(session){
   function start(before,expected){
     if(ids().length>=64)throw Error('journal full')
     const id=randomUUID()
-    publish(path(id),{schema:1,id,scope,policy:version(session),kind:'write',before,targets:[expected]})
+    publish(path(id),{schema:1,id,scope,policy:policyFingerprint(session),kind:'write',before,targets:[expected]})
     return id
   }
   function finish(id,row){
     if(!id||row?.status!=='proposed')return
     const data=load(id)
     const before=row.members??[row.after]
-    if(!equal(before,data.targets[0])||data.policy!==version(session))throw Error('generation mismatch')
+    if(!equal(before,data.targets[0])||data.policy!==policyFingerprint(session))throw Error('generation mismatch')
     const targets=row.trials.filter(t=>t.outcome==='passed').map(t=>t.members??[t.candidate])
     const audit=describe(row).map(({transform,control})=>({transform,control}))
     publish(path(id),{...data,kind:'patch',before,targets,audit,cap:row.attempts})
@@ -116,7 +116,7 @@ export function openJournal(session){
     return ids().map(id=>{
       try{
         const data=load(id)
-        const compatible=data.policy===version(session)
+        const compatible=data.policy===policyFingerprint(session)
         return {id,kind:data.kind,compatible,state:compatible?classify(data.before,data.targets,current):'incompatible'}
       }
       catch{return {id,kind:'invalid'}}
@@ -124,7 +124,7 @@ export function openJournal(session){
   }
   function resume(id){
     const data=load(id)
-    if(data.policy!==version(session))return session.record('held','journal-policy')
+    if(data.policy!==policyFingerprint(session))return session.record('held','journal-policy')
     const current=files.map(f=>snapshot(f).hash)
     const state=classify(data.before,data.targets,current)
     const recovery={id,kind:data.kind,state}
@@ -142,7 +142,7 @@ export function openJournal(session){
     return row
   }
   function resolve(id){
-    if(load(id).policy!==version(session))throw Error('journal policy mismatch')
+    if(load(id).policy!==policyFingerprint(session))throw Error('journal policy mismatch')
     unlinkSync(path(id))
   }
   dir()

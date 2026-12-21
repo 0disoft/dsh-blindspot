@@ -1,10 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {isAbsolute,resolve} from 'node:path'
-import {digest} from './verify.mjs'
+import {policyFingerprint} from './fingerprint.mjs'
 
 const key=path=>process.platform==='win32'?path.toLowerCase():path
 const members=scope=>(scope.files??[scope]).map(s=>key(s.file))
-const version=session=>digest(JSON.stringify([session.config,session.mode,session.attribution,session.reuse]))
 
 // Gate verification only. DSH owns the write and must receive next() exactly once.
 /** @param {{ get(session: object): string | undefined, host(session: object): unknown }} workingDirectory */
@@ -85,7 +84,7 @@ export function createAttempts(workingDirectory){
     session.guard?.inspect()
     session.cost?.inspect(session)
     const job={session,files,token,limit:state.limit,signal:exec.signal,agent:exec.agent,
-      hostSession:exec.agent.session,operation:exec.name,policy:version(session),
+      hostSession:exec.agent.session,operation:exec.name,policy:policyFingerprint(session),
       owner:state.id,task:state.task,attempt:++state.attempt}
     job.abort=()=>{if(active.get(session)===job)revoke(session,'aborted')}
     const save=session.journal?(before,after)=>{job.journalId=session.journal.start(before,after)}:undefined
@@ -101,7 +100,7 @@ export function createAttempts(workingDirectory){
     const state=owner(session)
     if(job.agent!==exec.agent||job.hostSession!==exec.agent.session||job.operation!==exec.name||
         job.owner!==state.id||job.task!==state.task||job.attempt!==state.attempt||
-        job.limit!==state.limit||job.policy!==version(session)||job.signal?.aborted||exec.signal?.aborted){
+        job.limit!==state.limit||job.policy!==policyFingerprint(session)||job.signal?.aborted||exec.signal?.aborted){
       revoke(session,'stale-attempt')
       return
     }

@@ -11,7 +11,7 @@ import {validateCatalog} from './catalog.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const output=join(root,'dist')
 const expected=['README.md','icon.svg','package.json','cordis.patch.yml','rules/core.json','rules/manifest.json',
-  'src/host/dsh.mjs','src/host/locale.mjs','src/i18n.mjs','src/index.mjs','src/render.mjs','src/verify.mjs','src/cost.mjs','src/guard.mjs','src/journal.mjs','src/journal-store.mjs','src/attempts.mjs','src/bundle.mjs','src/flow.mjs','src/candidates.mjs','src/hints.mjs','src/reuse.mjs','src/attribution.mjs','src/select.mjs',
+  'src/host/dsh.mjs','src/host/locale.mjs','src/i18n.mjs','src/index.mjs','src/render.mjs','src/verify.mjs','src/fingerprint.mjs','src/cost.mjs','src/guard.mjs','src/journal.mjs','src/journal-store.mjs','src/attempts.mjs','src/bundle.mjs','src/flow.mjs','src/candidates.mjs','src/hints.mjs','src/reuse.mjs','src/attribution.mjs','src/select.mjs',
   ...languages.map(l=>'locale/'+l+'.json'),...languages.filter(l=>l!=='en').map(l=>'README.'+l+'.md')].sort()
 assert(compatible(),'inconsistent release manifest')
 validateCatalog()
