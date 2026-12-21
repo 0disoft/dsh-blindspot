@@ -1,4 +1,4 @@
-# Blindspot · v1.2.0
+# Blindspot · v1.3.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,6 +42,8 @@ Blindspot exécute deux fois les mêmes tests avant et après la modification. S
 Revenir au contrôle unique → `/blindspot attribution off` · ↩ `/blindspot attribution on`
 
 Dans une même session autorisée, seuls les succès sur un contenu identique sont réutilisés. La première correspondance puis une sur 32 sont vérifiées intégralement. Utilisez `/blindspot reuse off` pour tout vérifier et `/blindspot reuse on` pour réactiver la réutilisation.
+
+Par défaut, `/blindspot trim observe` mesure les économies possibles en octets sans changer les rappels. Avec `/blindspot trim on`, après validation d’une tâche mentionnant `truncateLabel`, seul le rappel sur la découpe Unicode est omis pendant 60 s au maximum. Les rappels sur le surlignage et les suffixes restent visibles. `/blindspot trim off` rétablit le texte. Les résultats indiquent des octets UTF-8, pas des jetons facturés.
 
 Un chemin relatif `.js` ou `.mjs` de 16 Kio maximum, par défaut `label.js`. Seul un module contenant la fonction ci-dessous ou sa version corrigée est reconnu. La limite est un entier positif ou nul. Les autres formes et les modifications externes ou par terminal ne sont pas garanties.
 
@@ -70,7 +72,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

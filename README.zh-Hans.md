@@ -1,4 +1,4 @@
-# Blindspot · v1.2.0
+# Blindspot · v1.3.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,6 +42,8 @@ Blindspot 在变更前后各执行两次相同的检查。只有从通过变为�
 恢复单次检查 → `/blindspot attribution off` · ↩ `/blindspot attribution on`
 
 仅在同一授权会话中复用内容完全相同且检查通过的结果。首次命中时执行完整检查进行比对，此后每隔 32 次命中再比对一次。使用 `/blindspot reuse off` 恢复完整检查，使用 `/blindspot reuse on` 重新启用复用。
+
+默认模式 `/blindspot trim observe` 保留完整提示，仅统计可节省的字节。开启 `/blindspot trim on` 后，明确提到 `truncateLabel` 的任务通过检查后，后续提示最多 60 秒内仅省略 Unicode 截取提示，保留高亮和后缀提示。使用 `/blindspot trim off` 恢复完整提示。结果按 UTF-8 字节统计，未测量计费令牌。
 
 仅支持一个不超过 16 KiB 的本地 `.js` 或 `.mjs` 相对路径，默认 `label.js`。模块只能包含下列函数或其修正形式，长度为非负整数。其他实现、Shell 及外部编辑不保证验证。
 
@@ -70,7 +72,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

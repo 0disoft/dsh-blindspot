@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {scopeFor,createSession,policy} from '../verify.mjs'
 import { orderedRules, planTask } from '../select.mjs'
-import { render, explain } from '../render.mjs'
+import { explain } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
 import {resolveLocale} from './locale.mjs'
 import manifest from '../../rules/manifest.json' with {type:'json'}
@@ -11,7 +11,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | trim observe|on|off | patch | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -39,7 +39,6 @@ export function mount(ctx) {
     }catch{}
     disable(agent)
   }
-  const current = new WeakMap()
   const last = new WeakMap()
   const defaults=resolveLocale()
   const overrides=new WeakMap()
@@ -49,26 +48,27 @@ export function mount(ctx) {
   const ui=translate(defaults)
 
   function claim({agent,message}) {
-    if (!activeSession(agent)) return
+    const session=activeSession(agent)
+    if (!session) return
     try {
-      if (message?.source?.kind !== 'user') return
-      current.delete(agent)
+      if (message?.source?.kind !== 'user') return session.hints.block()
+      sessions.get(agent)?.hints.stop()
       last.delete(agent)
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
       const decision = planFor(agent,text)
-      current.set(agent,decision.selected)
+      session.hints.start(decision.selected,text)
       last.set(agent,decision)
-    } catch { current.delete(agent) }
+    } catch { sessions.get(agent)?.hints.stop() }
   }
 
   function disable(agent) {
     approvals.delete(agent)
     sessions.get(agent)?.cancel('off')
+    sessions.get(agent)?.hints.stop()
     sessions.delete(agent)
     exclusions.delete(agent)
-    current.delete(agent)
     last.delete(agent)
   }
 
@@ -81,7 +81,7 @@ export function mount(ctx) {
         else if(matchLocale(task)) overrides.set(agent,matchLocale(task))
         else if(task) return response(hint(t),'error')
         const locale=language(agent)
-        if(task) { last.delete(agent); current.delete(agent) }
+        if(task) { last.delete(agent); sessions.get(agent)?.hints.stop() }
         return response(translate(locale).language+' · '+locale)
       }
       if(closed)return response('Blindspot OFF','error')
@@ -95,7 +95,7 @@ export function mount(ctx) {
         task=args[2]??''
       }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse'].includes(action) && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim'].includes(action) && task) return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -124,25 +124,32 @@ export function mount(ctx) {
           const scope=scopeFor(ctx,agent,request.scope.name)
           if(scope.id!==request.scope.id)return response(t.unsafeScope,'error')
           sessions.get(agent)?.cancel('replaced')
-          current.delete(agent)
+          sessions.get(agent)?.hints.stop()
           last.delete(agent)
           sessions.set(agent,createSession(scope,request.mode))
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
       const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(action==='trim'){
+        if(!session||!['observe','on','off'].includes(task))return response(hint(t),'error')
+        session.hints.setMode(task)
+        return response(status+' · trim '+task)
+      }
       if(action==='reuse'){
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
+        session.hints.invalidate()
         session.setReuse(task==='on')
         return response(status+' · reuse '+session.reuse)
       }
       if(action==='attribution'){
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
+        session.hints.invalidate()
         session.setAttribution(task==='on')
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      if(action==='results')return response(JSON.stringify({policy,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch()??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
@@ -153,7 +160,7 @@ export function mount(ctx) {
         else ids.delete(task)
         if(ids.size) exclusions.set(agent,ids)
         else exclusions.delete(agent)
-        current.delete(agent)
+        sessions.get(agent)?.hints.stop()
         last.delete(agent)
         return response(status+' · '+excluded())
       }
@@ -161,7 +168,7 @@ export function mount(ctx) {
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
-        (session?'\n'+session.scope.file+' · '+policy.checker+' · attribution '+session.attribution+' · reuse '+session.reuse+' · '+t.noWriteAccess:'')+
+        (session?'\n'+session.scope.file+' · '+policy.checker+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+t.noWriteAccess:'')+
         (latest?'\n'+[...new Set([latest.status,latest.reason,latest.attribution??'unknown'])].join(' · '):'')+'\n'+hint(t))
       if(action==='approve')return response(status+' · '+t.noWriteAccess,session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')
@@ -194,19 +201,25 @@ export function mount(ctx) {
     dispose.push(ctx.on('tools/execute',async(exec,next)=>{
       const session=activeSession(exec.agent)
       if(session){
-        try{session.begin(exec)}catch{session.record('unverified','observer')}
+        try{
+          session.hints.begin(exec,session.scope)
+          session.begin(exec)
+        }catch{session.hints.block();session.record('unverified','observer')}
       }
       return next()
     }))
     dispose.push(ctx.on('tools/result',(exec,result)=>{
       const session=activeSession(exec.agent)
       if(session){
-        try{session.end(exec,result)}catch{session.record('unverified','observer')}
+        try{
+          const row=session.end(exec,result)
+          session.hints.end(exec,row,session.reuse)
+        }catch{session.hints.block();session.record('unverified','observer')}
       }
     }))
     dispose.push(ctx.on('agent/status',({agent,status})=>{
       if(status==='idle'){
-        current.delete(agent)
+        sessions.get(agent)?.hints.stop()
         const session=activeSession(agent)
         session?.cancel('incomplete')
         session?.refresh()
@@ -224,12 +237,13 @@ export function mount(ctx) {
         try {
           const {agent,modelSelection} = context
           if (closed) return ''
-          if (!activeSession(agent)) return ''
+          const session=activeSession(agent)
+          if (!session) return ''
           if (!supports(modelSelection)) {
             if (modelSelection) disable(agent)
             return ''
           }
-          return render(current.get(agent) ?? [],language(agent))
+          return session.hints.assemble(session,language(agent))
         } catch { return '' }
       }
     }))

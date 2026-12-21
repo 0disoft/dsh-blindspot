@@ -1,4 +1,4 @@
-# Blindspot · v1.2.0
+# Blindspot · v1.3.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.3.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,6 +42,8 @@ DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이
 단일 검사로 복귀 → `/blindspot attribution off` · ↩ `/blindspot attribution on`
 
 같은 승인 세션에서 파일 내용이 같고 검사에 통과한 경우에만 결과를 재사용합니다. 첫 적중부터 32회 간격으로 전량 검사와 대조합니다. `/blindspot reuse off`로 전량 검사로 돌아가고 `/blindspot reuse on`으로 재사용을 켭니다.
+
+기본값 `/blindspot trim observe`는 안내를 유지하면서 줄일 수 있는 바이트만 집계합니다. `/blindspot trim on`을 켜면 `truncateLabel`을 명시한 작업에서 검사 통과 후 최대 60초간 후속 안내의 유니코드 자르기 부분만 생략합니다. 강조와 접미사 안내는 유지합니다. `/blindspot trim off`로 전체 문구를 복원합니다. 결과는 UTF-8 바이트 기준이며 과금 토큰은 측정하지 않습니다.
 
 최대 16 KiB의 `.js` 또는 `.mjs` 상대 경로 하나를 선택합니다. 경로를 생략하면 `label.js`입니다. 지원 대상은 아래 함수만 있는 모듈과 그 교정 형태입니다. `limit`은 음이 아닌 정수입니다. 다른 구현, 셸 편집 및 외부 변경은 검증을 보장하지 않습니다.
 
@@ -70,7 +72,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

@@ -35,6 +35,7 @@
   "unknown": "Signal inconnu",
   "text": "Limites du texte transformé",
   "textText": "Surlignez dans l’original. Testez la découpe Unicode et gardez de la place pour un suffixe unique.",
+  "textRemaining": "Surlignez dans l’original. Gardez de la place pour un suffixe unique.",
   "persist": "L’affichage dépend de la sauvegarde",
   "persistText": "Attendez la validation. En cas d’échec, restaurez le solde et l’affichage. Testez un nouvel essai.",
   "chars": "caractères",

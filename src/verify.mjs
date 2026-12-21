@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {createHints} from './hints.mjs'
 import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
 import {performance} from 'node:perf_hooks'
@@ -208,6 +209,7 @@ export function createSession(scope,mode){
       if(check(candidate,compare).outcome!=='passed'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
       const row=finish(item,'proposed','verified-candidate',fields)
       if(row.status==='proposed')proposal=row
+      return row
     }catch{finish(item,'unverified','snapshot')}
   }
   function refresh(){
@@ -258,7 +260,7 @@ export function createSession(scope,mode){
     cancel('policy-change')
     reuse=enabled
   }
-  return {scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
+  return {hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
+import {createHints} from '../src/hints.mjs'
 import {mount} from '../src/host/dsh.mjs'
 import {original,corrected,policy} from '../src/verify.mjs'
 import {languages,translate} from '../src/i18n.mjs'
@@ -151,12 +152,12 @@ test('aborted writes and failed tools cannot prime reuse',async t=>{
 function setup(t){
   const root=mkdtempSync(join(tmpdir(),'blindspot-check-')),file=join(root,'label.js')
   const events=new Map()
-  let command
+  let command,section
   const agent={session:{},model:{current:()=>({provider:'deepseek-account',model:'deepseek-flash'})}}
   const cwd={get:()=>root,host:()=>undefined}
   const close=mount({workingDirectory:cwd,
     commands:{register(c){command=c.handler;return ()=>{}}},
-    systemPrompt:{getSectionOrder:()=>0,section:()=>()=>{}},
+    systemPrompt:{getSectionOrder:()=>0,section:s=>{section=s;return ()=>{}}},
     on:(event,cb)=>{events.set(event,cb);return ()=>events.delete(event)}
   })
   t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
@@ -184,7 +185,10 @@ function setup(t){
     end(e)
   }
   const records=()=>JSON.parse(run('results').text).records
-  return {root,file,cwd,agent,run,approve,call,begin,end,events,change,records,last:()=>records().at(-1)}
+  const claim=(text='Truncate Unicode string with truncateLabel in label.js.')=>
+    events.get('agent/inbox/claimed')({agent,message:{source:{kind:'user'},content:[{type:'text',text}]}})
+  const render=()=>section.text({agent,modelSelection:agent.model.current()})
+  return {claim,render,root,file,cwd,agent,run,approve,call,begin,end,events,change,records,last:()=>records().at(-1)}
 }
 
 test('legacy commands cannot activate, expand permissions or change exclusions in any locale',t=>{
@@ -340,4 +344,98 @@ test('unrecognized source is never evaluated and history stays bounded',async t=
   assert.equal(records().length,32)
   assert(records().every(r=>r.status==='unverified'))
   assert(!JSON.stringify(records()).includes('marker'))
+})
+
+for(const locale of languages)test(locale+' trim observes bytes before opt-in and preserves unchecked guidance',async t=>{
+  const {approve,run,render,claim,change,last}=setup(t)
+  assert.equal(run('trim on').kind,'error')
+  approve()
+  run('lang '+locale)
+  const stats=()=>JSON.parse(run('results').text).trim
+  claim('Update two tables in SQLite. Truncate Unicode string with truncateLabel in label.js.')
+  const initial=render(),messages=translate(locale)
+  assert.ok(initial.includes(messages.textText))
+  assert.ok(initial.includes(messages.atomicText))
+  assert.equal(render(),initial)
+  assert.equal(stats().eligible,0)
+  await change(corrected)
+  assert.equal(render(),initial)
+  assert.equal(stats().eligible,1)
+  assert.equal(stats().omittedBytes,0)
+  assert.equal(stats().tokens,null)
+  run('trim on')
+  const reduced=render()
+  assert.equal(reduced,initial.replace(messages.textText,messages.textRemaining))
+  const bytes=Buffer.byteLength(initial)-Buffer.byteLength(reduced)
+  assert.ok(bytes>0)
+  assert.equal(stats().possibleBytes,2*bytes)
+  assert.equal(stats().omittedBytes,bytes)
+  assert.equal(stats().omitted,1)
+  assert.ok(run('preview').text.endsWith(initial))
+  run('trim off')
+  assert.equal(render(),initial)
+  run('trim on')
+  await change(original)
+  assert.equal(last().attribution,'regression')
+  assert.equal(render(),initial)
+  await change(corrected)
+  assert.equal(last().status,'passed')
+  assert.equal(render(),initial)
+})
+
+test('trim never carries evidence across tasks, external edits, new inputs or idle',async t=>{
+  const {approve,run,render,claim,change,file,call,begin,end,agent,events}=setup(t)
+  approve()
+  run('trim on')
+  claim()
+  const full=render()
+  await change(corrected)
+  assert.notEqual(render(),full)
+  claim()
+  assert.equal(render(),full)
+  assert.equal(render(),full)
+  await change(corrected+' ')
+  assert.notEqual(render(),full)
+  writeFileSync(file,corrected)
+  assert.equal(render(),full)
+  await change(corrected+'  ')
+  assert.notEqual(render(),full)
+  const read={...call(),name:'read',arguments:{file_path:'other.js'}}
+  await begin(read)
+  end(read)
+  assert.equal(render(),full)
+  await change(corrected)
+  assert.equal(render(),full)
+  claim('Truncate Unicode string in another function.')
+  assert.equal(render(),full)
+  await change(corrected+' ')
+  assert.equal(render(),full)
+  claim()
+  render()
+  const pending=call(corrected)
+  await begin(pending)
+  claim()
+  render()
+  writeFileSync(file,corrected)
+  end(pending)
+  assert.equal(render(),full)
+  events.get('agent/status')({agent,status:'idle'})
+  assert.equal(render(),'')
+})
+
+test('successful checks expire and invalidation restores the complete section',()=>{
+  let now=0
+  const hints=createHints(()=>now)
+  const row={id:'ok',status:'passed',attribution:'clean',evidence:{after:{outcome:'passed'}}}
+  const session={records:[row],refresh(){},reuse:'on'}
+  const exec={token:Symbol(),name:'write',arguments:{file_path:'label.js'}}
+  hints.start([{id:'text',instruction:'textText'}],'truncateLabel')
+  hints.setMode('on')
+  hints.begin(exec,{root:tmpdir(),file:join(tmpdir(),'label.js')})
+  hints.end(exec,row,'on')
+  const first=hints.assemble(session,'en')
+  assert.match(first,/Test Unicode/)
+  assert.notEqual(hints.assemble(session,'en'),first)
+  now=hints.stats.ttlMs
+  assert.equal(hints.assemble(session,'en'),first)
 })

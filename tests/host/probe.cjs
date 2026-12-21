@@ -45,9 +45,9 @@ module.exports = {
         assert.equal(result.kind,'success')
         return result.text
       }
-      const enable=async(agent,mode='verify')=>{
+      const enable=async(agent,mode='verify',suffix='')=>{
         const command=async input=>(await ctx.commands.execute(agent,'/blindspot '+input,[],new AbortController().signal)).result
-        const challenge=await command('on '+mode)
+        const challenge=await command('on '+mode+suffix)
         const token=challenge.text.match(/approve [0-9a-f]{8}/)?.[0]
         assert(token,challenge.text)
         const result=await command(token)
@@ -140,6 +140,31 @@ module.exports = {
         claim(a)
         assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
         if(mode==='install'){
+          const check=await create()
+          await enable(check,'verify',' trim.js')
+          const trim=async input=>(await ctx.commands.execute(check,'/blindspot '+input,[],new AbortController().signal)).result.text
+          await trim('lang en')
+          check.ctx.emit('agent/inbox/claimed',{agent:check,turn:1,
+            message:{source:{kind:'user'},content:[{type:'text',text:'Truncate Unicode string with truncateLabel in trim.js.'}]}})
+          const initialText=await assemble(check)
+          assert.match(initialText[0],/Test Unicode slicing/)
+          const filename=path.join(process.env.DSH_HOME,'trim.js')
+          const content="export function truncateLabel(value, limit) { return [...value].slice(0, limit).join(''); }"
+          const applied=await ctx.tools.execute({agent:check,signal:AbortSignal.timeout(10000),calls:[
+            {type:'tool-call',name:'write',id:crypto.randomUUID(),arguments:JSON.stringify({file_path:filename,content})}
+          ]})
+          assert.equal(applied.results[0].result.isError,false)
+          assert.deepEqual(await assemble(check),initialText)
+          const observed=JSON.parse(await trim('results'))
+          assert(observed.trim.eligible>0,JSON.stringify(observed))
+          assert.equal(observed.trim.omittedBytes,0)
+          await trim('trim on')
+          const shortened=await assemble(check)
+          assert.match(shortened[0],/unique suffixes/)
+          assert.doesNotMatch(shortened[0],/Test Unicode slicing/)
+          assert(JSON.parse(await trim('results')).trim.omittedBytes>0)
+          fs.appendFileSync(filename,'\n')
+          assert.deepEqual(await assemble(check),initialText)
           const server=await create()
           assert.match(await enable(server,'repair'),/ON/)
           const source='export function truncateLabel(value, limit) { return value.slice(0, limit); }'
