@@ -131,7 +131,7 @@ function veto(rule,seen) {
 }
 
 export const MAX_CHARS=256
-function decide(groups,catalog,locale) {
+function decide(groups,catalog,locale,excludedIds) {
   const t=translate(locale)
   const selected=[], excluded=[]
   for(const rule of orderedRules(catalog)){
@@ -143,6 +143,7 @@ function decide(groups,catalog,locale) {
       if(!reason) break
     }
     if(!relevant) continue
+    if(excludedIds?.has(rule.id)) reason='session'
     if(!reason){
       if(selected.some(r=>r.instruction===rule.instruction||r.id===rule.id)) reason='duplicate'
       else if(selected.some(r=>r.conflicts?.includes(rule.id)||rule.conflicts?.includes(r.id))) reason='conflict'
@@ -155,6 +156,6 @@ function decide(groups,catalog,locale) {
   return {selected,excluded}
 }
 
-export function planTask(task,catalog=core,locale='ko') {
-  return decide(contexts(task),catalog,locale)
+export function planTask(task,catalog=core,locale='ko',excludedIds) {
+  return decide(contexts(task),catalog,locale,excludedIds)
 }

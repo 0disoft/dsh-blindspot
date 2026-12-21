@@ -33,5 +33,8 @@
   "textText": "Map highlights to original text. Test Unicode slicing and reserve room for unique suffixes on long names.",
   "persist": "UI depends on a durable write",
   "persistText": "Wait for commit before showing success. On storage failure, restore UI and balance. Test one retry.",
-  "chars": "characters"
+  "chars": "characters",
+  "session": "Excluded in this session",
+  "sessionExcluded": "Session exclusions",
+  "aliasOnly": "Verified build. At runtime only the alias is visible."
 }

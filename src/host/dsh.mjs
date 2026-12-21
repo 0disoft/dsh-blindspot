@@ -1,4 +1,4 @@
-import { planTask } from '../select.mjs'
+import { orderedRules, planTask } from '../select.mjs'
 import { render, explain } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
 import {resolveLocale} from './locale.mjs'
@@ -8,7 +8,8 @@ import pkg from '../../package.json' with {type:'json'}
 
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
-const hint=t=>'/blindspot on | off | preview ['+t.task+'] | status | lang '+languages.join('|')+'|auto'
+const ruleIds=orderedRules().map(r=>r.id)
+const hint=t=>'/blindspot on | off | preview ['+t.task+'] | status | exclude <id> | include <id> | reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -30,7 +31,9 @@ export function mount(ctx) {
   const last = new WeakMap()
   const defaults=resolveLocale()
   const overrides=new WeakMap()
+  const exclusions=new WeakMap()
   const language=agent=>overrides.get(agent)??defaults
+  const planFor=(agent,text)=>planTask(text,core,language(agent),exclusions.get(agent))
   const ui=translate(defaults)
 
   function claim({agent,message}) {
@@ -42,7 +45,7 @@ export function mount(ctx) {
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
-      const decision = planTask(text,undefined,language(agent))
+      const decision = planFor(agent,text)
       current.set(agent,decision.selected)
       last.set(agent,decision)
     } catch { current.delete(agent) }
@@ -50,6 +53,7 @@ export function mount(ctx) {
 
   function disable(agent) {
     enabled.delete(agent)
+    exclusions.delete(agent)
     current.delete(agent)
     last.delete(agent)
   }
@@ -66,7 +70,8 @@ export function mount(ctx) {
         if(task) { last.delete(agent); current.delete(agent) }
         return response(translate(locale).language+' · '+locale)
       }
-      if (action!=='preview' && task) return response(hint(t),'error')
+      const change=action==='exclude'||action==='include'
+      if(change ? !ruleIds.includes(task) : action!=='preview' && task) return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
         return response('Blindspot OFF')
@@ -77,12 +82,25 @@ export function mount(ctx) {
       }
       if (action==='on') enabled.add(agent)
       const status = enabled.has(agent) ? 'Blindspot ON' : 'Blindspot OFF'
+      const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
+      if(change||action==='reset'){
+        const ids=new Set(exclusions.get(agent))
+        if(action==='reset') ids.clear()
+        else if(action==='exclude') ids.add(task)
+        else ids.delete(task)
+        if(ids.size) exclusions.set(agent,ids)
+        else exclusions.delete(agent)
+        current.delete(agent)
+        last.delete(agent)
+        return response(status+' · '+excluded())
+      }
       if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
-        '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+
-        '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+'\n'+hint(t))
+        '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
+        '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
+        '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+'\n'+hint(t))
       if (action==='on') return response(status+' · '+hint(t))
       if (action!=='preview') return response(hint(t),'error')
-      const plan = task ? planTask(task,undefined,language(agent)) : last.get(agent) ?? {selected:[],excluded:[]}
+      const plan = task ? planFor(agent,task) : last.get(agent) ?? {selected:[],excluded:[]}
       const {text,diagnostics:d}=explain(plan,language(agent))
       const lines=[
         status+' · '+(d.selected.length?t.preview:t.none)+' · '+d.chars+' '+t.chars+' · '+d.bytes+' B',

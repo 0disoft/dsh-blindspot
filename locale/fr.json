@@ -33,5 +33,8 @@
   "textText": "Surlignez dans l’original. Testez la découpe Unicode et gardez de la place pour un suffixe unique.",
   "persist": "L’affichage dépend de la sauvegarde",
   "persistText": "Attendez la validation. En cas d’échec, restaurez le solde et l’affichage. Testez un nouvel essai.",
-  "chars": "caractères"
+  "chars": "caractères",
+  "session": "Règle exclue de cette session",
+  "sessionExcluded": "Exclusions de la session",
+  "aliasOnly": "Version vérifiée. Seul l’alias est visible à l’exécution."
 }

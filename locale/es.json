@@ -33,5 +33,8 @@
   "textText": "Resalta sobre el original. Prueba cortes Unicode y reserva espacio para sufijos únicos en nombres largos.",
   "persist": "La interfaz depende del guardado",
   "persistText": "Confirma antes de mostrar éxito. Si falla, restaura la interfaz y el saldo. Prueba un reintento.",
-  "chars": "caracteres"
+  "chars": "caracteres",
+  "session": "Excluida en esta sesión",
+  "sessionExcluded": "Exclusiones de la sesión",
+  "aliasOnly": "Versión verificada. En ejecución solo se ve el alias."
 }

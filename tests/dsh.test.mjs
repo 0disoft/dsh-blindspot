@@ -14,6 +14,56 @@ delete process.env.DSH_HOME
 delete process.env.DSH_PROFILE_DIR
 const task='파일을 스캔해서 사라진 항목을 삭제해'
 
+const crowded=task+'. SQLite에 두 테이블을 함께 저장해. 워커 재할당 처리'
+for(const lang of languages)test(lang+' session controls promote the next candidate and clear stale previews',()=>{
+  const f=fixture(),a=agent(),b=agent(),t=translate(lang)
+  for(const x of [a,b]){
+    f.run(x,'lang '+lang)
+    f.run(x,'on')
+    f.claim(x,crowded)
+  }
+  const initial=f.render(a)
+  assert(initial.includes(t.missingText)&&initial.includes(t.atomicText))
+  assert(f.run(a,'status').includes(t.aliasOnly))
+  assert(f.run(a,'exclude missing').includes(t.sessionExcluded))
+  assert.equal(f.render(a),'')
+  assert(!f.run(a,'preview').includes(t.missingText))
+  f.claim(a,crowded)
+  const preview=f.run(a,'preview')
+  assert(preview.includes('missing [session] — '+t.session))
+  assert(preview.endsWith(f.render(a)))
+  assert(f.render(a).includes(t.staleText)&&f.render(a).includes(t.atomicText))
+  assert(!f.render(a).includes(t.missingText))
+  assert.equal(f.render(b),initial)
+  f.run(a,'exclude atomic')
+  f.run(a,'include missing')
+  f.claim(a,crowded)
+  assert(f.render(a).includes(t.missingText)&&!f.render(a).includes(t.atomicText))
+  f.run(a,'reset')
+  f.claim(a,crowded)
+  assert.equal(f.render(a),initial)
+})
+
+test('exclude does not enable, invalid IDs do not mutate, off, dispose and model switch clear exclusions',()=>{
+  const f=fixture(),a=agent()
+  for(const stop of [()=>f.run(a,'off'),()=>f.emit('disposed',{agent:a}),()=>f.render(a,other)]){
+    assert.match(f.run(a,'exclude missing'),/OFF/)
+    assert.match(f.run(a,'preview '+task),/missing \[session\]/)
+    f.run(a,'on')
+    f.claim(a,task)
+    assert.equal(f.render(a),'')
+    for(const cmd of ['include unknown','exclude','reset missing','include missing extra']){
+      assert.match(f.run(a,cmd),/\/blindspot/)
+      assert.match(f.run(a,'preview'),/missing \[session\]/)
+    }
+    stop()
+    f.run(a,'on')
+    f.claim(a,task)
+    assert(f.render(a))
+    f.run(a,'off')
+  }
+})
+
 test('CLI and host agree on selection, exclusions and injected size in every language',()=>{
   const f=fixture(),a=agent(),cli=fileURLToPath(new URL('../tools/rules.mjs',import.meta.url))
   f.run(a,'on')

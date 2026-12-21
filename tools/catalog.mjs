@@ -5,7 +5,7 @@ import core from '../rules/core.json' with {type:'json'}
 const vocabulary=['write','writeWords','negativeKo','negativeEn','negativeHi',
   'negativeZh','negativeEs','negativeFr','metric','stateChange']
 const context=['effect','ordering','coupled','asyncState','irrelevant','independent','textSlice','uiEffect']
-const ui='description task rules evidence preview none excluded supported error skipped language title previewOnly noWrite negated metric conflict duplicate limit length unknown chars'.split(' ')
+const ui='description task rules evidence preview none excluded supported error skipped language title previewOnly noWrite negated metric conflict duplicate limit length unknown chars session sessionExcluded aliasOnly'.split(' ')
 
 function strings(values,name){
   assert(Array.isArray(values)&&values.length,name)
