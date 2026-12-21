@@ -2,9 +2,15 @@ import core from '../rules/core.json' with { type: 'json' }
 import {render} from './render.mjs'
 import {translate} from './i18n.mjs'
 
+/** @typedef {(typeof core.rules)[number] & {conflicts?: string[]}} Rule */
+/** @typedef {ReturnType<typeof translate>} Messages */
+
+/** @param {string} s */
 const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim()
+/** @param {string} term */
 const escapeTerm = term => normalize(term).replace(/[.*+?^$()|[\]\\]/g,'\\$&')
 // Scan once per signal. Keep each literal's original boundary semantics.
+/** @param {string} key @param {string[]} terms */
 function compile(key,terms){
   const alternatives=terms.map(term=>{
     const literal=escapeTerm(term)
@@ -15,27 +21,33 @@ function compile(key,terms){
   })
   return new RegExp(alternatives.join('|'),'u')
 }
+/** @type {[string,RegExp][]} */
 const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,terms)])
 
+/** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
   return task.replace(/`{3}[\s\S]*?`{3}|`[^`]*`/gu,' ')
     .replace(/\S+/gu,word=>/[\\/]/u.test(word)?' ':word)
 }
 
+/** @param {string} text */
 function signalsOf(text) {
   return patterns.filter(([,pattern])=>pattern.test(text)).map(([key])=>key)
 }
 
+/** @param {string} task */
 export function detectSignals(task) {
   return signalsOf(normalize(proseOf(task)))
 }
 
+/** @returns {Rule[]} */
 export function orderedRules(catalog=core) {
   return catalog.rules.filter(r=>r.status==='approved')
     .sort((a,b)=>a.priority-b.priority || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0))
 }
 
+/** @param {string[]} signals */
 export function selectRules(signals, catalog=core, locale='ko') {
   if (!Array.isArray(signals)) throw new TypeError('expected an array of signals')
   const seen=new Set(signals)
@@ -51,7 +63,7 @@ export function selectRules(signals, catalog=core, locale='ko') {
 const words=Object.fromEntries(Object.entries(core.vocabulary).map(([key,list])=>
   [key,'(?:'+list.map(escapeTerm).join('|')+')']))
 const write=new RegExp(String.raw`저장(?!소)|${words.write}|\b${words.writeWords}\b`,'u')
-const negative=new RegExp(String.raw`${words.negativeKo}(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)|\b(?:do not|don't|never|without)\s+${words.negativeEn}\b`,'gu')
+const negative=new RegExp(String.raw`${words.negativeKo}(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)|\b(?:do not|don['’]t|never|without)\s+${words.negativeEn}\b`,'gu')
 const localNegative=new RegExp([
   String.raw`不(?:要|应)?${words.negativeZh}|禁止(?:删除|保存|更新)`,
   String.raw`${words.negativeHi} मत|(?:न|मत) ${words.negativeHi}`,
@@ -73,6 +85,7 @@ const deniedActions=[
 ]
 const readOnly=/(?:읽기만|조회만|보기만|읽어만)|\b(?:only (?:read|view|check)|read only|read\b[^,;]{0,60} only)\b|只(?:读取|查看|查询)|(?:केवल|सिर्फ़?) पढ़ें|\bs[oó]lo (?:leer|consultar|ver)\b|\b(?:lire uniquement|uniquement lire|seulement lire)\b/u
 
+/** @param {string} text @param {Set<string>} seen */
 function actionContext(text,seen) {
   const actions=['textSlice','uiEffect'].filter(key=>seen.has(key))
   if(!actions.length) return
@@ -86,6 +99,7 @@ function actionContext(text,seen) {
 
 // Carry only the preceding clause for explicit continuations. A worker may be
 // described separately from its delayed response, as in the kiln contract.
+/** @param {string} task */
 function contexts(task) {
   const chunks=proseOf(task).split(/[\r\n;。！？।]+|[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
   const result=[]
@@ -117,6 +131,7 @@ function contexts(task) {
   return result
 }
 
+/** @param {Rule} rule @param {ReadonlySet<string>} seen */
 function veto(rule,seen) {
   const explicit=rule.exclude.find(k=>seen.has(k))
   if(explicit) return explicit
@@ -131,9 +146,13 @@ function veto(rule,seen) {
 }
 
 export const MAX_CHARS=256
+/** @param {Set<string>[]} groups @param {typeof core} catalog @param {string} locale @param {ReadonlySet<string>} [excludedIds] */
 function decide(groups,catalog,locale,excludedIds) {
+  /** @type {Readonly<Partial<Record<string,Messages[keyof Messages]>>>} */
   const t=translate(locale)
-  const selected=[], excluded=[]
+  /** @type {Rule[]} */
+  const selected=[]
+  const excluded=[]
   for(const rule of orderedRules(catalog)){
     let reason, relevant=false
     for(const group of groups){
@@ -156,6 +175,7 @@ function decide(groups,catalog,locale,excludedIds) {
   return {selected,excluded}
 }
 
+/** @param {string} task @param {ReadonlySet<string>} [excludedIds] */
 export function planTask(task,catalog=core,locale='ko',excludedIds) {
   return decide(contexts(task),catalog,locale,excludedIds)
 }

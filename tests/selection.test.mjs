@@ -8,6 +8,14 @@ import {render} from '../src/render.mjs'
 
 const ids=t=>planTask(t).selected.map(r=>r.id)
 
+test('English negation covers both apostrophes without suppressing a later request',()=>{
+  for(const prefix of ["Don't",'Don’t','Do not']){
+    assert.deepEqual(ids(prefix+' delete after scan'),[])
+    assert.deepEqual(ids(prefix+' update two tables in SQLite'),[])
+    assert.deepEqual(ids(prefix+' delete after scan. Scan and delete old files.'),['missing'])
+  }
+})
+
 const intents={
   ko:['검색 결과를 강조해','검색 결과를 강조하지 마','강조하지 말고 이름은 잘라줘','로컬 저장소의 잔액을 읽기만 해','로컬 저장소에 성공 표시하지 마','로컬 저장소에서 성공 표시하지 말고 잔액을 갱신해'],
   en:['Highlight search results','Do not highlight search results','Do not highlight the name but truncate it','Only read the balance in local storage','Do not show success for local storage','Do not show success for local storage but update the balance'],
