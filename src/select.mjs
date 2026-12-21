@@ -79,6 +79,8 @@ const localNegative=new RegExp([
 const metrics=new RegExp(String.raw`지연\s*시간|${words.metric}`,'u')
 const stateChange=new RegExp('out.of.order|'+words.stateChange,'u')
 
+const actionSignals=['textSlice','uiEffect']
+
 // Remove only the denied action. A second action may still use the same
 // subject, as in "do not highlight the name but truncate it".
 const deniedActions=[
@@ -93,11 +95,11 @@ const readOnly=/(?:읽기만|조회만|보기만|읽어만)|\b(?:only (?:read|vi
 
 /** @param {string} text @param {Set<string>} seen */
 function actionContext(text,seen) {
-  if(!seen.has('textSlice')&&!seen.has('uiEffect')) return
+  if(!actionSignals.some(key=>seen.has(key))) return
   const allowed=deniedActions.reduce((s,re)=>s.replace(re,' '),text)
   if(allowed!==text){
     const remaining=new Set(signalsOf(allowed))
-    for(const key of ['textSlice','uiEffect']) if(seen.has(key)&&!remaining.has(key)) seen.add('denied:'+key)
+    for(const key of actionSignals) if(seen.has(key)&&!remaining.has(key)) seen.add('denied:'+key)
   }
   if(readOnly.test(text)&&!write.test(allowed)) seen.add('readOnlyAction')
 }
@@ -149,7 +151,7 @@ function veto(rule,seen) {
   const explicit=rule.exclude.find(k=>seen.has(k))
   if(explicit) return explicit
   if(rule.require.some(key=>seen.has('denied:'+key))) return 'negated'
-  if(seen.has('readOnlyAction')&&rule.require.some(k=>k==='textSlice'||k==='uiEffect')) return 'preview'
+  if(seen.has('readOnlyAction')&&rule.require.some(key=>actionSignals.includes(key))) return 'preview'
   if(rule.require.includes('effect')&&seen.has('noEffect')) return 'negated'
   if(rule.require.includes('coupled')&&seen.has('noWrite')) return 'noWrite'
   if(rule.require.includes('ordering')){

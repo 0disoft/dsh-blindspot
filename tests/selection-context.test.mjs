@@ -36,3 +36,17 @@ test('the same negation applies to file effects and display actions',()=>{
     ],task)
   }
 })
+
+test('mixed display and storage actions apply negation individually and read-only intent to both',()=>{
+  /** @param {string} task */
+  function decision(task){
+    const {selected,excluded}=planTask(task)
+    return [selected.map(r=>r.id),excluded.map(r=>[r.id,r.reason])]
+  }
+  assert.deepEqual(decision('Do not highlight search results but show success for local storage'),
+    [['persist'],[['text','negated']]])
+  assert.deepEqual(decision('Highlight search results but do not show success for local storage'),
+    [['text'],[['persist','negated']]])
+  assert.deepEqual(decision('Only read the name length limit and the balance in local storage'),
+    [[],[['text','preview'],['persist','preview']]])
+})
