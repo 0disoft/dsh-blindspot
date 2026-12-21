@@ -17,7 +17,14 @@ export function writeExclusive(file,text){
     try{
       writeFileSync(fd,text)
       fsyncSync(fd)
-    }finally{closeSync(fd)}
+    }catch(error){
+      try{closeSync(fd)}
+      catch(close){
+        throw new AggregateError([error,close],'write and close failed',{cause:error})
+      }
+      throw error
+    }
+    closeSync(fd)
   }catch(error){discard(file,error)}
 }
 

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import fs from 'node:fs'
+import {syncBuiltinESMExports} from 'node:module'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync,mkdirSync,existsSync,readdirSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
@@ -30,6 +32,37 @@ function setup(t){
   }
   return {home,root,dir,crash}
 }
+
+test('sync and close failures preserve both causes and leave the prior journal intact',t=>{
+  const {root}=setup(t)
+  const file=join(root,'entry.json')
+  publish(file,{schema:1})
+  const syncError=Error('sync failed')
+  const closeError=Error('close failed')
+  const close=fs.closeSync
+  let closes=0
+  t.mock.method(fs,'fsyncSync',()=>{throw syncError})
+  t.mock.method(fs,'closeSync',fd=>{
+    closes++
+    close(fd)
+    throw closeError
+  })
+  syncBuiltinESMExports()
+  try{
+    assert.throws(()=>publish(file,{schema:2}),error=>{
+      assert(error instanceof AggregateError)
+      assert.equal(error.cause,syncError)
+      assert.deepEqual(error.errors,[syncError,closeError])
+      return true
+    })
+  }finally{
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  }
+  assert.equal(closes,1)
+  assert.deepEqual(readdirSync(root),['entry.json'])
+  assert.equal(readFileSync(file,'utf8'),'{"schema":1}')
+})
 
 test('failed publication cleans only its own temporary file and preserves the original error',t=>{
   const {root}=setup(t)
