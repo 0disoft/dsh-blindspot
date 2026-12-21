@@ -27,7 +27,7 @@ const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,
 /** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
-  return task.replace(/`{3}[\s\S]*?`{3}|`[^`]*`/gu,' ')
+  return task.replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
     .replace(/\S+/gu,word=>/[\\/]/u.test(word)?' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''):word)
 }
 

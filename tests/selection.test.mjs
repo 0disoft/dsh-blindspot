@@ -38,6 +38,14 @@ test('path removal preserves punctuation separating independent requests',()=>{
   }
 })
 
+test('only matching backtick runs close quoted code',()=>{
+  for(const code of ['``scan and delete``','``scan `dir` and delete``','```js\nscan and delete\n```','```js\nscan and delete\n````','````\n```\nscan and delete\n```\n````']){
+    assert.deepEqual(ids('Translate '+code),[],code)
+    assert.deepEqual(ids('Translate '+code+'. Update two tables in SQLite.'),['atomic'],code)
+  }
+  assert.deepEqual(ids('Scan `a` and delete `b`'),['missing'])
+})
+
 const intents={
   ko:['검색 결과를 강조해','검색 결과를 강조하지 마','강조하지 말고 이름은 잘라줘','로컬 저장소의 잔액을 읽기만 해','로컬 저장소에 성공 표시하지 마','로컬 저장소에서 성공 표시하지 말고 잔액을 갱신해'],
   en:['Highlight search results','Do not highlight search results','Do not highlight the name but truncate it','Only read the balance in local storage','Do not show success for local storage','Do not show success for local storage but update the balance'],
