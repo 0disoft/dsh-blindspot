@@ -33,7 +33,9 @@ function proseOf(task) {
 
 /** @param {string} text */
 function signalsOf(text) {
-  return patterns.filter(([,pattern])=>pattern.test(text)).map(([key])=>key)
+  const found=[]
+  for(const [key,pattern] of patterns) if(pattern.test(text)) found.push(key)
+  return found
 }
 
 /** @param {string} task */
@@ -87,12 +89,11 @@ const readOnly=/(?:읽기만|조회만|보기만|읽어만)|\b(?:only (?:read|vi
 
 /** @param {string} text @param {Set<string>} seen */
 function actionContext(text,seen) {
-  const actions=['textSlice','uiEffect'].filter(key=>seen.has(key))
-  if(!actions.length) return
+  if(!seen.has('textSlice')&&!seen.has('uiEffect')) return
   const allowed=deniedActions.reduce((s,re)=>s.replace(re,' '),text)
   if(allowed!==text){
     const remaining=new Set(signalsOf(allowed))
-    for(const key of actions) if(!remaining.has(key)) seen.add('denied:'+key)
+    for(const key of ['textSlice','uiEffect']) if(seen.has(key)&&!remaining.has(key)) seen.add('denied:'+key)
   }
   if(readOnly.test(text)&&!write.test(allowed)) seen.add('readOnlyAction')
 }
@@ -111,21 +112,29 @@ function contexts(task) {
     const linked=/^(?:그 결과|이를 기반|이 결과|그 다음|이어서|then\b|using (?:these|those) results\b)/u.test(clause)
     const text=linked ? previous+' '+clause : clause
     previous=clause
-    const seen=new Set(signalsOf(text))
+    const signals=signalsOf(text)
+    if(!signals.length){
+      // Unmatched clauses still consume a step in the worker context.
+      if(asyncWindow>0) asyncWindow--
+      continue
+    }
+    const seen=new Set(signals)
     actionContext(text,seen)
     if(seen.has('asyncState')) asyncWindow=seen.has('irrelevant')||seen.has('independent') ? 0 : 3
     else if(asyncWindow>0){
       if(seen.has('ordering') && stateChange.test(text)) seen.add('asyncState')
       asyncWindow--
     }
-    const allowed=text.replace(negative,' ').replace(localNegative,' ')
-    if(text!==allowed){
-      const after=new Set(signalsOf(allowed))
-      if(!after.has('effect')) seen.add('noEffect')
-      if(!after.has('ordering')) seen.add('noOrder')
+    if(seen.has('effect')||seen.has('ordering')||seen.has('coupled')){
+      const allowed=text.replace(negative,' ').replace(localNegative,' ')
+      if(text!==allowed){
+        const after=signalsOf(allowed)
+        if(!after.includes('effect')) seen.add('noEffect')
+        if(!after.includes('ordering')) seen.add('noOrder')
+      }
+      if(seen.has('coupled')&&!write.test(allowed)) seen.add('noWrite')
+      if(seen.has('ordering')&&metrics.test(text)&&!stateChange.test(text)) seen.add('metric')
     }
-    if(seen.has('coupled')&&!write.test(allowed)) seen.add('noWrite')
-    if(metrics.test(text)&&!stateChange.test(text)) seen.add('metric')
     result.push(seen)
   }
   return result
