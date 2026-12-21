@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import {rounds,loadRound,checkChain,checkRound} from './rounds.mjs'
 
-export const review = JSON.parse(readFileSync(new URL('../evidence/review.json', import.meta.url)))
+export const review=loadRound(rounds.first)
 export const kinds = ['bug', 'defense', 'resilience', 'test', 'performance', 'maintenance']
 // MiniCommerce imports this provider at runtime (app/services/payments/registry.py).
 export const isTest = path => path !== 'app/services/payments/providers/stripe_test.py' &&
@@ -46,8 +46,8 @@ export function history(dir, project) {
 }
 
 export function build(project, commits, labels) {
-  assert.deepEqual(project.stages.map(s=>s.stage),[1,2,3,4,5,6])
-  let cursor = 0, parent = project.baseline
+  checkChain(rounds.first,project,commits)
+  let cursor=0
   const events = []
   for (const {stage, status, items, check} of project.stages) {
     assert(check && ['completed','limited','not-run','unresolved'].includes(status))
@@ -65,31 +65,19 @@ export function build(project, commits, labels) {
         continue
       }
       const commit = commits[cursor++]
-      assert.match(sha,/^[0-9a-f]{40}$/)
-      assert(commit?.files.length && commit.subject)
       if (replay) assert.equal(replay.fix,'pass')
-      assert.equal(commit?.sha,sha,'Missing or misordered commit '+id)
-      assert.equal(commit.parent,parent,'Non-linear history '+id)
-      parent=sha
       const paths=commit.files.filter(f=>!f.testPath)
       const source = paths.length===0 ? 'test-paths-only' :
         paths.some(f=>f.origin.endsWith('earlier')) ? 'needs-review' : 'no-prior-change'
       events.push({...event,...commit,source,replay})
     }
   }
-  assert.equal(cursor,commits.length)
-  assert.equal(parent,project.end)
   return events
 }
 
 export function validate(events, catalog=review) {
-  assert.equal(catalog.projects.length,10)
-  assert.equal(new Set(catalog.projects.map(p=>p.name)).size,10)
+  checkRound(rounds.first,catalog.projects,events)
   assert.equal(new Set(events.map(e=>e.id)).size,events.length)
-  const hashes=events.map(e=>e.sha).filter(Boolean)
-  assert.equal(hashes.length,111)
-  assert.equal(new Set(hashes).size,111)
-  assert.equal(events.length,112)
   for (const p of catalog.projects) {
     const rows=events.filter(e=>e.project===p.name)
     const expected=build(p,rows.filter(e=>e.sha).map(({sha,parent,subject,files})=>

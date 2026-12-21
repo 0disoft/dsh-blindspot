@@ -14,4 +14,6 @@ const file=new URL('../evidence/events.jsonl', import.meta.url)
 if(args.includes('--check')) {
   assert(readFileSync(file,'utf8').replaceAll('\r\n','\n')===data,'Git/index mismatch')
 } else writeFileSync(file,data)
-console.log('10 projects / 60 stages / 111 unique commits / 1 uncommitted finding')
+const committed=events.filter(e=>e.sha).length
+console.log(review.projects.length,'projects /',review.projects.flatMap(p=>p.stages).length,
+  'stages /',committed,'unique commits /',events.length-committed,'uncommitted finding(s)')
