@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "Recuerda a DeepSeek Flash qué detalles de implementación revisar en cada tarea."
+  },
   "description": "Indicaciones de programación para Flash 1214",
   "task": "tarea",
   "rules": "Reglas",

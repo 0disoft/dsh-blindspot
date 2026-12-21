@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "Rappelle à DeepSeek Flash les points à vérifier pour chaque tâche de programmation."
+  },
   "description": "Consignes de développement pour Flash 1214",
   "task": "tâche",
   "rules": "Règles",

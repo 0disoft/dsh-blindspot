@@ -10,7 +10,7 @@ import {validateCatalog} from './catalog.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const output=join(root,'dist')
-const expected=['README.md','package.json','cordis.patch.yml','rules/core.json','rules/manifest.json',
+const expected=['README.md','icon.svg','package.json','cordis.patch.yml','rules/core.json','rules/manifest.json',
   'src/host/dsh.mjs','src/host/locale.mjs','src/i18n.mjs','src/index.mjs','src/render.mjs','src/select.mjs',
   ...languages.map(l=>'locale/'+l+'.json'),...languages.filter(l=>l!=='en').map(l=>'README.'+l+'.md')].sort()
 assert(compatible(),'inconsistent release manifest')
@@ -25,7 +25,8 @@ const names=tar('-tf',archive).trim().split(/\r?\n/).sort()
 assert.deepEqual(names,expected.map(p=>'package/'+p))
 for(const name of expected){
   const content=tar('-xOf',archive,'package/'+name)
-  assert.doesNotMatch(content,/(?:[a-z]:[\\/]|\/Users\/|\/home\/|[0-9]{2}-S[1-6]-[0-9]+|deepseek-baseline|baselineFailure)/i,name)
+  // A Windows drive starts with one letter. The end of http:// is not a drive.
+  assert.doesNotMatch(content,/(?:\b[a-z]:[\\/]|\/Users\/|\/home\/|[0-9]{2}-S[1-6]-[0-9]+|deepseek-baseline|baselineFailure)/i,name)
   assert.equal(content.replaceAll('\r\n','\n'),readFileSync(join(root,name),'utf8').replaceAll('\r\n','\n'),name)
 }
 console.log(packed.filename,packed.size+' bytes',names.length+' files verified')

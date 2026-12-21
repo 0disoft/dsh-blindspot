@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "हर काम के अनुसार DeepSeek Flash को कोड लिखते समय छूट सकने वाली बातें याद दिलाता है।"
+  },
   "description": "Flash 1214 के लिए कोडिंग निर्देश",
   "task": "कार्य विवरण",
   "rules": "नियम",

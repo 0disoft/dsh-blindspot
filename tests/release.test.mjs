@@ -1,10 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {languages,translate} from '../src/i18n.mjs'
 import {compatible} from '../src/host/dsh.mjs'
 import meta from '../rules/manifest.json' with {type:'json'}
 import pkg from '../package.json' with {type:'json'}
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../evidence/rule-cases.json' with {type:'json'}
+
+test('DSH can resolve the package, icon and localized plugin card without evaluating the entry',()=>{
+  const resource=key=>new URL(import.meta.resolve(pkg.name+'/'+key))
+  assert.equal(resource('package.json').href,new URL('../package.json',import.meta.url).href)
+  assert.equal(resource('icon').href,new URL('../'+pkg.icon,import.meta.url).href)
+  const icon=readFileSync(resource('icon'))
+  assert(icon.length<=256*1024)
+  assert.match(icon.toString(),/^<svg\s/)
+  assert.doesNotMatch(icon.toString(),/<script|<foreignObject|\bhref\s*=/i)
+  for(const lang of languages){
+    const data=JSON.parse(readFileSync(resource('locale/'+lang+'.json')))
+    assert.deepEqual(data.meta,translate(lang).meta)
+    assert.equal(data.meta.title,'Blindspot')
+    assert(data.meta.description.includes('DeepSeek Flash'))
+  }
+  assert.equal(pkg.description,translate('en').meta.description)
+})
 
 test('host, metadata and rule schema must agree before registration',()=>{
   assert(compatible())

@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "Gives DeepSeek Flash short coding reminders tailored to your task."
+  },
   "description": "Coding reminders for Flash 1214",
   "task": "task",
   "rules": "Rules",

@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "根据当前任务，提醒 DeepSeek Flash 注意容易遗漏的实现细节。"
+  },
   "description": "Flash 1214 编程提示",
   "task": "任务说明",
   "rules": "规则",

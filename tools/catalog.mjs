@@ -45,6 +45,8 @@ export function validateCatalog(catalog=core,messages=translate){
   }
   for(const lang of languages){
     const t=messages(lang)
+    for(const field of ['title','description'])
+      assert(typeof t.meta?.[field]==='string'&&t.meta[field].trim(),lang+'.meta.'+field)
     for(const key of keys)
       assert(Object.hasOwn(t,key)&&typeof t[key]==='string'&&t[key].trim(),lang+'.'+key)
     strings(rules.map(r=>t[r.instruction]),lang+' instructions')

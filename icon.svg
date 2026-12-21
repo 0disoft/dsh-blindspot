@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Blindspot">
+  <defs>
+    <linearGradient id="night" x2=".8" y2="1">
+      <stop stop-color="#182d59"/>
+      <stop offset="1" stop-color="#0a1029"/>
+    </linearGradient>
+    <linearGradient id="iris" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#7affeb"/>
+      <stop offset=".55" stop-color="#40c7ff"/>
+      <stop offset="1" stop-color="#7180ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#night)"/>
+  <path d="M37 18Q34 17 31 17C21 17 13 24 6 34Q17 51 31 51C43 51 51 42 57 33L53 28" fill="none" stroke="url(#iris)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="31" cy="34" r="10" fill="#f2fcff"/>
+  <circle cx="33" cy="32" r="5" fill="#11234a"/>
+  <path d="M49 5C51 13 53 15 61 17C53 19 51 21 49 29C47 21 45 19 37 17C45 15 47 13 49 5Z" fill="#ffdc78"/>
+</svg>

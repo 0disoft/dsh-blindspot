@@ -33,7 +33,10 @@ for(const lang of languages) test(lang+' README, CLI, matching, exclusions and b
   const doc=readFileSync(new URL('../'+filename(lang),import.meta.url),'utf8')
   for(const other of languages) assert(doc.includes(']('+filename(other)+')'))
   for(const key of Object.keys(translate('en'))){
-    assert(t[key]?.trim(),key)
+    if(key==='meta'){
+      assert.equal(t.meta.title,'Blindspot')
+      assert(t.meta.description.trim())
+    }else assert(t[key]?.trim(),key)
   }
   const example=doc.match(/--task "([^"]+)"/)[1]
   const [lookup,stale,preview,negative]=tasks[lang]

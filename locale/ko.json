@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Blindspot",
+    "description": "DeepSeek Flash가 놓치기 쉬운 구현 조건을 작업에 맞춰 짚어 줍니다."
+  },
   "description": "Flash 1214 예방 지침",
   "task": "작업 설명",
   "rules": "규칙",

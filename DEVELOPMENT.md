@@ -33,7 +33,7 @@ node replay/persistence.mjs $root
 
 기존 36회 평가 설계의 고정 지침과 규칙별 비교는 원래 대상 3개로 한정합니다. 동적 선택에는 전체 규칙을 적용해 신규 오탐도 감지합니다. `text`와 `persist`에 대한 생성 효과는 이 평가에서 산출하지 않습니다.
 
-## v0.12.0 패키지 검증
+## v0.12.1 패키지 검증
 
 소스 저장소에서 Node.js와 npm, tar, PowerShell 7 및 DSH 0.3.0-rc.4를 사용합니다. npm run release는 dist에 tgz를 생성하고 실제 아카이브의 파일 목록, 소스 일치, 절대 경로와 사건 ID 포함 여부를 검사합니다. 실패한 결과물은 설치하지 마세요.
 
@@ -43,7 +43,7 @@ npm run release
 pwsh -NoProfile -File tests/host/smoke.ps1 -WithNaturalKorean -ReportDir dist/host
 ```
 
-이전 패키지는 61ee890의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
+이전 패키지는 9c50039의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
 
 호스트 버전 범위는 package.json의 engines.dsh로 DSH 로더에 전달합니다. rules/manifest.json의 host·plugin·catalogSchema가 패키지와 일치해야 등록합니다. rules는 마지막으로 선택 로직이 바뀐 버전이며 evidence는 근거를 추가한 연구 회차입니다. 모델 별칭은 계정별 확인값입니다. 자동으로 다른 별칭을 허용하지 않습니다.
 
@@ -70,7 +70,7 @@ npm run bench
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.12.0.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.12.1.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.

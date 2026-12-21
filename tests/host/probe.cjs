@@ -6,7 +6,7 @@ const {mode,version,current,target}=require('./trial.json')
 const {setTimeout:wait} = require('node:timers/promises')
 
 module.exports = {
-  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit'],
+  name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit','pluginPackages'],
   async apply(ctx) {
     const output=path.join(process.env.DSH_HOME,'probe-result.txt')
     const selection={provider:target.provider,model:target.model}
@@ -26,6 +26,18 @@ module.exports = {
       throw Error('Agent startup timed out')
     }
     try {
+      if(current&&process.env.BLINDSPOT_REMOVED!=='1'){
+        const parent=require('node:url').pathToFileURL(__filename).href
+        const meta=await ctx.pluginPackages.metaOf('dsh-blindspot',parent)
+        assert(!meta?.error,meta?.error)
+        const icon=fs.readFileSync(require.resolve('dsh-blindspot/icon'))
+        assert.equal(meta.icon,'data:image/svg+xml;base64,'+icon.toString('base64'))
+        for(const lang of ['en','ko','zh-Hans','hi','es','fr']){
+          const expected=require('dsh-blindspot/locale/'+lang+'.json').meta
+          assert.equal(meta.title[lang.toLowerCase()],'Blindspot')
+          assert.equal(meta.description[lang.toLowerCase()],expected.description)
+        }
+      }
       const a=await create(), b=await create()
       assert.notEqual(a.session.id,b.session.id)
       const run=async input=>{
