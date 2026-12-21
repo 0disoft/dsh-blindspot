@@ -50,6 +50,8 @@
   "compareAccess": "No writes or model calls. Compare up to two patches per change.",
   "bundleApproval": "Confirm these three files in UI, store, state order within 60 seconds.",
   "journalApproval": "Allow local recovery records for this approval? Only IDs and hashes are stored. Records survive OFF and restart.",
+  "guardHeld": "Transform paused or review unavailable",
+  "guardApproval": "Checks passed. Approve reactivation within 60 seconds.",
   "bundleAccess": "Bundle checks only. No writes, model calls, reuse or hint trimming.",
   "noPatch": "No current patch."
 }

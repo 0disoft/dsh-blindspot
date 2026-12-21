@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
-import {closeSync,constants,fstatSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,
+import {closeSync,constants,existsSync,fstatSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,
   readdirSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
+import {describe} from './candidates.mjs'
 import {digest,snapshot} from './verify.mjs'
 
 const validId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -33,15 +34,57 @@ export function classify(before,targets,current){
   return targets.some(t=>current.every((v,i)=>v===before[i]||v===t[i]))?'mixed':'external'
 }
 
+function location(){
+  const home=process.env.DSH_HOME||join(homedir(),'.dsh')
+  const profile=process.env.DSH_PROFILE_DIR||process.env.DSH_PROFILE||'default'
+  if(!isAbsolute(home)||/^[\\/]{2}/.test(home))throw Error('local journal required')
+  const base=existsSync(home)?realpathSync.native(home):home
+  return {base,profile}
+}
+
+// Read previously consented stop markers without enabling or creating a journal.
+export function projectStops(identity){
+  const {base,profile}=location()
+  let dir=base
+  for(const name of ['blindspot-journal',digest(profile),'guard-'+identity]){
+    dir=join(dir,name)
+    if(!existsSync(dir))return []
+    if(!lstatSync(dir).isDirectory()||relative(dir,realpathSync.native(dir)))throw Error('unsafe guard directory')
+  }
+  const records=[]
+  for(const name of readdirSync(dir)){
+    if(!name.endsWith('.stop'))continue
+    const file=join(dir,name)
+    const stat=lstatSync(file)
+    if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid stop')
+    const data=JSON.parse(readFileSync(file,'utf8'))
+    if(data.schema!==1||data.saved!==true||typeof data.transform!=='string'||
+      name!==digest(data.transform)+'.stop'||!hash.test(data.scope)||!Array.isArray(data.failures)||
+      !data.failures.length||!Array.isArray(data.hashes)||!data.hashes.every(x=>hash.test(x)))
+      throw Error('invalid stop')
+    records.push(data)
+  }
+  return records
+}
+
 // No path, source, patch, execution token or approval is serialized.
 export function openJournal(session){
   const scope=session.scope.id
   const files=session.scope.files??[session.scope]
-  const home=process.env.DSH_HOME||join(homedir(),'.dsh')
-  const profile=process.env.DSH_PROFILE_DIR||process.env.DSH_PROFILE||'default'
-  if(!isAbsolute(home)||/^[\\/]{2}/.test(home))throw Error('local journal required')
-  const base=realpathSync.native(home)
-  const dir=()=>directory(directory(directory(base,'blindspot-journal'),digest(profile)),scope)
+  const {base,profile}=location()
+  const profileDir=()=>directory(directory(base,'blindspot-journal'),digest(profile))
+  const dir=()=>directory(profileDir(),scope)
+  const guardDir=()=>directory(profileDir(),'guard-'+files[0].identity)
+  const guardPath=transform=>join(guardDir(),digest(transform)+'.stop')
+  function stop(incident){
+    incident.saved=true
+    publish(guardPath(incident.transform),{schema:1,...incident})
+  }
+  function restore(incident){
+    const saved=projectStops(files[0].identity).find(r=>r.transform===incident.transform)
+    if(!saved||saved.scope!==scope||!equal(saved.hashes,incident.hashes))throw Error('stale stop')
+    unlinkSync(guardPath(incident.transform))
+  }
   function path(id){
     if(!validId.test(id))throw Error('invalid journal id')
     return join(dir(),id+'.json')
@@ -75,7 +118,8 @@ export function openJournal(session){
     const before=row.members??[row.after]
     if(!equal(before,data.targets[0])||data.policy!==version(session))throw Error('generation mismatch')
     const targets=row.trials.filter(t=>t.outcome==='passed').map(t=>t.members??[t.candidate])
-    publish(path(id),{...data,kind:'patch',before,targets})
+    const audit=describe(row).map(({transform,control})=>({transform,control}))
+    publish(path(id),{...data,kind:'patch',before,targets,audit})
   }
   function list(){
     const current=files.map(f=>snapshot(f).hash)
@@ -95,13 +139,22 @@ export function openJournal(session){
     const state=classify(data.before,data.targets,current)
     const recovery={id,kind:data.kind,state}
     if(state==='mixed'||state==='external')return session.record('held','journal-'+state,{recovery})
+    if(state==='applied'&&data.kind==='patch'){
+      if(Array.isArray(data.audit)&&data.audit.length===data.targets.length){
+        const pairs=data.targets.map((hashes,i)=>({...data.audit[i],hashes}))
+        session.guard?.inspect(pairs)
+        recovery.guard=session.guard?.status().last
+      }else recovery.guard={state:'unknown',reason:'legacy'}
+    }
     const retry=state==='unapplied'&&data.kind==='patch'
-    return session.recheck(current,recovery,retry?data.targets:undefined)
+    const row=session.recheck(current,recovery,retry?data.targets:undefined)
+    if(row.status==='proposed')session.guard?.track(row)
+    return row
   }
   function resolve(id){
     if(load(id).policy!==version(session))throw Error('journal policy mismatch')
     unlinkSync(path(id))
   }
   dir()
-  return {start,finish,list,resume,resolve}
+  return {start,finish,list,resume,resolve,stop,restore}
 }

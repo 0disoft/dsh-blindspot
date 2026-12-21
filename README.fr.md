@@ -1,4 +1,4 @@
-# Blindspot · v1.7.0
+# Blindspot · v1.8.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -128,3 +128,7 @@ Le journal est facultatif. Après redémarrage, autorisez les mêmes fichiers et
 /blindspot journal resolve <id>
 /blindspot journal off
 ~~~
+
+## `/blindspot guard`
+
+Une régression grave reproduite après application suspend uniquement la version concernée dans ce projet. Vérifications et rappels restent actifs. Consultez `/blindspot guard` puis `/blindspot guard recheck <transform>` pour demander une nouvelle autorisation après vérification. Avec `--journal`, les suspensions persistent au redémarrage. En cas d’erreur de surveillance, seule la vérification reste active.

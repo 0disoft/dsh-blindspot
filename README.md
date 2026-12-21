@@ -1,4 +1,4 @@
-# Blindspot · v1.7.0
+# Blindspot · v1.8.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -128,3 +128,7 @@ Recording is optional. Approve the same scope and options again after restart. R
 /blindspot journal resolve <id>
 /blindspot journal off
 ~~~
+
+## `/blindspot guard`
+
+A confirmed, repeatable new failure pauses only the affected transform version in this project. Checks and reminders continue. Use `/blindspot guard` to inspect and `/blindspot guard recheck <transform>` to request fresh approval after a clean replay. With `--journal`, stop markers persist across restarts. Monitoring errors switch repair to verification only.

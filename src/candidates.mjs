@@ -38,9 +38,15 @@ export function compareCandidates(source,form,policy,verify,digest){
 }
 
 export function rankTrials(trials){
-  const passed=trials.filter(t=>t.outcome==='passed').sort((a,b)=>a.changeBytes-b.changeBytes)
+  const passed=trials.filter(t=>t.outcome==='passed'&&!t.blocked).sort((a,b)=>a.changeBytes-b.changeBytes)
   const tie=passed.length===2&&passed[0].changeBytes===passed[1].changeBytes
   const winner=tie?undefined:passed[0]
   return {trials,attempts:trials.length,selection:tie?'tie':!winner?'none':passed.length===1?'only-pass':'minimum',
     candidate:winner?.candidate??null,transform:winner?.transform??null}
+}
+
+export function describe(row){
+  return row.trials.filter(t=>t.outcome==='passed').map(t=>({
+    transform:t.transform,control:t.control??null,hashes:t.members??[t.candidate]
+  }))
 }

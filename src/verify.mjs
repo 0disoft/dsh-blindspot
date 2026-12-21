@@ -115,6 +115,19 @@ function check(source,compare,config){
   return {outcome:!failures?'unverified':failures.length?'failed':'passed'}
 }
 
+// Replay only the fixed, trusted implementations. A case is identified by input,
+// not by a particular wrong output.
+export function textVariant(source){
+  const form=formOf(source)
+  if(form?.startsWith('Array.'))return fromArray
+  if(form?.startsWith('[...'))return spread
+}
+
+export function textFailures(transform){
+  const source=transform?original.replace(oldBody,replacement(oldBody,transform)):original
+  return check(source,true,comparisonPolicy).failures?.map(id=>id.split('-').slice(0,2).join('-'))??null
+}
+
 // All accepted forms are closed expressions. No project imports, lockfiles,
 // clock, locale or environment variables participate in this check.
 export function verificationPlan(scope,config=policy){
@@ -125,6 +138,10 @@ export function verificationPlan(scope,config=policy){
 
 export function createSession(scope,mode,dual=false){
   if(dual&&mode!=='repair')throw Error('repair required')
+  let guard
+  function guarded(decision){
+    return guard?guard.select(decision):decision
+  }
   const config=dual?comparisonPolicy:policy
   if(!['verify','repair'].includes(mode))throw Error('invalid mode')
   const records=[],pending=new Map()
@@ -221,13 +238,14 @@ export function createSession(scope,mode,dual=false){
       if(!['passed','absent'].includes(item.existing.outcome)||
           (compare&&!['regression','created'].includes(fields.attribution)))
         return finish(item,'held','unknown-baseline',fields)
-      if(mode==='verify')return finish(item,'failed','unicode',fields)
+      if(mode==='verify'||guard?.verifyOnly)return finish(item,'failed','unicode',fields)
       const choices=compare?config:policy
       const decision=compareCandidates(source,formOf(source),choices,
         candidate=>check(candidate,compare,config),digest)
-      Object.assign(fields,decision)
-      if(decision.selection==='none'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
-      const row=finish(item,'proposed',decision.selection==='tie'?'review-tie':'verified-candidate',fields)
+      Object.assign(fields,guarded(decision))
+      if(fields.selection==='none'&&fields.trials.some(t=>t.blocked))return finish(item,'held','guard-blocked',fields)
+      if(fields.selection==='none'||snapshot(scope).hash!==after)return finish(item,'held','recheck',fields)
+      const row=finish(item,'proposed',fields.selection==='tie'?'review-tie':'verified-candidate',fields)
       if(row.status==='proposed')proposal=row
       return row
     }catch{finish(item,'unverified','snapshot')}
@@ -244,7 +262,9 @@ export function createSession(scope,mode,dual=false){
       const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>[t.candidate])
       if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||snapshot(scope).hash!==hash)
         return record('held','journal-mismatch',fields)
-      proposal=record('proposed','journal-rechecked',{...fields,...decision})
+      const safe=guarded(decision)
+      if(safe.selection==='none')return record('held','guard-blocked',fields)
+      proposal=record('proposed','journal-rechecked',{...fields,...safe})
       return proposal
     }
     if(snapshot(scope).hash!==hash)return record('held','changed')
@@ -260,7 +280,10 @@ export function createSession(scope,mode,dual=false){
   }
   function patch(number){
     if(!proposal)return
-    const trial=number?proposal.trials[number-1]:proposal.trials.find(t=>t.transform===proposal.transform)
+    const safe=guarded(proposal)
+    if(safe.selection==='none')return
+    const trial=number?safe.trials[number-1]:safe.trials.find(t=>t.transform===safe.transform)
+    if(trial?.blocked)return
     if(number&&trial?.outcome!=='passed')return
     try{
       const {source,hash}=snapshot(scope)
@@ -304,7 +327,7 @@ export function createSession(scope,mode,dual=false){
     cancel('policy-change')
     reuse=enabled
   }
-  return {config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
+  return {get guard(){return guard},set guard(value){guard=value},config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

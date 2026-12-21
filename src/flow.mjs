@@ -37,6 +37,22 @@ export function repairFlow(templates,sources,ids,variant){
   })
 }
 
+// A committed ID is readable but a second write transaction cannot start.
+// This fault is a fixed test input, never a live database error.
+export function duplicateRetry([ui,store,state]){
+  const submit=screens(stores[store],states[state])[ui]
+  const refused=new Error('injected write refusal')
+  const visible=['a'],notifications=[]
+  const db={has:id=>id==='a',transaction(){throw refused}}
+  try{
+    const result=submit(db,visible,'a',id=>notifications.push(id))
+    return result===false&&visible.join(',')==='a'&&notifications.length===0
+  }catch(error){
+    if(error!==refused)throw error
+    return false
+  }
+}
+
 export function exercise([ui,store,state]){
   if([ui,store,state].includes(-1))return null
   const submit=screens(stores[store],states[state])[ui]

@@ -153,6 +153,11 @@ module.exports = {
           const row=JSON.parse((await journal('journal resume '+entries[0].id)).text)
           assert.equal(row.status,'proposed')
           assert.match((await journal('patch')).text,/@@/)
+          assert.deepEqual(JSON.parse((await journal('guard')).text).blocked,[])
+          fs.writeFileSync(path.join(process.env.DSH_HOME,'label.js'),"export function truncateLabel(value, limit) { return [...value].slice(0, limit).join(''); }")
+          const audited=JSON.parse((await journal('journal resume '+entries[0].id)).text)
+          assert.equal(audited.recovery.guard.state,'passed')
+          assert.equal(audited.recovery.guard.transform,'text/array-slice@1')
           await journal('journal resolve '+entries[0].id)
           assert.deepEqual(JSON.parse((await journal('journal list')).text),[])
         }

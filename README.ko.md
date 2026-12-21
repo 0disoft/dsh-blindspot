@@ -1,4 +1,4 @@
-# Blindspot · v1.7.0
+# Blindspot · v1.8.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -128,3 +128,7 @@ export function apply(state,id){state.push(id)}
 /blindspot journal resolve <id>
 /blindspot journal off
 ~~~
+
+## `/blindspot guard`
+
+실제 반영된 결과에서 새 중대 회귀가 반복되면 해당 프로젝트의 수정기 버전만 중지합니다. 검증과 지침은 계속됩니다. `/blindspot guard`로 확인하고 `/blindspot guard recheck <transform>`으로 재검사하세요. 통과 후 새 승인이 필요합니다. `--journal` 사용 시 중지 기록은 재시작 후에도 유지됩니다. 감시 오류가 발생하면 검증만 수행합니다.

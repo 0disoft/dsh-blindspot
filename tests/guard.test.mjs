@@ -1,0 +1,177 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs'
+import {scopeFor} from '../src/verify.mjs'
+import {openJournal} from '../src/journal.mjs'
+import {open,names,broken,fixed,bundle} from './journal-fixture.mjs'
+import {createMonitor,reproduce} from '../src/guard.mjs'
+import {corrected,createSession,digest} from '../src/verify.mjs'
+import {spread,fromArray} from '../src/candidates.mjs'
+
+const stopped='flow/guarded-transaction@1'
+const standard='flow/transaction@1'
+function setup(t){
+  const home=mkdtempSync(join(tmpdir(),'guard-'))
+  const prior=process.env.DSH_HOME
+  process.env.DSH_HOME=home
+  t.after(()=>{
+    if(prior===undefined)delete process.env.DSH_HOME
+    else process.env.DSH_HOME=prior
+    rmSync(home,{recursive:true,force:true})
+  })
+  function project(name){
+    const root=join(home,name)
+    mkdirSync(root)
+    function reset(){names.forEach((n,i)=>writeFileSync(join(root,n),fixed[i]))}
+    reset()
+    const host=open(root)
+    t.after(host.close)
+    host.approve(bundle)
+    async function regress(){
+      await host.write(names[1],broken[1])
+      return JSON.parse(host.run('results').text).records.at(-1)
+    }
+    function apply(number){
+      const input=host.run('patch '+number).text
+      execFileSync('git',['-c','core.autocrlf=false','apply','-'],{cwd:root,input})
+    }
+    return {root,host,regress,apply,reset,guard:()=>JSON.parse(host.run('guard').text)}
+  }
+  return {home,project}
+}
+
+test('only a matched applied version with a repeatable new failure is isolated',async t=>{
+  const {project}=setup(t)
+  const a=project('one'),b=project('two')
+  const row=await a.regress()
+  assert.equal(row.trials.length,2)
+  assert.deepEqual(a.guard().blocked,[])
+  assert.equal(a.guard().last.state,'unknown')
+  a.apply(2)
+  const result=a.guard()
+  assert.deepEqual(result.blocked,[stopped])
+  assert.equal(result.last.state,'regression')
+  assert.deepEqual(result.last.failures,['duplicate-retry'])
+  assert.equal(a.host.run('guard recheck '+stopped).kind,'error')
+  assert.equal(a.host.run('preview Update two tables in SQLite.').kind,'success')
+  const next=await a.regress()
+  assert.equal(next.transform,standard)
+  assert.equal(next.trials[1].blocked,true)
+  assert.doesNotMatch(a.host.run('patch 2').text,/@@/)
+  a.apply(1)
+  assert.equal(a.guard().last.state,'passed')
+  assert.deepEqual(a.guard().blocked,[stopped])
+  assert.equal((await b.regress()).trials[1].blocked,false)
+  assert.deepEqual(b.guard().blocked,[])
+  a.host.close()
+  const restart=open(a.root)
+  restart.approve(bundle.replace(' --journal',''))
+  assert.deepEqual(JSON.parse(restart.run('guard').text).blocked,[stopped])
+  restart.close()
+})
+
+test('journal confirms the applied alternative after restart and treats legacy evidence as unknown',async t=>{
+  const {home,project}=setup(t)
+  const a=project('one')
+  const {journalId}=await a.regress()
+  a.apply(2)
+  a.host.close()
+  const host=open(a.root)
+  host.approve(bundle)
+  const dir=join(home,'blindspot-journal')
+  const file=join(dir,readdirSync(dir,{recursive:true}).find(n=>n.endsWith(journalId+'.json')))
+  const entry=JSON.parse(readFileSync(file,'utf8'))
+  const {audit,...legacy}=entry
+  writeFileSync(file,JSON.stringify(legacy))
+  assert.equal(host.resume(journalId).recovery.guard.state,'unknown')
+  assert.deepEqual(JSON.parse(host.run('guard').text).blocked,[])
+  writeFileSync(file,JSON.stringify(entry))
+  const row=host.resume(journalId)
+  assert.equal(row.recovery.guard.transform,stopped)
+  assert.equal(row.recovery.guard.state,'regression')
+  assert.deepEqual(JSON.parse(host.run('guard').text).blocked,[stopped])
+  host.close()
+  const marker=join(dir,readdirSync(dir,{recursive:true}).find(n=>n.endsWith('.stop')))
+  writeFileSync(marker,'{')
+  const reopened=open(a.root)
+  reopened.approve(bundle)
+  await reopened.write(names[1],broken[1])
+  const report=JSON.parse(reopened.run('results').text)
+  assert(report.guard.verifyOnly)
+  assert.equal(report.records.at(-1).status,'failed')
+  assert.equal(report.records.at(-1).attempts,0)
+  assert.doesNotMatch(reopened.run('patch').text,/@@/)
+  reopened.close()
+})
+
+test('missing, flaky, preexisting or unrelated failures never trigger isolation',()=>{
+  for(const run of [()=>null,()=>['rollback'],(_,m)=>m?['minor']:[]]){
+    assert.equal(reproduce({},run).state,'unknown')
+  }
+  let i=0
+  assert.equal(reproduce({},()=>[[],['duplicate'],[],[]][i++]).state,'unknown')
+})
+
+test('recovery needs matching evidence, a clean repeat and a fresh confirmation',t=>{
+  const {home}=setup(t)
+  const file=join(home,'label.js')
+  writeFileSync(file,corrected)
+  const session=createSession({identity:'local',id:'label',file},'repair',true)
+  let fails=true
+  const monitor=createMonitor((_,modified)=>modified&&fails?['slice-0']:[])
+  const guard=monitor(session)
+  const pair={transform:spread,control:null,hashes:[digest(corrected)]}
+  guard.inspect([pair])
+  assert.deepEqual(guard.status().blocked,[spread])
+  assert.equal(guard.review(spread),undefined)
+  fails=false
+  const ticket=guard.review(spread)
+  assert(ticket)
+  assert.deepEqual(guard.status().blocked,[spread])
+  assert.equal(guard.review(fromArray,ticket),undefined)
+  writeFileSync(file,'changed')
+  assert.equal(guard.review(spread,ticket),undefined)
+  writeFileSync(file,corrected)
+  fails=true
+  assert.equal(guard.review(spread,ticket),undefined)
+  fails=false
+  assert(guard.review(spread,ticket))
+  assert.deepEqual(guard.status().blocked,[])
+  assert.equal(guard.review(spread,ticket),undefined)
+  const fault=createMonitor(()=>{throw Error('observer failed')})(session)
+  fault.inspect([pair])
+  assert(fault.verifyOnly)
+  assert.equal(fault.status().last.state,'unknown')
+})
+
+test('guard recheck needs a fresh single-use approval and rechecks disk at confirmation',t=>{
+  const {home}=setup(t)
+  const file=join(home,'label.js')
+  writeFileSync(file,corrected)
+  const scope=scopeFor({workingDirectory:{get:()=>home,host:()=>undefined}},{session:{}},'label.js')
+  const saved=createSession(scope,'repair')
+  // Model an earlier stop after the checker has recovered.
+  openJournal(saved).stop({scope:scope.id,transform:spread,control:null,hashes:[digest(corrected)],failures:['slice-0']})
+  const host=open(home)
+  t.after(host.close)
+  host.approve()
+  const blocked=()=>JSON.parse(host.run('guard').text).blocked
+  const challenge=()=>host.run('guard recheck '+spread).text.match(/approve [a-f0-9]{8}/)[0]
+  const stale=challenge()
+  assert.deepEqual(blocked(),[spread])
+  writeFileSync(file,'external')
+  assert.equal(host.run(stale).kind,'error')
+  assert.deepEqual(blocked(),[spread])
+  writeFileSync(file,corrected)
+  const fresh=challenge()
+  assert.equal(host.run(fresh).kind,'success')
+  assert.deepEqual(blocked(),[])
+  assert.equal(host.run(fresh).kind,'error')
+  const restarted=open(home)
+  t.after(restarted.close)
+  restarted.approve()
+  assert.deepEqual(JSON.parse(restarted.run('guard').text).blocked,[])
+})

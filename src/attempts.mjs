@@ -21,6 +21,7 @@ export function createAttempts(){
   function revoke(session,reason){
     const job=active.get(session)
     if(job)release(job)
+    if(reason!=='incomplete')session.guard?.clear(reason)
     session.cancel(reason)
     session.hints.invalidate()
     if(reason==='new-task')owner(session).task=randomUUID()
@@ -75,6 +76,7 @@ export function createAttempts(){
       session.hints.invalidate()
       return session.record('held','parallel-limit')
     }
+    session.guard?.inspect()
     const job={session,files,token,limit:state.limit,signal:exec.signal,agent:exec.agent,
       hostSession:exec.agent.session,operation:exec.name,policy:version(session),
       owner:state.id,task:state.task,attempt:++state.attempt}
@@ -110,6 +112,8 @@ export function createAttempts(){
         return
       }
     }
+    if(row?.status==='passed'||row?.status==='failed')session.guard?.inspect()
+    session.guard?.track(row)
     session.hints.end(exec,row,session.reuse)
   }
   function reject(session,exec){

@@ -7,7 +7,7 @@ import {changeBytes,rankTrials} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {modules,identify,exercise,repairFlow} from './flow.mjs'
 
-const transforms=['flow/transaction@1','flow/guarded-transaction@1']
+export const transforms=['flow/transaction@1','flow/guarded-transaction@1']
 export function bundlePolicy(dual){
   return Object.freeze({...policy,checker:'flow/commit@1',transform:transforms[0],
     maxAttempts:dual?2:1,transforms:Object.freeze(transforms.slice(0,dual?2:1))})
@@ -36,6 +36,10 @@ function diff(name,before,after){
 
 export function createBundle(scope,mode,dual){
   if(!['verify','repair'].includes(mode)||dual&&mode!=='repair')throw Error('invalid mode')
+  let guard
+  function guarded(decision){
+    return guard?guard.select(decision):decision
+  }
   const config=bundlePolicy(dual),templates=modules(scope.files),records=[]
   const generation=hashes=>digest(JSON.stringify([scope.id,...hashes]))
   const contract={checker:config.checker,policy:digest(JSON.stringify(config)),inputs:digest(JSON.stringify(templates))}
@@ -126,9 +130,9 @@ export function createBundle(scope,mode,dual){
         return finish('passed','bundle-checks')
       }
       if(!['created','regression'].includes(attribution))return finish('held',attribution)
-      if(mode==='verify')return finish('failed','bundle-checks')
-      Object.assign(fields,candidates(after))
-      if(fields.selection==='none')return finish('held','recheck')
+      if(mode==='verify'||guard?.verifyOnly)return finish('failed','bundle-checks')
+      Object.assign(fields,guarded(candidates(after)))
+      if(fields.selection==='none')return finish('held',fields.trials.some(t=>t.blocked)?'guard-blocked':'recheck')
       return finish('proposed',fields.selection==='tie'?'review-tie':'verified-bundle')
     }catch{return record('unverified','snapshot')}
   }
@@ -141,7 +145,7 @@ export function createBundle(scope,mode,dual){
       if(trials.some(t=>t.candidate===candidate))continue
       const outcome=inspect(fixed).outcome
       const cost=fixed.reduce((n,s,i)=>s===after.sources[i]?n:n+changeBytes(after.sources[i],s),0)
-      trials.push({transform,candidate,members:fixed.map(digest),outcome,changeBytes:cost})
+      trials.push({transform,candidate,control:ids,members:fixed.map(digest),outcome,changeBytes:cost})
     }
     return rankTrials(trials)
   }
@@ -156,7 +160,9 @@ export function createBundle(scope,mode,dual){
       const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>t.members)
       if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||read().id!==after.id)
         return record('held','journal-mismatch',fields)
-      return record('proposed','journal-rechecked',{...fields,...decision})
+      const safe=guarded(decision)
+      if(safe.selection==='none')return record('held','guard-blocked',fields)
+      return record('proposed','journal-rechecked',{...fields,...safe})
     }
     if(read().id!==after.id)return record('held','changed')
     const status=['passed','failed'].includes(result.outcome)?result.outcome:'unverified'
@@ -174,7 +180,10 @@ export function createBundle(scope,mode,dual){
     try{
       const after=read()
       if(after.id!==proposal.after)throw Error('changed')
-      const trial=number?proposal.trials[number-1]:proposal.trials.find(t=>t.transform===proposal.transform)
+      const safe=guarded(proposal)
+      if(safe.selection==='none')return
+      const trial=number?safe.trials[number-1]:safe.trials.find(t=>t.transform===safe.transform)
+      if(trial?.blocked)return
       if(!trial&&!number)return '/blindspot patch 1\n/blindspot patch 2'
       if(trial?.outcome!=='passed')return
       const variant=config.transforms.indexOf(trial.transform)+1
@@ -184,6 +193,6 @@ export function createBundle(scope,mode,dual){
       return fixed.map((s,i)=>s===after.sources[i]?'':diff(scope.files[i].name,after.sources[i],s)).join('')
     }catch{record('held','changed')}
   }
-  return {scope,mode,config,records,hints:createHints(),reuse:'off',attribution:'on',
+  return {get guard(){return guard},set guard(value){guard=value},scope,mode,config,records,hints:createHints(),reuse:'off',attribution:'on',
     begin,end,record,cancel,patch,refresh,recheck}
 }
