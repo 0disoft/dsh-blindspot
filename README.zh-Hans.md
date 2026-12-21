@@ -1,8 +1,8 @@
-# Blindspot · v1.9.1
+# Blindspot · v1.10.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，帮助 DeepSeek 4.1 Flash 1214 区分查询失败和空结果、统一处理相关数据库写入，并防止迟到的响应覆盖最新状态。
+Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用于所有模型和提供商。提示涵盖查询不完整、数据库事务和延迟响应。
 
 `text` 提醒你检查搜索高亮的字符边界，以及限制名称长度时是否保留唯一后缀。
 `persist` 检查本地存储失败后是否仍显示成功或错误余额。
@@ -11,22 +11,24 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ## 安装
 
+**npm · 1.10.0**  ·  **自动提示和设置**
+
 运行 `dsh --version` 确认版本为 `0.3.0-rc.4`。将 `desktop` 换成实际配置名称，然后[从 npm 安装 Blindspot](https://www.npmjs.com/package/dsh-blindspot)。
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.0
 ~~~
 
 如需离线安装，请将安装包保存在固定目录，并在该目录打开 PowerShell。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
-重启 DSH 并选择 `deepseek-account/deepseek-flash`。已确认该别名对应 1214 版本。如果提供商更改映射，插件无法自动识别。
+重启 DSH 后，所有模型都会自动启用提示。在**设置 → Blindspot** 中可切换自动提示、选择语言和单独启用各项规则。更改从下一次请求开始生效。
 
 ## 使用示例
 
@@ -35,7 +37,9 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 /blindspot preview 在 PostgreSQL 的两张表中同时保存订单和付款记录
 ```
 
-默认关闭。旧命令 `/blindspot on` 不再授权。请选择以下一种模式并核对路径。仅当文件可信且按 Unicode 码点计数时，才在 60 秒内执行显示的 `/blindspot approve <代码>`。
+使用 `/blindspot off` 暂停当前会话，使用 `/blindspot auto` 恢复配置。文件检查和补丁建议需要单独授权。切换模型或提供商会撤销文件授权。仅成本实验限定为 DeepSeek Flash 1214。
+
+`/blindspot on` 不再授权。请选择以下一种模式并核对路径。仅当文件可信且按 Unicode 码点计数时，才在 60 秒内执行显示的 `/blindspot approve <代码>`。
 
 ```text
 /blindspot on verify label.js
@@ -83,7 +87,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

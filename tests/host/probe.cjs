@@ -125,6 +125,13 @@ module.exports = {
         assert.match(diagnostic,/stale/)
         assert.deepEqual(await assemble(a),sections)
         assert.match(await run('preview 폴더 스캔 후 삭제하지 마'),/선택된 규칙 없음.*\n제외 · missing/)
+        if(current){
+          assert.match((await ctx.commands.execute(b,'/blindspot status',[],new AbortController().signal)).result.text,/AUTO/)
+          assert((await assemble(b))[0].trim())
+          assert.deepEqual(await assemble(b,{provider:'custom',model:'example'}),await assemble(b))
+          await ctx.commands.execute(b,'/blindspot off',[],new AbortController().signal)
+          claim(b)
+        }
         assert.deepEqual(await assemble(b),[''])
         if(mode==='instructions'||mode==='combined'){
           const signal=new AbortController().signal
@@ -146,7 +153,7 @@ module.exports = {
           }
         }
         if(current){
-          assert.match(await run('status'),/별칭/)
+          assert.match(await run('status'),/비용/)
           await run('hint exclude atomic')
           assert.match(await run('preview '+task),/atomic \[session\]/)
           claim(a)
@@ -283,6 +290,7 @@ module.exports = {
                 assert.equal(result.kind,'success')
               }
               if(arm==='on')assert.match(await enable(agent),/ON/)
+              else await ctx.commands.execute(agent,'/blindspot off',[],new AbortController().signal)
               agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,
                 message:{source:{kind:'user'},content:[{type:'text',text:project.prompt}]}})
               const expected=arm==='off'?'':'## '+ko.title+'\n\n'+project.ids.map(id=>'- '+ko[id+'Text']+'\n').join('')

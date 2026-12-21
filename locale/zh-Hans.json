@@ -1,16 +1,16 @@
 {
   "meta": {
     "title": "Blindspot",
-    "description": "为 DeepSeek Flash 提供实现提示，并检查已授权 JS 文件的 Unicode 截断。"
+    "description": "为所有 DSH 模型提供编程提示，并在授权后检查 JavaScript 修改。"
   },
-  "description": "Flash 1214 编程提示",
+  "description": "适用于所有 DSH 模型的自动编程提示",
   "task": "任务说明",
   "rules": "规则",
   "evidence": "依据",
   "preview": "预览",
   "none": "未选中任何规则",
   "excluded": "已排除",
-  "supported": "支持的模型",
+  "supported": "请在 DSH 中选择模型。",
   "error": "无法读取插件状态。",
   "skipped": "已跳过注册。",
   "language": "语言",
@@ -41,7 +41,7 @@
   "chars": "个字符",
   "session": "本次会话已排除",
   "sessionExcluded": "会话排除列表",
-  "aliasOnly": "该版本已确认，运行时只能看到模型别名。",
+  "aliasOnly": "仅限成本实验",
   "migrate": "旧版 on 已停用。请选择 verify 或 repair。",
   "hintOnly": "仅隐藏提示，已批准的检查仍会执行。",
   "approval": "如要对这个可信文件执行 truncateLabel 码点检查，请在 60 秒内确认。",

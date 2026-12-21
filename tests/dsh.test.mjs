@@ -120,7 +120,7 @@ function enable(f,a,mode='verify',name='label.js'){
   assert(info.includes('/blindspot approve '),info)
   return f.run(a,info.split('/blindspot ').at(-1))
 }
-function fixture() {
+function fixture(config=plugin.Config({autoHints:false})) {
   const events=new Map(), commands=new Map(), sections=new Map()
   function install(map,key,value) {
     assert(!map.has(key))
@@ -135,7 +135,7 @@ function fixture() {
     commands:{register:def=>install(commands,def.name,def)},
     systemPrompt:{getSectionOrder:()=>0,section:def=>install(sections,def.name,def)}
   }
-  plugin.apply(ctx)
+  plugin.apply(ctx,config)
   const emit=(name,payload)=>events.get('agent/'+name)(payload)
   return {
     ctx,emit,events,unload:()=>unload(),
@@ -146,9 +146,9 @@ function fixture() {
   }
 }
 
-test('exact model and provider, never infer target from a partial selection',()=>{
-  assert(supports(flash))
-  for(const m of [null,undefined,{},other,{...flash,provider:'custom'},{...flash,model:'deepseek-flash-2'}])
+test('any complete provider and model selection supports reminders',()=>{
+  for(const m of [flash,other,{...flash,provider:'custom'},{...flash,model:'deepseek-flash-2'}])assert(supports(m))
+  for(const m of [null,undefined,{},{provider:'custom'},{model:'model'},{...flash,model:' '},{...flash,provider:''}])
     assert(!supports(m))
 })
 test('opt-in is per agent, previews do not activate or overwrite production selection',()=>{
@@ -216,4 +216,78 @@ test('failed registration rolls back only its own subscriptions',t=>{
   f.ctx.systemPrompt.section=()=>{throw Error('test')}
   mount(f.ctx)()
   assert.deepEqual(f.counts(),[0,0,0])
+})
+
+test('default DSH hints require neither commands nor file access and stay session-local',()=>{
+  const f=fixture(plugin.Config({})),a=agent(),b=agent()
+  let reads=0
+  f.ctx.workingDirectory.get=()=>{reads++;throw Error('no file access')}
+  f.claim(a,task)
+  assert.match(f.render(a),/조회 실패/)
+  assert.equal(f.render(b),'')
+  assert.equal(reads,0)
+  assert.equal(JSON.parse(f.run(a,'results')).records.length,0)
+  assert.match(f.run(a,'status'),/AUTO/)
+  f.run(a,'off')
+  f.claim(a,task)
+  assert.equal(f.render(a),'')
+  f.claim(b,task)
+  assert(f.render(b))
+  f.run(a,'auto')
+  f.claim(a,task)
+  assert(f.render(a))
+  f.emit('status',{agent:a,status:'idle'})
+  assert.equal(f.render(a),'')
+  f.claim(a,task)
+  a.session={}
+  assert.equal(f.render(a),'')
+  f.claim(a,task)
+  assert.match(f.render(a,other),/조회 실패/)
+  a.model.current=()=>other
+  f.claim(a,task)
+  assert.match(f.render(a,other),/조회 실패/)
+  assert(supports({...flash,build:'different'}))
+  f.unload()
+})
+
+test('profile settings control automatic hints, language and rule selection without enabling repair',()=>{
+  const config=plugin.Config({language:'fr',rules:['stale']})
+  let enabled=true
+  const f=fixture({...config,autoHints:{get:()=>enabled}}),a=agent()
+  f.claim(a,crowded)
+  assert(f.render(a).includes(translate('fr').staleText))
+  assert(!f.render(a).includes(translate('fr').missingText))
+  assert(!f.render(a).includes(translate('fr').atomicText))
+  enabled=false
+  assert.equal(f.render(a),'')
+  f.claim(a,crowded)
+  assert.equal(f.render(a),'')
+  enabled=true
+  assert.equal(f.render(a),'')
+  f.claim(a,crowded)
+  assert(f.render(a))
+  f.emit('inbox/claimed',{agent:a,message:{source:{kind:'user'},content:null}})
+  assert.equal(f.render(a),'')
+  f.unload()
+})
+
+test('provider switches preserve automatic guidance but revoke pending and active file access',()=>{
+  const f=fixture(plugin.Config({})),a=agent()
+  const custom={provider:'external',model:'custom-model'}
+  a.model.current=()=>custom
+  f.claim(a,task)
+  assert.match(f.render(a,custom),/조회 실패/)
+  const pending=f.run(a,'on repair label.js').split('/blindspot ').at(-1)
+  a.model.current=()=>flash
+  assert(!f.run(a,pending).includes('ON · repair'))
+  a.model.current=()=>custom
+  assert.match(enable(f,a,'repair'),/ON · repair/)
+  f.claim(a,task)
+  assert.match(f.render(a,custom),/조회 실패/)
+  a.model.current=()=>({...custom,provider:'second-provider'})
+  f.claim(a,task)
+  assert.match(f.run(a,'status'),/AUTO/)
+  assert.match(f.render(a,a.model.current()),/조회 실패/)
+  assert.equal(JSON.parse(f.run(a,'results')).journal,false)
+  f.unload()
 })

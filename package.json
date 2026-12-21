@@ -1,20 +1,24 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.9.1",
-  "description": "Guides DeepSeek Flash and checks Unicode truncation in an approved JS file.",
+  "version": "1.10.0",
+  "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
   "repository": { "type": "git", "url": "git+https://github.com/0disoft/dsh-blindspot.git" },
   "keywords": ["dsh-plugin", "deepseek-flash", "coding", "blindspot"],
   "exports": {
     ".": "./src/index.mjs",
+    "./client": "./client/index.js",
     "./package.json": "./package.json",
     "./icon": "./icon.svg",
     "./locale/*.json": "./locale/*.json"
   },
   "main": "./src/index.mjs",
-  "files": ["icon.svg", "src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/fingerprint.mjs", "src/cost.mjs", "src/guard.mjs", "src/journal.mjs", "src/journal-store.mjs", "src/attempts.mjs", "src/bundle.mjs", "src/flow.mjs", "src/candidates.mjs", "src/hints.mjs", "src/reuse.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "files": ["icon.svg", "client/index.js", "src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/fingerprint.mjs", "src/cost.mjs", "src/guard.mjs", "src/journal.mjs", "src/journal-store.mjs", "src/attempts.mjs", "src/bundle.mjs", "src/flow.mjs", "src/candidates.mjs", "src/hints.mjs", "src/reuse.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-settings"] }
+  },
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
   "engines": {
@@ -36,8 +40,13 @@
     "bench": "node bench/select.mjs",
     "release": "node tools/release.mjs"
   },
+  "peerDependencies": { "@deepseek-ai/schemastery": "^3.18.5" },
   "devDependencies": {
+    "@deepseek-ai/schemastery": "3.18.5",
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "7.1.2"
   }
 }

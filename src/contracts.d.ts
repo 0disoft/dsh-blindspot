@@ -121,7 +121,7 @@ export interface Single extends Session {
   setAttribution(enabled:boolean):void
 }
 export interface Bundle extends Session {scope:BundleScope}
-export type Approved = (Single | Bundle) & {guard: Guard; cost:Cost; hostSession:object}
+export type Approved = (Single | Bundle) & {guard: Guard; cost:Cost; hostSession:object; modelKey:string}
 export interface Model {provider:string; model:string; build?:string; reasoningEffort?:string}
 export interface Agent {session:object; model:{current():Model}}
 export interface Exec {

@@ -1,16 +1,16 @@
 {
   "meta": {
     "title": "Blindspot",
-    "description": "Guía a DeepSeek Flash y comprueba el truncamiento Unicode en un archivo JS autorizado."
+    "description": "Añade recordatorios a todos los modelos de DSH y comprueba cambios de JavaScript autorizados."
   },
-  "description": "Indicaciones de programación para Flash 1214",
+  "description": "Recordatorios automáticos en todos los modelos de DSH",
   "task": "tarea",
   "rules": "Reglas",
   "evidence": "Evidencia",
   "preview": "Vista previa",
   "none": "No se seleccionó ninguna regla",
   "excluded": "Excluida",
-  "supported": "Modelo compatible",
+  "supported": "Selecciona un modelo en DSH.",
   "error": "No se pudo consultar el estado.",
   "skipped": "Se omitió el registro.",
   "language": "Idioma",
@@ -41,7 +41,7 @@
   "chars": "caracteres",
   "session": "Excluida en esta sesión",
   "sessionExcluded": "Exclusiones de la sesión",
-  "aliasOnly": "Versión verificada. En ejecución solo se ve el alias.",
+  "aliasOnly": "Solo para el experimento de costes",
   "migrate": "El antiguo on no activa el complemento. Elige verify o repair.",
   "hintOnly": "Solo se ocultan avisos. Las comprobaciones autorizadas siguen activas.",
   "approval": "Confirma en 60 segundos la comprobación de puntos de código de truncateLabel en este archivo de confianza.",

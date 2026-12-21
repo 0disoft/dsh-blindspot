@@ -13,6 +13,8 @@
   },
   "include": [
     "src/**/*.mjs",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "client/**/*.js",
+    "client/**/*.d.ts"
   ]
 }

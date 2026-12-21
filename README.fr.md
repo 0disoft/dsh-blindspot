@@ -1,8 +1,8 @@
-# Blindspot · v1.9.1
+# Blindspot · v1.10.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-Blindspot ajoute à DeepSeek Harness de courtes consignes adaptées à la tâche. Il aide DeepSeek 4.1 Flash 1214 à distinguer un échec de lecture d’un résultat vide, à regrouper les écritures liées et à préserver l’état actuel face aux réponses tardives.
+Blindspot ajoute automatiquement des rappels dans DeepSeek Harness pour tous les modèles et fournisseurs. Ils couvrent les résultats incomplets, les transactions de base de données et les réponses tardives.
 
 `text` invite à vérifier les limites du surlignage des résultats et les suffixes des noms de longueur limitée.
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
@@ -11,22 +11,24 @@ L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs 
 
 ## Installation
 
+**npm · 1.10.0**  ·  **Rappels automatiques et paramètres**
+
 Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Remplacez `desktop` par le nom de votre profil et installez [Blindspot depuis npm](https://www.npmjs.com/package/dsh-blindspot).
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.0
 ~~~
 
 Pour une installation hors ligne, conservez l’archive dans un dossier permanent et ouvrez PowerShell dans ce dossier. Pour créer l’archive à partir des sources, exécutez `npm run release` dans le dépôt puis ouvrez `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
-Redémarrez DSH et sélectionnez `deepseek-account/deepseek-flash`. Cet alias a été vérifié pour la version 1214. Si le fournisseur modifie le modèle associé, le module ne le détecte pas automatiquement.
+Redémarrez DSH. Les rappels sont actifs par défaut pour tous les modèles. Dans **Paramètres → Blindspot**, réglez les rappels automatiques, la langue et chaque règle. Les changements prennent effet à la demande suivante.
 
 ## Exemple
 
@@ -35,7 +37,9 @@ Redémarrez DSH et sélectionnez `deepseek-account/deepseek-flash`. Cet alias a 
 /blindspot preview Enregistre les commandes et les paiements dans deux tables PostgreSQL
 ```
 
-Désactivé par défaut. `/blindspot on` ne donne plus accès. Choisissez un mode et vérifiez le chemin. Si le fichier est fiable et que la limite compte des points de code Unicode, lancez la commande `/blindspot approve <code>` affichée sous 60 secondes.
+Utilisez `/blindspot off` pour suspendre les rappels et `/blindspot auto` pour rétablir les paramètres du profil. La vérification des fichiers et les propositions de correctifs nécessitent une autorisation distincte, révoquée lors du changement de modèle ou de fournisseur. Seule l’expérience de coût reste réservée à DeepSeek Flash 1214.
+
+`/blindspot on` ne donne plus accès. Choisissez un mode et vérifiez le chemin. Si le fichier est fiable et que la limite compte des points de code Unicode, lancez la commande `/blindspot approve <code>` affichée sous 60 secondes.
 
 ```text
 /blindspot on verify label.js
@@ -83,7 +87,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

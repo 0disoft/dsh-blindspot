@@ -1,16 +1,16 @@
 {
   "meta": {
     "title": "Blindspot",
-    "description": "Guides DeepSeek Flash and checks Unicode truncation in an approved JS file."
+    "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits."
   },
-  "description": "Coding reminders for Flash 1214",
+  "description": "Automatic coding reminders for all DSH models",
   "task": "task",
   "rules": "Rules",
   "evidence": "Evidence",
   "preview": "Preview",
   "none": "No rules selected",
   "excluded": "Excluded",
-  "supported": "Supported model",
+  "supported": "Select a model in DSH.",
   "error": "Could not read the plugin state.",
   "skipped": "Registration skipped.",
   "language": "Language",
@@ -41,7 +41,7 @@
   "chars": "characters",
   "session": "Excluded in this session",
   "sessionExcluded": "Session exclusions",
-  "aliasOnly": "Verified build. At runtime only the alias is visible.",
+  "aliasOnly": "Cost experiments only",
   "migrate": "Bare on is retired. Choose verify or repair.",
   "hintOnly": "Hide hints only. Approved checks still run.",
   "approval": "To allow the truncateLabel code point check on this trusted file, confirm within 60 seconds.",

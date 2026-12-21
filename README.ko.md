@@ -1,8 +1,8 @@
-# Blindspot · v1.9.1
+# Blindspot · v1.10.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추가합니다. DeepSeek 4.1 Flash 1214가 조회 실패와 빈 결과를 구분하고, 연관된 DB 쓰기를 함께 처리하며, 늦게 도착한 응답으로 최신 상태를 덮어쓰지 않도록 돕습니다.
+Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작업에 맞는 구현 지침을 자동으로 추가합니다. 조회 실패와 빈 결과 구분, 연관된 DB 쓰기의 트랜잭션 처리, 늦게 도착한 응답 처리를 안내합니다.
 
 `text`는 검색 결과를 강조하거나 이름 길이를 제한할 때 문자 경계와 접미사가 유지되는지 확인하도록 안내합니다.
 `persist`는 로컬 저장 실패 후 성공 표시나 잔액 변경이 남는지 점검합니다.
@@ -11,22 +11,24 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ## 설치
 
+**npm · 1.10.0**  ·  **자동 지침 및 설정 화면**
+
 `dsh --version`으로 버전이 `0.3.0-rc.4`인지 확인하세요. `desktop`을 실제 프로필 이름으로 바꾼 뒤 [npm에서 Blindspot](https://www.npmjs.com/package/dsh-blindspot)을 설치하세요.
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.0
 ~~~
 
 오프라인 설치 시에는 압축 파일을 계속 보관할 폴더에서 PowerShell을 여세요. 소스에서 직접 빌드하려면 저장소에서 `npm run release`를 실행한 뒤 `dist` 폴더로 이동하세요.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
-DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이 별칭은 1214 빌드에서 확인했습니다. 제공자가 별칭의 대상을 바꾸면 자동으로 감지할 수 없습니다.
+DSH를 재시작하면 모든 모델에서 지침이 자동으로 적용됩니다. **설정 → Blindspot**에서 자동 지침, 지침 언어, 개별 규칙을 변경할 수 있습니다. 변경 사항은 다음 요청부터 적용됩니다.
 
 ## 사용 예시
 
@@ -35,7 +37,9 @@ DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이
 /blindspot preview PostgreSQL의 두 테이블에 주문과 결제를 함께 저장해
 ```
 
-기본은 OFF입니다. 기존 `/blindspot on`은 권한을 부여하지 않습니다. 아래 두 모드 중 하나를 선택하고 파일 경로를 확인하세요. 신뢰하는 파일에서 `limit`이 유니코드 코드 포인트 수일 때만 60초 안에 표시된 `/blindspot approve <코드>`를 실행하세요.
+현재 세션에서 잠시 끄려면 `/blindspot off`, 프로필 설정으로 돌아가려면 `/blindspot auto`를 사용하세요. 파일 검증과 교정안 제시에는 별도 승인이 필요합니다. 모델이나 제공자를 바꾸면 파일 승인이 해제됩니다. 비용 실험만 DeepSeek Flash 1214 전용입니다.
+
+`/blindspot on`은 권한을 부여하지 않습니다. 아래 두 모드 중 하나를 선택하고 파일 경로를 확인하세요. 신뢰하는 파일에서 `limit`이 유니코드 코드 포인트 수일 때만 60초 안에 표시된 `/blindspot approve <코드>`를 실행하세요.
 
 ```text
 /blindspot on verify label.js
@@ -83,7 +87,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

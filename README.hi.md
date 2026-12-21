@@ -1,8 +1,8 @@
-# Blindspot · v1.9.1
+# Blindspot · v1.10.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-Blindspot काम के अनुसार DeepSeek Harness में छोटे निर्देश जोड़ता है। ये DeepSeek 4.1 Flash 1214 को विफल खोज और खाली नतीजे में अंतर करने, संबंधित डेटाबेस बदलाव एक साथ करने और पुराने जवाब से नई स्थिति को बदलने से बचने में मदद करते हैं।
+Blindspot सभी मॉडल और प्रदाताओं के लिए DeepSeek Harness में अपने आप सुझाव जोड़ता है। इसमें अधूरे खोज परिणाम, डेटाबेस लेनदेन और देर से आए जवाब शामिल हैं।
 
 `text` खोज परिणामों में हाइलाइट की सीमाओं और लंबे नामों के प्रत्यय की जाँच याद दिलाता है।
 `persist` स्थानीय संग्रह में विफलता के बाद गलत सफलता संदेश या शेष राशि की जाँच करता है।
@@ -11,22 +11,24 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ## इंस्टॉल करें
 
+**npm · 1.10.0**  ·  **स्वचालित सुझाव और सेटिंग**
+
 `dsh --version` से पुष्टि करें कि संस्करण `0.3.0-rc.4` है। `desktop` की जगह अपनी प्रोफ़ाइल का नाम लिखें और [npm से Blindspot](https://www.npmjs.com/package/dsh-blindspot) इंस्टॉल करें।
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.0
 ~~~
 
 ऑफ़लाइन इंस्टॉल करने के लिए पैकेज को किसी स्थायी फ़ोल्डर में रखें और वहीं PowerShell खोलें। स्रोत से पैकेज बनाने के लिए रिपॉज़िटरी में `npm run release` चलाएँ और `dist` फ़ोल्डर खोलें।
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
-DSH फिर से शुरू करें और `deepseek-account/deepseek-flash` चुनें। इस नाम के लिए बिल्ड 1214 की पुष्टि हुई है। यदि प्रदाता इसे बदलता है तो प्लगइन अपने आप बदलाव नहीं पहचान सकता।
+DSH फिर शुरू करें। सभी मॉडल में सुझाव अपने आप चालू होंगे। **सेटिंग → Blindspot** में सुझाव, भाषा और अलग-अलग नियम बदलें। बदलाव अगले अनुरोध से लागू होंगे।
 
 ## उदाहरण
 
@@ -35,7 +37,9 @@ DSH फिर से शुरू करें और `deepseek-account/deepseek
 /blindspot preview PostgreSQL की दो तालिकाओं में ऑर्डर और भुगतान एक साथ सहेजें
 ```
 
-शुरुआत में OFF है। पुराना `/blindspot on` अनुमति नहीं देता। एक मोड चुनें और पथ जाँचें। विश्वसनीय फ़ाइल में सीमा यूनिकोड कोड पॉइंट गिनती हो तभी दिखाया गया `/blindspot approve <कोड>` 60 सेकंड में चलाएँ।
+मौजूदा सत्र में रोकने के लिए `/blindspot off` और प्रोफ़ाइल सेटिंग पर लौटने के लिए `/blindspot auto` चलाएँ। फ़ाइल जाँच और पैच सुझावों के लिए अलग अनुमति चाहिए। मॉडल या प्रदाता बदलने पर अनुमति हट जाती है। केवल लागत प्रयोग DeepSeek Flash 1214 तक सीमित है।
+
+`/blindspot on` अनुमति नहीं देता। एक मोड चुनें और पथ जाँचें। विश्वसनीय फ़ाइल में सीमा यूनिकोड कोड पॉइंट गिनती हो तभी दिखाया गया `/blindspot approve <कोड>` 60 सेकंड में चलाएँ।
 
 ```text
 /blindspot on verify label.js
@@ -83,7 +87,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

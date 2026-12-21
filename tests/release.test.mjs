@@ -20,7 +20,8 @@ test('DSH can resolve the package, icon and localized plugin card without evalua
     const data=JSON.parse(readFileSync(resource('locale/'+lang+'.json')))
     assert.deepEqual(data.meta,translate(lang).meta)
     assert.equal(data.meta.title,'Blindspot')
-    assert(data.meta.description.includes('DeepSeek Flash'))
+    assert(data.meta.description.includes('DSH'))
+    assert(!data.meta.description.includes('Flash'))
   }
   assert.equal(pkg.description,translate('en').meta.description)
 })
