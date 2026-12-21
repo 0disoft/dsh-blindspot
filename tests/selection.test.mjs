@@ -7,6 +7,23 @@ import {render} from '../src/render.mjs'
 
 const ids=t=>planTask(t).selected.map(r=>r.id)
 
+const intents={
+  ko:['검색 결과를 강조해','검색 결과를 강조하지 마','강조하지 말고 이름은 잘라줘','로컬 저장소의 잔액을 읽기만 해','로컬 저장소에 성공 표시하지 마','로컬 저장소에서 성공 표시하지 말고 잔액을 갱신해'],
+  en:['Highlight search results','Do not highlight search results','Do not highlight the name but truncate it','Only read the balance in local storage','Do not show success for local storage','Do not show success for local storage but update the balance'],
+  'zh-Hans':['高亮搜索结果','不要高亮搜索结果','不要高亮名称，但要截断名称','只读取本地存储的余额','本地存储不要显示成功','本地存储不要显示成功，但要更新余额'],
+  hi:['खोज परिणाम हाइलाइट करें','खोज परिणाम हाइलाइट न करें','नाम हाइलाइट न करें लेकिन नाम छाँटें','स्थानीय संग्रह में शेष राशि केवल पढ़ें','स्थानीय संग्रह में सफलता मत दिखाएँ','स्थानीय संग्रह में सफलता मत दिखाएँ लेकिन शेष राशि बदलें'],
+  es:['Resaltar los resultados de búsqueda','No resaltar los resultados de búsqueda','No resaltar el nombre pero truncar el nombre','Solo leer el saldo del almacenamiento local','No mostrar éxito en almacenamiento local','No mostrar éxito en almacenamiento local pero actualizar el saldo'],
+  fr:['Surligner les résultats de recherche','Ne pas surligner les résultats de recherche','Ne pas surligner le nom mais tronquer le nom','Lire uniquement le solde du stockage local','Ne pas afficher un succès pour le stockage local','Ne pas afficher un succès pour le stockage local mais modifier le solde']
+}
+for(const [lang,tasks] of Object.entries(intents)) {
+  const expected=[['text'],[],['text'],[],[],['persist']]
+  tasks.forEach((task,i)=>test(lang+' intent: '+task,()=>{
+    const plan=planTask(task,undefined,lang)
+    assert.deepEqual(plan.selected.map(r=>r.id),expected[i])
+    if(!expected[i].length) assert.equal(plan.excluded[0]?.reason,i===3?'preview':'negated')
+  }))
+}
+
 test('30 diagnostic prompts and exclusion cases',()=>{
   for(const {task,expected} of cases){
     assert.deepEqual(ids(task),expected,task)
@@ -24,12 +41,16 @@ test('explicit continuations do not join unrelated tasks or propagate forever',(
 })
 test('negative intent, read-only and unsupported activities remain silent',()=>{
   for (const task of [
+    'Only read the name length limit','로컬 저장소 잔액 조회만 해',
+    '검색 결과를 강조하지 마. 로컬 저장소의 잔액을 읽기만 해',
     'Never delete files after a scan', 'DB 두 테이블을 조인해', '워커 재시도하지 마',
     'Compare two tables in SQLite', 'worker retry count chart',
     '원격 목록 조회 후 삭제 금지', 'DB의 두 테이블을 외부 결제와 함께 갱신해'
   ]) assert.deepEqual(ids(task),[],task)
 })
 test('a single denied clause cannot veto an independent match',()=>{
+  assert.deepEqual(ids('검색 결과를 강조하지 마. 로컬 저장소에 구매 결과를 저장해'),['persist'])
+  assert.deepEqual(ids('Only read the balance in local storage. Highlight search results.'),['text'])
   const result=planTask('DB 두 테이블 읽기 전용 조회. SQLite에 두 테이블을 갱신해.')
   assert.deepEqual(result.selected.map(r=>r.id),['atomic'])
   assert.deepEqual(result.excluded,[])

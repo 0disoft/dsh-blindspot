@@ -49,6 +49,29 @@ const localNegative=/不(?:要|应)?(?:删除|保存|重试|更新|覆盖)|禁�
 const metrics=/(?:횟수|지연\s*시간|통계|차트|평균|latency|retry count|statistics|统计|आँकड़े|estadísticas|statistiques)/u
 const stateChange=/(?:재할당|순서 역전|응답|완료 처리|결과 반영|reclaim|late response|out.of.order|重新分配|响应|फिर से सौंप|reasigna|réaffect)/u
 
+// Remove only the denied action. A second action may still use the same
+// subject, as in "do not highlight the name but truncate it".
+const deniedActions=[
+  /(?:강조|하이라이트|잘라내|자르|잘라|길이 제한|접미사|성공 표시|성공 안내|구매|토스트|잔액|낙관적 업데이트)(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)/gu,
+  /\b(?:do not|don['’]t|never|without)\s+(?:highlight(?:ing)?|truncat(?:e|ing)|(?:add|append) (?:a )?suffix|show(?:ing)? (?:a )?success(?: toast)?|(?:update|change) (?:the )?balance|purchase)\b/gu,
+  /(?:不(?:要|应)?|禁止)\s*(?:高亮|截断|截取|显示成功|成功提示|购买|更新余额)/gu,
+  /(?:हाइलाइट|छाँटें|सफलता|खरीद)\s+(?:न|मत)(?=\s|$)(?:\s+(?:करें|दिखाएँ))?|(?<!\S)(?:न|मत)\s+(?:हाइलाइट|छाँटें|सफलता दिखाएँ)/gu,
+  /\b(?:no|sin) (?:resaltar?|truncar?|mostrar éxito|comprar|actualizar el saldo)\b/gu,
+  /\bne (?:pas )?(?:surlign\w*|tronqu\w*|affich\w* (?:pas )?un succès|modifier le solde)(?: pas)?/gu
+]
+const readOnly=/(?:읽기만|조회만|보기만|읽어만)|\b(?:only (?:read|view|check)|read only|read\b[^,;]{0,60} only)\b|只(?:读取|查看|查询)|(?:केवल|सिर्फ़?) पढ़ें|\bs[oó]lo (?:leer|consultar|ver)\b|\b(?:lire uniquement|uniquement lire|seulement lire)\b/u
+
+function actionContext(text,seen) {
+  const actions=['textSlice','uiEffect'].filter(key=>seen.has(key))
+  if(!actions.length) return
+  const allowed=deniedActions.reduce((s,re)=>s.replace(re,' '),text)
+  if(allowed!==text){
+    const remaining=new Set(signalsOf(allowed))
+    for(const key of actions) if(!remaining.has(key)) seen.add('denied:'+key)
+  }
+  if(readOnly.test(text)&&!write.test(allowed)) seen.add('readOnlyAction')
+}
+
 // Carry only the preceding clause for explicit continuations. A worker may be
 // described separately from its delayed response, as in the kiln contract.
 function contexts(task) {
@@ -63,6 +86,7 @@ function contexts(task) {
     const text=linked ? previous+' '+clause : clause
     previous=clause
     const seen=new Set(signalsOf(text))
+    actionContext(text,seen)
     if(seen.has('asyncState')) asyncWindow=seen.has('irrelevant')||seen.has('independent') ? 0 : 3
     else if(asyncWindow>0){
       if(seen.has('ordering') && stateChange.test(text)) seen.add('asyncState')
@@ -84,6 +108,8 @@ function contexts(task) {
 function veto(rule,seen) {
   const explicit=rule.exclude.find(k=>seen.has(k))
   if(explicit) return explicit
+  if(rule.require.some(key=>seen.has('denied:'+key))) return 'negated'
+  if(seen.has('readOnlyAction')&&rule.require.some(k=>k==='textSlice'||k==='uiEffect')) return 'preview'
   if(rule.require.includes('effect')&&seen.has('noEffect')) return 'negated'
   if(rule.require.includes('coupled')&&seen.has('noWrite')) return 'noWrite'
   if(rule.require.includes('ordering')){
