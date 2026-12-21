@@ -22,7 +22,7 @@ export function createAttempts(){
     const job=active.get(session)
     if(job)release(job)
     if(reason!=='incomplete')session.guard?.clear(reason)
-    session.cancel(reason)
+    session.cancel(reason,reason==='new-task'&&session.cost?.followup===true)
     session.hints.invalidate()
     if(reason==='new-task')owner(session).task=randomUUID()
   }
@@ -77,6 +77,7 @@ export function createAttempts(){
       return session.record('held','parallel-limit')
     }
     session.guard?.inspect()
+    session.cost?.inspect(session)
     const job={session,files,token,limit:state.limit,signal:exec.signal,agent:exec.agent,
       hostSession:exec.agent.session,operation:exec.name,policy:version(session),
       owner:state.id,task:state.task,attempt:++state.attempt}

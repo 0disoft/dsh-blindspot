@@ -1,0 +1,200 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {tokens,assess} from '../src/cost.mjs'
+import {corrected,original} from '../src/verify.mjs'
+import {mount} from '../src/host/dsh.mjs'
+
+const model={provider:'deepseek-account',model:'deepseek-flash'}
+const prompt='Truncate Unicode string with truncateLabel in label.js.'
+const sample=(arm,tokens,success=true)=>({arm,key:'same',tokens,success,valid:true,critical:false})
+const pairs=(n,price=85)=>Array.from({length:n},()=>[sample('fixed',100),sample('trial',price)]).flat()
+
+test('cache and output are counted once, missing or contradictory usage cannot qualify',()=>{
+  assert.equal(tokens({inputTokens:50,cacheReadTokens:20,cacheWriteTokens:10,outputTokens:20,
+    reasoningTokens:12,totalTokens:100}),100)
+  for(const usage of [null,{inputTokens:1},{inputTokens:1,outputTokens:-1},
+    {inputTokens:2,outputTokens:3,totalTokens:2},{inputTokens:0,outputTokens:0},
+    {inputTokens:Number.MAX_SAFE_INTEGER,outputTokens:1}]){
+    assert.equal(tokens(usage),null)
+  }
+})
+
+test('matched 15% threshold, failure costs, completion and critical regression gates',()=>{
+  const report=rows=>assess(rows,'same')
+  assert.equal(report(pairs(2)).policy,'fixed')
+  assert.equal(report(pairs(3)).policy,'lean')
+  assert.equal(report(pairs(3,86)).reason,'cost')
+  const rows=pairs(3,80)
+  rows[0].success=rows[1].success=false
+  assert.equal(report(rows).fixed.perSuccess,150)
+  assert.equal(report(rows).trial.perSuccess,120)
+  rows[3].success=false
+  assert.equal(report(rows).reason,'completion')
+  for(const change of [{key:'different'},{critical:true},{tokens:null},{valid:false}]){
+    const list=pairs(3)
+    Object.assign(list[5],change)
+    assert.equal(report(list).policy,'fixed')
+  }
+  assert.equal(report(pairs(3).map(row=>({...row,success:false}))).policy,'fixed')
+})
+
+function setup(t){
+  const root=mkdtempSync(join(tmpdir(),'blindspot-cost-')),file=join(root,'label.js')
+  const events=new Map(),agent={session:{},model:{current:()=>model}}
+  let command,section,seq=0,turn=0
+  const close=mount({workingDirectory:{get:()=>root,host:()=>undefined},
+    commands:{register(c){command=c.handler;return ()=>{}}},
+    systemPrompt:{getSectionOrder:()=>0,section:s=>{section=s;return ()=>{}}},
+    on:(name,handler)=>{events.set(name,handler);return ()=>events.delete(name)}
+  })
+  t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
+  const run=rawInput=>command({agent,rawInput})
+  const report=()=>JSON.parse(run('cost').text)
+  const render=()=>section.text({agent,modelSelection:model})
+  const emit=(type,fields={},session=agent.session)=>{
+    const event={type,seq:++seq,data:{turn,...fields}}
+    events.get('session/event')(session,event)
+    events.get('session/event')(session,event)
+  }
+  const claim=(text=prompt)=>events.get('agent/inbox/claimed')({agent,turn:++turn,
+    message:{source:{kind:'user'},content:[{type:'text',text}]}})
+  const message=(amount,source=model)=>emit('assistant/message',{message:{source},
+    usage:amount?{inputTokens:amount-10,outputTokens:10}:undefined})
+  const end=(kind='completed')=>emit('turn/end',{reason:{kind}})
+  const finish=()=>JSON.parse(run('cost finish').text)
+  const write=async content=>{
+    const exec={agent,token:Symbol(),name:'write',arguments:{file_path:file,content}}
+    await events.get('tools/execute')(exec,()=>writeFileSync(file,content))
+    events.get('tools/result')(exec,{isError:false,value:{path:file}})
+  }
+  assert.equal(run('cost start').kind,'error')
+  run('lang en')
+  run(run('on repair label.js --compare').text.match(/approve [a-f0-9]{8}/)[0])
+  const start=(kind,text)=>{
+    rmSync(file,{force:true}) // repeat the same new-file task without manufacturing a regression
+    assert.equal(run('cost '+kind).kind,'success')
+    claim(text)
+  }
+  const job=async (kind,amount)=>{
+    start(kind)
+    const full=render()
+    await write(original)
+    await write(corrected)
+    const again=render()
+    message(amount)
+    end()
+    const row=finish()
+    assert.equal(row.success,true)
+    assert.equal(row.candidates,row.arm==='fixed'?2:1)
+    assert.equal(row.omittedBytes,Buffer.byteLength(full)-Buffer.byteLength(again))
+    assert.equal(row.omittedBytes>0,row.arm!=='fixed')
+    return row
+  }
+  return {start,job,run,report,claim,render,emit,message,write,end,finish}
+}
+
+test('retries, aborted turns, cached usage and verification attach to one task without source text',async t=>{
+  const h=setup(t)
+  h.start('start')
+  h.emit('assistant/message',{usage:{inputTokens:500,outputTokens:450}}, {})
+  h.emit('assistant/attempt',{stream:[{type:'chunk',chunk:{type:'usage',usage:{inputTokens:1,outputTokens:1}}}]})
+  h.message(40)
+  h.end('aborted')
+  h.claim('Please fix it again')
+  h.message(50)
+  await h.write(corrected+' ')
+  h.end()
+  const row=h.finish()
+  assert.equal(row.tokens,92)
+  assert.equal(row.calls,3)
+  assert.equal(row.aborted,1)
+  assert.equal(row.claims,2)
+  assert.equal(row.success,true)
+  assert.equal(row.valid,true)
+  assert.equal(JSON.parse(h.run('results').text).records.at(-1).costTask,row.id)
+  assert(!h.run('cost').text.includes('truncateLabel'))
+  assert.equal(h.run('cost finish').kind,'error')
+})
+
+test('three observed pairs enable constrained policy and higher cost restores fixed settings',async t=>{
+  const h=setup(t)
+  for(let i=0;i<3;i++){
+    assert.equal((await h.job('fixed',100)).arm,'fixed')
+    assert.equal((await h.job('trial',80)).arm,'trial')
+  }
+  assert.equal(h.report().evidence.policy,'lean')
+  assert.equal((await h.job('start',80)).arm,'auto')
+  assert.equal((await h.job('start',110)).reason,'degraded')
+  assert.equal(h.report().evidence.policy,'fixed')
+  assert.equal((await h.job('start',100)).arm,'fixed')
+})
+
+test('changed inputs, language, model, missing usage or an unfinished task cannot promote a policy',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  h.start('trial','different prompt')
+  assert.equal(h.report().active.policy,'fixed')
+  h.finish()
+  h.run('lang ko')
+  assert.equal((await h.job('trial',80)).arm,'fixed')
+  h.run('lang en')
+  h.start('trial')
+  assert.equal(h.report().active.policy,'lean')
+  h.message(null)
+  assert.equal(h.report().active.policy,'fixed')
+  h.end()
+  assert.equal(h.finish().tokens,null)
+  await h.job('fixed',100)
+  h.start('trial')
+  h.message(50,{...model,build:'other'})
+  h.end()
+  assert.equal(h.finish().reason,'model')
+  h.start('start')
+  h.message(50)
+  assert.equal(h.finish().valid,false)
+  h.start('fixed')
+  h.message(50)
+  await h.write(original)
+  h.end()
+  assert.equal(h.finish().success,false)
+})
+
+test('the lean arm reuses only verified snapshots during follow-ups and respects explicit opt-out',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  h.start('trial')
+  await h.write(corrected)
+  h.message(30)
+  h.end()
+  h.claim('Keep the same contract')
+  await h.write(corrected+' ')
+  await h.write(corrected)
+  h.message(40)
+  h.end()
+  const row=h.finish()
+  assert.equal(row.arm,'trial')
+  assert.equal(row.reused,2)
+  assert.equal(row.checks,3)
+  assert.equal(row.tokens,70)
+  assert.equal(row.success,true)
+  h.run('reuse off')
+  h.start('trial')
+  assert.equal(h.report().active.policy,'fixed')
+  assert.equal(h.report().evidence.pairs,0)
+})
+
+test('an incomplete or unmetered turn makes the full task cost unknown',async t=>{
+  const h=setup(t)
+  h.start('fixed')
+  h.end('aborted')
+  h.claim('Finish')
+  await h.write(corrected)
+  h.message(35)
+  h.end()
+  assert.equal(h.finish().tokens,null)
+  assert.equal(h.report().totals.perSuccess,null)
+  assert.equal(h.report().evidence.canTrial,false)
+})

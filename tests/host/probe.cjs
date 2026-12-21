@@ -82,6 +82,27 @@ module.exports = {
         if(current){
           assert.equal(JSON.parse(await run('results')).reuse,'on')
           assert.equal(JSON.parse(await run('results')).parallel,1)
+          assert.match(await run('cost start'),/cost start/)
+          a.ctx.emit('agent/inbox/claimed',{agent:a,turn:1,message:{source:{kind:'user'},content:[{type:'text',text:'Test cost tracking'}]}})
+          const meter=JSON.parse(await run('cost'))
+          assert.equal(meter.active.policy,'fixed')
+          assert.equal(meter.active.claims,1)
+          const noUsage=JSON.parse(await run('cost finish'))
+          assert.equal(noUsage.valid,false)
+          assert.equal(noUsage.tokens,null)
+          // Exercise the installed session/event bridge with synthetic usage in the isolated profile.
+          await run('cost fixed')
+          a.ctx.emit('agent/inbox/claimed',{agent:a,turn:2,message:{source:{kind:'user'},content:[{type:'text',text:'Check usage bridge'}]}})
+          a.session.append('turn/start',{turn:2})
+          a.session.append('step/start',{turn:2,step:1})
+          a.session.append('assistant/attempt',{turn:2,step:1,stream:[
+            {type:'chunk',time:Date.now(),chunk:{type:'usage',usage:{inputTokens:20,outputTokens:10}}}
+          ]})
+          a.session.append('step/end',{turn:2,step:1})
+          a.session.append('turn/end',{turn:2,reason:{kind:'completed'}})
+          const measured=JSON.parse(await run('cost finish'))
+          assert.equal(measured.tokens,30)
+          assert.equal(measured.success,false)
           assert.match(await run('parallel 2'),/parallel 2/)
           assert.match(await run('parallel 1'),/parallel 1/)
           assert.match(await run('reuse off'),/reuse off/)

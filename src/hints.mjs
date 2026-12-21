@@ -58,7 +58,7 @@ export function createHints(now=()=>performance.now()){
       if(bytes<=0||[...reduced].length>[...full].length)return full
       stats.eligible++
       stats.possibleBytes+=bytes
-      if(stats.mode!=='on')return full
+      if(stats.mode!=='on'&&!session.cost?.lean)return full
       stats.omitted++
       stats.omittedBytes+=bytes
       return reduced

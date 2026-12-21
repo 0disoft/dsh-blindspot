@@ -136,7 +136,7 @@ export function verificationPlan(scope,config=policy){
   return createReuse(plan,source=>check(source,true,config))
 }
 
-export function createSession(scope,mode,dual=false){
+export function createSession(scope,mode,dual=false,cost){
   if(dual&&mode!=='repair')throw Error('repair required')
   let guard
   function guarded(decision){
@@ -155,6 +155,7 @@ export function createSession(scope,mode,dual=false){
     proposal=undefined
     const row={schema:1,id:randomUUID(),scope:scope.id,mode,checker:policy.checker,
       attribution:compare?'unknown':'disabled',before:null,after:null,candidate:null,attempts:0,modelCalls:0,ms:0,...fields,status,reason}
+    cost?.record(row)
     records.push(row)
     if(records.length>32)records.shift()
     return row
@@ -239,7 +240,7 @@ export function createSession(scope,mode,dual=false){
           (compare&&!['regression','created'].includes(fields.attribution)))
         return finish(item,'held','unknown-baseline',fields)
       if(mode==='verify'||guard?.verifyOnly)return finish(item,'failed','unicode',fields)
-      const choices=compare?config:policy
+      const choices=compare&&!cost?.lean?config:policy
       const decision=compareCandidates(source,formOf(source),choices,
         candidate=>check(candidate,compare,config),digest)
       Object.assign(fields,guarded(decision))
@@ -250,14 +251,14 @@ export function createSession(scope,mode,dual=false){
       return row
     }catch{finish(item,'unverified','snapshot')}
   }
-  function recheck([hash],recovery,targets){
+  function recheck([hash],recovery,targets,cap){
     const current=snapshot(scope)
     if(current.hash!==hash)return record('held','changed')
     const result=check(current.source,true,config)
     const fields={recovery,after:hash,verification:{after:'full'}}
     if(targets){
       if(mode!=='repair'||result.outcome!=='failed')return record('held','journal-mismatch',fields)
-      const decision=compareCandidates(current.source,formOf(current.source),compare?config:policy,
+      const decision=compareCandidates(current.source,formOf(current.source),compare&&cap!==1?config:policy,
         source=>check(source,true,config),digest)
       const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>[t.candidate])
       if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||snapshot(scope).hash!==hash)
@@ -309,13 +310,16 @@ export function createSession(scope,mode,dual=false){
     }catch{}
     record('held','changed')
   }
-  function cancel(reason){
+  function cancel(reason,keepPasses=false){
     for(const item of pending.values()){
       clearTimeout(item.timer)
       finish(item,reason==='incomplete'?'unverified':'cancelled',reason)
     }
     pending.clear()
-    if(reason!=='incomplete'){proposal=undefined;cache.clear()}
+    if(reason!=='incomplete'){
+      proposal=undefined
+      if(!keepPasses)cache.clear()
+    }
   }
   function setAttribution(enabled){
     if(compare===enabled)return
@@ -327,7 +331,7 @@ export function createSession(scope,mode,dual=false){
     cancel('policy-change')
     reuse=enabled
   }
-  return {get guard(){return guard},set guard(value){guard=value},config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
+  return {cost,get guard(){return guard},set guard(value){guard=value},config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

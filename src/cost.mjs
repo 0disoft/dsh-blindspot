@@ -1,0 +1,192 @@
+import {randomUUID} from 'node:crypto'
+import {digest,snapshot} from './verify.mjs'
+import manifest from '../rules/manifest.json' with {type:'json'}
+
+const count=n=>Number.isSafeInteger(n)&&n>=0
+const target=manifest.target
+const matches=m=>m?.provider===target.provider&&m.model===target.model&&
+  (m.build===undefined||m.build===target.build)
+
+// DSH reports cache reads and writes separately. Reasoning is part of output.
+export function tokens(u){
+  if(!u)return null
+  const parts=[u.inputTokens,u.outputTokens,u.cacheReadTokens??0,u.cacheWriteTokens??0]
+  if(!parts.every(count))return null
+  const total=parts.reduce((a,b)=>a+b,0)
+  return count(total)&&total>0&&(u.totalTokens===undefined||u.totalTokens===total)?total:null
+}
+
+function summarize(rows){
+  const successes=rows.filter(r=>r.success).length
+  const sum=rows.reduce((n,r)=>n+r.tokens,0)
+  const total=rows.every(r=>count(r.tokens))&&count(sum)?sum:null
+  return {tasks:rows.length,successes,total,perSuccess:successes&&total!==null?total/successes:null}
+}
+
+// Invalid runs retire the entire preceding window. Never drop only the expensive arm.
+export function assess(history,key){
+  const fixed=[],trial=[]
+  let pending,reason='insufficient'
+  for(const row of history){
+    if(row.key!==key)continue
+    if(!row.valid||row.critical||!count(row.tokens)||row.tokens===0){
+      fixed.length=trial.length=0
+      pending=undefined
+      reason=row.critical?'regression':row.reason??'incomplete'
+    }else if(row.arm==='fixed'){
+      if(pending){fixed.length=trial.length=0;reason='unpaired'}
+      pending=row
+    }else if(row.arm==='trial'&&pending){
+      fixed.push(pending)
+      trial.push(row)
+      pending=undefined
+    }
+  }
+  const base=summarize(fixed),test=summarize(trial)
+  const saving=base.perSuccess&&test.perSuccess?1-test.perSuccess/base.perSuccess:null
+  if(pending)reason='unpaired'
+  else if(fixed.length>=3){
+    if(test.successes<base.successes||fixed.some((f,i)=>f.success&&!trial[i].success))reason='completion'
+    else if(saving===null||test.perSuccess>base.perSuccess*0.85)reason='cost'
+    else reason='qualified'
+  }
+  return {policy:reason==='qualified'?'lean':'fixed',reason,pairs:fixed.length,
+    fixed:base,trial:test,saving,canTrial:!!pending}
+}
+
+function context(s,locale,model){
+  const guard=s.guard.status()
+  return digest(JSON.stringify([target,manifest.host,manifest.plugin,locale,s.scope.id,
+    s.config,s.mode,s.reuse,s.attribution,s.hints.stats.mode,model?.reasoningEffort??null,
+    !!s.journal,guard.blocked,guard.verifyOnly]))
+}
+
+export function createCost(){
+  const history=[]
+  let task
+  function start(kind){
+    if(task)return false
+    task={id:randomUUID(),kind,arm:'fixed',policy:'fixed',turns:new Set(),ended:new Set(),metered:new Set(),seen:new Set(),
+      claims:0,calls:0,aborted:0,checks:0,reused:0,candidates:0,total:0,complete:false,critical:false}
+    return true
+  }
+  function invalidate(reason){
+    if(!task)return
+    if(['usage','model','identity','language','configuration','sequence'].includes(reason))task.missing=true
+    task.invalid??=reason
+    task.policy='fixed'
+  }
+  function claim(s,locale,model,text,turn){
+    if(!task)return
+    const t=task
+    t.claims++
+    t.complete=false
+    if(!matches(model)||!count(turn)||!text.trim())return invalidate('identity')
+    t.turns.add(turn)
+    t.turn=turn
+    const signature=context(s,locale,model)
+    if(t.claims>1){
+      if(t.signature!==signature)invalidate('configuration')
+      return
+    }
+    t.signature=signature
+    t.language=locale
+    t.initialBytes=s.hints.stats.omittedBytes
+    t.effort=model.reasoningEffort??null
+    const inputs=(s.scope.files??[s.scope]).map(file=>snapshot(file).hash)
+    t.key=digest(JSON.stringify([signature,inputs,text]))
+    const evidence=assess(history,t.key)
+    const guard=s.guard.status()
+    const eligible=!guard.verifyOnly&&!guard.blocked.length&&s.attribution==='on'&&
+      ((s.reuse==='on'&&s.hints.stats.mode==='observe')||(s.config.maxAttempts===2&&s.mode==='repair'))
+    if(!t.invalid&&eligible&&((t.kind==='trial'&&evidence.canTrial)||
+       (t.kind==='start'&&evidence.policy==='lean'))){
+      t.arm=t.kind==='trial'?'trial':'auto'
+      t.policy='lean'
+    }
+    t.decision=eligible?evidence.reason:'restricted'
+  }
+  function event({type,seq,data}){
+    const t=task
+    if(!t?.claims)return
+    if(type==='request/header'){
+      const config=data?.header?.config
+      if(!matches(config)||(!data.header.adapterDefaults?.reasoningEffort&&
+          (config.reasoningEffort??null)!==t.effort))invalidate('model')
+      return
+    }
+    if(!['assistant/message','assistant/attempt','turn/end'].includes(type)||!t.turns.has(data?.turn))return
+    if(!count(seq))return invalidate('sequence')
+    if(t.seen.has(seq))return
+    t.seen.add(seq)
+    if(type==='turn/end'){
+      t.ended.add(data.turn)
+      if(data.turn===t.turn)t.complete=data.reason?.kind==='completed'
+      if(data.reason?.kind==='aborted')t.aborted++
+      return
+    }
+    t.calls++
+    t.metered.add(data.turn)
+    if(type==='assistant/message'&&!matches(data.message?.source))invalidate('model')
+    const usage=data.usage??data.stream?.findLast(r=>r.type==='chunk'&&r.chunk?.type==='usage')?.chunk.usage
+    const amount=tokens(usage)
+    if(amount===null||!count(t.total+amount)){
+      t.missing=true
+      invalidate('usage')
+    }else t.total+=amount
+  }
+  function record(row){
+    if(!task?.claims)return
+    row.costTask=task.id
+    task.checks++
+    task.candidates+=row.attempts
+    task.reused+=Object.values(row.verification??{}).filter(method=>method==='reused').length
+    if(row.reason==='reuse-mismatch'||row.reason==='journal-error')invalidate(row.reason)
+  }
+  function inspect(s){
+    if(!task?.claims)return
+    const guard=s.guard.status()
+    if(guard.last?.state==='regression'||guard.blocked.length){
+      task.critical=true
+      invalidate('regression')
+    }
+    if(guard.verifyOnly)invalidate('monitor-error')
+  }
+  function finish(s,locale,model){
+    const t=task
+    if(!t)return
+    if(!t.claims){task=undefined;return {reason:'empty'}}
+    inspect(s)
+    if(!matches(model)||context(s,locale,model)!==t.signature)invalidate('configuration')
+    if(!t.calls||!t.key||t.ended.size!==t.turns.size||t.metered.size!==t.turns.size){
+      t.missing=true
+      invalidate('incomplete')
+    }
+    const latest=s.records.at(-1)
+    const success=t.complete&&latest?.costTask===t.id&&latest.status==='passed'&&!t.critical
+    const total=t.missing?null:t.total
+    const row={id:t.id,key:t.key,arm:t.arm,language:t.language,success,critical:t.critical,
+      calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
+      omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,reason:t.invalid}
+    const prior=assess(history,t.key)
+    if(t.arm==='auto'&&(!success||!row.valid||total>prior.fixed.perSuccess*0.85)){
+      row.reason??='degraded'
+      row.valid=false
+    }
+    history.push(row)
+    if(history.length>64)history.shift()
+    task=undefined
+    return row
+  }
+  function report(){
+    const last=history.at(-1)
+    const key=task?task.key:last?.key
+    const rows=key?history.filter(r=>r.key===key):[]
+    return {target,active:task?{id:task.id,policy:task.policy,claims:task.claims,
+      reason:task.invalid??task.decision??'waiting'}:null,last:rows.at(-1)??null,evidence:assess(rows,key),
+      totals:summarize(rows),history:rows}
+  }
+  return {start,claim,event,record,inspect,finish,invalidate,report,
+    get followup(){return task?.policy==='lean'&&task.claims>0},
+    get lean(){return task?.policy==='lean'},get active(){return !!task}}
+}

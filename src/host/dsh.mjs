@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {createCost} from '../cost.mjs'
 import {createMonitor} from '../guard.mjs'
 import {openJournal} from '../journal.mjs'
 import {createAttempts} from '../attempts.mjs'
@@ -15,7 +16,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] [--journal] | guard [recheck <transform>] | journal list|resume <id>|resolve <id>|off | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] [--journal] | cost [start|fixed|trial|finish] | guard [recheck <transform>] | journal list|resume <id>|resolve <id>|off | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -44,6 +45,7 @@ export function mount(ctx) {
   const monitor=createMonitor()
   const sessions=new WeakMap()
   const approvals=new WeakMap()
+  const metered=new WeakMap()
   function activeSession(agent){
     const session=sessions.get(agent)
     if(!session||closed)return
@@ -61,7 +63,7 @@ export function mount(ctx) {
   const planFor=(agent,text)=>planTask(text,core,language(agent),exclusions.get(agent))
   const ui=translate(defaults)
 
-  function claim({agent,message}) {
+  function claim({agent,message,turn}) {
     const session=activeSession(agent)
     if (!session) return
     try {
@@ -73,6 +75,8 @@ export function mount(ctx) {
       if (!supports(agent.model.current())) return disable(agent)
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
+      try{session.cost.claim(session,language(agent),agent.model.current(),text,turn)}
+      catch{session.cost.invalidate('snapshot')}
       const decision = planFor(agent,text)
       session.hints.start(decision.selected,text)
       last.set(agent,decision)
@@ -83,6 +87,8 @@ export function mount(ctx) {
     approvals.delete(agent)
     if(sessions.has(agent))attempts.revoke(sessions.get(agent),'off')
     sessions.get(agent)?.hints.stop()
+    const approved=sessions.get(agent)
+    if(approved)metered.delete(approved.hostSession)
     sessions.delete(agent)
     exclusions.delete(agent)
     last.delete(agent)
@@ -97,7 +103,7 @@ export function mount(ctx) {
         else if(matchLocale(task)) overrides.set(agent,matchLocale(task))
         else if(task) return response(hint(t),'error')
         const locale=language(agent)
-        if(task) { last.delete(agent); sessions.get(agent)?.hints.stop() }
+        if(task) { sessions.get(agent)?.cost.invalidate('language'); last.delete(agent); sessions.get(agent)?.hints.stop() }
         return response(translate(locale).language+' · '+locale)
       }
       if(closed)return response('Blindspot OFF','error')
@@ -111,7 +117,7 @@ export function mount(ctx) {
         task=args[2]??''
       }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim','patch','parallel','journal','guard'].includes(action) && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim','patch','parallel','journal','guard','cost'].includes(action) && task) return response(hint(t),'error')
       if(action==='patch'&&task&&!/^[12]$/.test(task))return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
@@ -158,19 +164,39 @@ export function mount(ctx) {
             attempts.revoke(current,'policy-change')
             return response('Blindspot ON · '+current.mode+' · '+request.incident.transform)
           }
-          const approved=(scope.files?createBundle:createSession)(scope,request.mode,request.dual)
+          const cost=createCost()
+          const approved=(scope.files?createBundle:createSession)(scope,request.mode,request.dual,cost)
           if(request.journal)approved.journal=openJournal(approved)
           approved.guard=monitor(approved)
           approved.guard.load()
           if(sessions.has(agent))attempts.revoke(sessions.get(agent),'replaced')
           sessions.get(agent)?.hints.stop()
           last.delete(agent)
+          if(sessions.has(agent))metered.delete(sessions.get(agent).hostSession)
           approved.hostSession=agent.session
           sessions.set(agent,approved)
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
       const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(action==='cost'){
+        if(!session)return response(hint(t),'error')
+        const cost=session.cost
+        if(!task)return response(JSON.stringify(cost.report()))
+        if(attempts.busy(session))return response(hint(t),'error')
+        if(task==='finish'&&cost.active){
+          session.guard.inspect()
+          session.refresh()
+          metered.delete(agent.session)
+          return response(JSON.stringify(cost.finish(session,language(agent),agent.model.current())))
+        }
+        if(!['fixed','trial','start'].includes(task)||metered.has(agent.session)||!cost.start(task))
+          return response(hint(t),'error')
+        metered.set(agent.session,cost)
+        return response(status+' · cost '+task)
+      }
+      if(session&&['trim','reuse','attribution','parallel','exclude','include','reset'].includes(action))
+        session.cost.invalidate('configuration')
       if(session&&!attempts.busy(session)&&['results','status','guard','patch'].includes(action))session.guard.inspect()
       if(action==='guard'){
         if(!session)return response(hint(t),'error')
@@ -195,6 +221,7 @@ export function mount(ctx) {
         }
         const match=/^(resume|resolve) ([a-f0-9-]{36})$/u.exec(task)
         if(!match||attempts.busy(session))return response(hint(t),'error')
+        session.cost.invalidate('journal-review')
         attempts.revoke(session,'journal-review')
         try{
           if(match[1]==='resolve'){
@@ -232,7 +259,7 @@ export function mount(ctx) {
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
@@ -283,6 +310,11 @@ export function mount(ctx) {
   active.add(ctx)
   try {
     dispose.push(ctx.on('agent/inbox/claimed',claim))
+    dispose.push(ctx.on('session/event',(host,event)=>{
+      const cost=metered.get(host)
+      if(!cost||closed)return
+      try{cost.event(event)}catch{cost.invalidate('usage')}
+    }))
     // Observe after host authorization. Never alter arguments, decisions or tool results.
     dispose.push(ctx.on('tools/execute',async(exec,next)=>{
       const session=activeSession(exec.agent)
@@ -333,6 +365,7 @@ export function mount(ctx) {
             if (modelSelection) disable(agent)
             return ''
           }
+          session.cost.inspect(session)
           return session.hints.assemble(session,language(agent))
         } catch { return '' }
       }

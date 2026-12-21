@@ -119,7 +119,7 @@ export function openJournal(session){
     if(!equal(before,data.targets[0])||data.policy!==version(session))throw Error('generation mismatch')
     const targets=row.trials.filter(t=>t.outcome==='passed').map(t=>t.members??[t.candidate])
     const audit=describe(row).map(({transform,control})=>({transform,control}))
-    publish(path(id),{...data,kind:'patch',before,targets,audit})
+    publish(path(id),{...data,kind:'patch',before,targets,audit,cap:row.attempts})
   }
   function list(){
     const current=files.map(f=>snapshot(f).hash)
@@ -147,7 +147,7 @@ export function openJournal(session){
       }else recovery.guard={state:'unknown',reason:'legacy'}
     }
     const retry=state==='unapplied'&&data.kind==='patch'
-    const row=session.recheck(current,recovery,retry?data.targets:undefined)
+    const row=session.recheck(current,recovery,retry?data.targets:undefined,data.cap===1?1:undefined)
     if(row.status==='proposed')session.guard?.track(row)
     return row
   }

@@ -1,4 +1,4 @@
-# Blindspot · v1.8.0
+# Blindspot · v1.9.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -132,3 +132,7 @@ export function apply(state,id){state.push(id)}
 ## `/blindspot guard`
 
 应用后可重复出现的严重回归仅暂停当前项目中的对应修复器版本，保留检查和提示。使用 `/blindspot guard` 查看，使用 `/blindspot guard recheck <transform>` 复查，通过后需要重新授权。启用 `--journal` 后暂停记录在重启后保留。监测出错时仅执行验证。
+
+## `/blindspot cost`
+
+授权后，在任务开始前运行 `/blindspot cost start`，最后一次回复后运行 `/blindspot cost finish`。重试计入同一任务。用 `/blindspot cost` 查看统计。在相同输入下依次执行 `cost fixed` 和 `cost trial`，分别结束。自动选择要求至少三对样本、每次验证成功的总令牌数减少至少 15%、完成率不下降且无严重回归。使用量缺失时保持固定策略。不额外调用模型。
