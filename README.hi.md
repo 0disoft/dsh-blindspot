@@ -1,4 +1,4 @@
-# Blindspot · v1.9.0
+# Blindspot · v1.9.1
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -11,11 +11,18 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ## इंस्टॉल करें
 
-`dsh --version` से जाँचें कि संस्करण `0.3.0-rc.4` है। पैकेज को स्थायी फ़ोल्डर में रखें और वहीं PowerShell खोलें। `desktop` की जगह अपने प्रोफ़ाइल का नाम दें। स्रोत से बनाने के लिए रिपॉज़िटरी में `npm run release` चलाएँ और `dist` फ़ोल्डर खोलें।
+`dsh --version` से पुष्टि करें कि संस्करण `0.3.0-rc.4` है। `desktop` की जगह अपनी प्रोफ़ाइल का नाम लिखें और [npm से Blindspot](https://www.npmjs.com/package/dsh-blindspot) इंस्टॉल करें।
+
+~~~powershell
+$targetProfile = 'desktop'
+dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+~~~
+
+ऑफ़लाइन इंस्टॉल करने के लिए पैकेज को किसी स्थायी फ़ोल्डर में रखें और वहीं PowerShell खोलें। स्रोत से पैकेज बनाने के लिए रिपॉज़िटरी में `npm run release` चलाएँ और `dist` फ़ोल्डर खोलें।
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +83,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

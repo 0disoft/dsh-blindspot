@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Guides DeepSeek Flash and checks Unicode truncation in an approved JS file.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
@@ -15,7 +15,7 @@
   "main": "./src/index.mjs",
   "files": ["icon.svg", "src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/fingerprint.mjs", "src/cost.mjs", "src/guard.mjs", "src/journal.mjs", "src/journal-store.mjs", "src/attempts.mjs", "src/bundle.mjs", "src/flow.mjs", "src/candidates.mjs", "src/hints.mjs", "src/reuse.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
-  "private": true,
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
   "engines": {
     "node": ">=22.18.0",

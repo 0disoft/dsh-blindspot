@@ -1,4 +1,4 @@
-# Blindspot · v1.9.0
+# Blindspot · v1.9.1
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -11,11 +11,18 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ## 安装
 
-运行 `dsh --version` 确认版本为 `0.3.0-rc.4`。将安装包保存在固定目录，在该目录打开 PowerShell，把 `desktop` 换成实际配置名称。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
+运行 `dsh --version` 确认版本为 `0.3.0-rc.4`。将 `desktop` 换成实际配置名称，然后[从 npm 安装 Blindspot](https://www.npmjs.com/package/dsh-blindspot)。
+
+~~~powershell
+$targetProfile = 'desktop'
+dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+~~~
+
+如需离线安装，请将安装包保存在固定目录，并在该目录打开 PowerShell。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +83,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

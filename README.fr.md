@@ -1,4 +1,4 @@
-# Blindspot · v1.9.0
+# Blindspot · v1.9.1
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -11,11 +11,18 @@ L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs 
 
 ## Installation
 
-Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Conservez le paquet dans un dossier permanent, ouvrez PowerShell dans ce dossier et remplacez `desktop` par le nom de votre profil. Pour compiler les sources, lancez `npm run release` dans le dépôt puis ouvrez `dist`.
+Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Remplacez `desktop` par le nom de votre profil et installez [Blindspot depuis npm](https://www.npmjs.com/package/dsh-blindspot).
+
+~~~powershell
+$targetProfile = 'desktop'
+dsh plugin --profile $targetProfile add dsh-blindspot@1.9.1
+~~~
+
+Pour une installation hors ligne, conservez l’archive dans un dossier permanent et ouvrez PowerShell dans ce dossier. Pour créer l’archive à partir des sources, exécutez `npm run release` dans le dépôt puis ouvrez `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.1.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +83,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.8.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.9.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
