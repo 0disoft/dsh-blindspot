@@ -28,5 +28,9 @@
   "duplicate": "Instrucción duplicada",
   "limit": "Límite de dos reglas",
   "length": "Límite de longitud",
-  "unknown": "Señal desconocida"
+  "unknown": "Señal desconocida",
+  "text": "Límites del texto transformado",
+  "textText": "Resalta sobre el original. Prueba cortes Unicode y reserva espacio para sufijos únicos en nombres largos.",
+  "persist": "La interfaz depende del guardado",
+  "persistText": "Confirma antes de mostrar éxito. Si falla, restaura la interfaz y el saldo. Prueba un reintento."
 }

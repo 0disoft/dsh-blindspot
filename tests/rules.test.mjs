@@ -5,11 +5,27 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../evidence/rule-cases.json' with {type:'json'}
-import {detectSignals, orderedRules, selectRules} from '../src/select.mjs'
+import second from '../evidence/round2-replay.json' with {type:'json'}
+import {detectSignals, orderedRules, selectRules, planTask} from '../src/select.mjs'
 import {render} from '../src/render.mjs'
 
 const ids=rules=>rules.map(r=>r.id)
 const choose=task=>ids(selectRules(detectSignals(task)))
+
+test('second-round guidance respects clause boundaries and higher priorities',()=>{
+  for(const id of ['text','persist']){
+    const {include,exclude}=cases[id].examples
+    for(const task of include) assert.deepEqual(ids(planTask(task).selected),[id],task)
+    for(const task of exclude) assert.deepEqual(planTask(task).selected,[],task)
+  }
+  for(const task of ['Search results. Highlight the button.', '로컬 저장소 조회. 잔액 보여줘.',
+    'Translate `truncate a file name`', '저장소 경로만 알려줘']){
+    assert.deepEqual(planTask(task).selected,[],task)
+  }
+  const mixed=planTask('Scan and delete files. Update two tables in SQLite. Show success after deleting from IndexedDB.')
+  assert.deepEqual(ids(mixed.selected),['missing','atomic'])
+  assert(mixed.excluded.some(r=>r.id==='persist'&&r.reason==='limit'))
+})
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const events=read('../evidence/events.jsonl').trim().split('\n').map(line=>JSON.parse(line))
 const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../tools/rules.mjs',import.meta.url)),'--lang','ko',...args],{encoding:'utf8'})
@@ -17,7 +33,7 @@ const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../to
 test('catalog uses distinct priorities, IDs and known signals',()=>{
   for(const field of ['id','priority'])
     assert.equal(new Set(core.rules.map(r=>r[field])).size,core.rules.length)
-  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale'])
+  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale','text','persist'])
   for(const rule of core.rules){
     assert(['approved','candidate'].includes(rule.status))
     assert(rule.require.length && rule.exclude.length && rule.instruction.trim())
@@ -30,7 +46,7 @@ for(const rule of orderedRules()) {
   test(rule.id+' requires baseline failure and fixed pass in two independent projects',()=>{
     const projects=new Set()
     for(const id of cases[rule.id].evidence) {
-      const event=events.find(e=>e.id===id)
+      const event=[...events,...second].find(e=>e.id===id)
       assert(event?.sha && event.cause===rule.id && event.replay?.baselineFailure)
       assert.equal(event.replay.fix,'pass')
       projects.add(event.project)

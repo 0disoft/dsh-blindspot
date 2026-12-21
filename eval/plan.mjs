@@ -4,6 +4,9 @@ import {render} from '../src/render.mjs'
 import {createHash} from 'node:crypto'
 import core from '../rules/core.json' with {type:'json'}
 
+// Keep the original static control and contrasts scoped to the pilot's targets.
+// Run dynamic selection on the full catalog to detect new false positives.
+export const pilotRules=orderedRules().filter(r=>tasks.some(t=>t.target&&t.rule===r.id))
 export const settings={model:'deepseek-account/deepseek-flash',dsh:'0.3.0-rc.4',
   language:'JavaScript',maxSeconds:180,attempts:1,tools:false}
 const directions='Node.js용 단일 ES 모듈로 작성해. 동기 함수 solve를 이름으로 export해. import, 외부 의존성, 콘솔 출력 없이 동작해야 해. 도구를 사용하지 말고 설명과 코드 펜스 없이 코드만 답해.'
@@ -13,7 +16,7 @@ export function fingerprint(text){
 
 // Each condition occupies each position equally, including in target-only pairs.
 export function schedule(disabled=null){
-  if(disabled!==null&&!orderedRules().some(r=>r.id===disabled)) throw Error('Unknown ablation')
+  if(disabled!==null&&!pilotRules.some(r=>r.id===disabled)) throw Error('Unknown ablation')
   const catalog={...core,rules:core.rules.filter(r=>r.id!==disabled)}
   const rows=[]
   for(let repeat=1;repeat<=2;repeat++){
@@ -21,7 +24,7 @@ export function schedule(disabled=null){
       const order=['ABC','BCA','CAB','ACB','BAC','CBA'][Math.floor(i/2)+3*(repeat-1)]
       const prompt=t.text+'\n\n'+directions
       for(const arm of order){
-        const rules=arm==='A'?[]:arm==='B'?orderedRules():planTask(prompt,catalog).selected
+        const rules=arm==='A'?[]:arm==='B'?pilotRules:planTask(prompt,catalog).selected
         rows.push({id:String(rows.length+1).padStart(2,'0'),key:t.key,repeat,arm,
           target:t.target,rule:t.rule,prompt,promptHash:fingerprint(prompt),
           ids:rules.map(r=>r.id),guidance:render(rules)})
@@ -46,7 +49,7 @@ export function routing(){
       }]
     })),
     cases:c.filter(p=>p.repeat===1).map(p=>({key:p.key,expected:p.target?[p.rule]:[],selected:p.ids})),
-    ablation:orderedRules().map(r=>{
+    ablation:pilotRules.map(r=>{
       const subset=schedule(r.id).filter(p=>p.arm==='C')
       return {disabled:r.id,
         lostTargetSlots:c.filter((p,i)=>p.target&&p.ids.includes(p.rule)&&!subset[i].ids.includes(p.rule)).length,

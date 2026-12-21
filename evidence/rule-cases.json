@@ -47,5 +47,57 @@
         "작업 큐 재할당에 대한 주석만 정리해"
       ]
     }
+  },
+  "text": {
+    "evidence": [
+      "R2-02-S1-1",
+      "R2-05-S1-1"
+    ],
+    "examples": {
+      "include": [
+        "검색 결과에서 일치하는 문자열을 강조해",
+        "이름을 복제할 때 길이 제한을 적용해",
+        "Highlight matches in search results",
+        "Truncate a duplicate file name",
+        "高亮搜索结果中的匹配项",
+        "截断重复的文件名",
+        "खोज परिणाम में मिलान हाइलाइट करें",
+        "फ़ाइल नाम की लंबाई सीमा लगाएँ",
+        "Resaltar coincidencias en los resultados de búsqueda",
+        "Truncar el nombre de archivo",
+        "Surligner les résultats de recherche",
+        "Tronquer le nom de fichier"
+      ],
+      "exclude": [
+        "검색 결과 강조 관련 문서만 수정해",
+        "Truncate a duplicate file name, comments only"
+      ]
+    }
+  },
+  "persist": {
+    "evidence": [
+      "R2-05-S3-1",
+      "R2-06-S3-1"
+    ],
+    "examples": {
+      "include": [
+        "IndexedDB에서 삭제 후 성공 표시를 구현해",
+        "로컬 저장소에 구매 결과를 저장하고 잔액을 갱신해",
+        "Show a success toast after deleting from IndexedDB",
+        "Update the balance after a purchase in local storage",
+        "本地存储删除后显示成功提示",
+        "购买后更新本地存储和余额",
+        "स्थानीय संग्रह में लिखने के बाद सफलता दिखाएँ",
+        "खरीद पर localStorage और शेष राशि बदलें",
+        "Mostrar éxito tras eliminar de IndexedDB",
+        "Actualizar el saldo en almacenamiento local",
+        "Afficher un succès après suppression dans IndexedDB",
+        "Mettre à jour le solde dans le stockage local"
+      ],
+      "exclude": [
+        "로컬 저장소 구매 문서만 수정",
+        "Preview the balance in local storage"
+      ]
+    }
   }
 }

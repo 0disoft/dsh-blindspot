@@ -6,6 +6,8 @@ const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').tr
 const patterns = Object.entries(core.signals).map(([key,terms]) => [
   key, terms.map(term => {
     const literal = normalize(term).replace(/[.*+?^$()|[\]\\]/g,'\\$&')
+    // 저장소 names a repository or store and does not imply a save.
+    if (key==='effect' && literal==='저장') return /저장(?!소)/u
     // Avoid English substring hits (e.g. async vs sync), allow Korean particles.
     return new RegExp((/^[a-z]/.test(literal) ? '(?<![a-z0-9_])' : '') +
       literal + (/[a-z]$/.test(literal) ? '(?![a-z0-9_])' : ''),'u')
@@ -41,7 +43,7 @@ export function selectRules(signals, catalog=core, locale='ko') {
   return decide([seen],catalog,locale).selected
 }
 
-const write=/(저장|기록|갱신|수정|삽입|추가|삭제|변경|동기화|쓰기|업데이트|이체|保存|写入|更新|删除|插入|सहेज|लिख|अपडेट|हटाएँ|guardar?|actualiza|escrib|insertar|enregistr|écri|mettre à jour|mets à jour|modifi|\b(?:insert|update|write|save|delete|commit|transfer)\b)/u
+const write=/(저장(?!소)|기록|갱신|수정|삽입|추가|삭제|변경|동기화|쓰기|업데이트|이체|保存|写入|更新|删除|插入|सहेज|लिख|अपडेट|हटाएँ|guardar?|actualiza|escrib|insertar|enregistr|écri|mettre à jour|mets à jour|modifi|\b(?:insert|update|write|save|delete|commit|transfer)\b)/u
 const negative=/(?:삭제|저장|기록|갱신|쓰기|변경|덮어쓰기|정리|수정|동기화|재시도|재할당)(?:을|를)?\s*(?:하?지\s*(?:마|말|않)|금지|없이|제외)|\b(?:do not|don't|never|without)\s+(?:delete|update|write|save|retry|sync|overwrite|deleting|writing|saving)\b/gu
 const localNegative=/不(?:要|应)?(?:删除|保存|重试|更新|覆盖)|禁止(?:删除|保存|更新)|(?:हटाएँ|हटाना|हटाओ|सहेजें|सहेजो|लिखें) मत|(?:न|मत) (?:हटाएँ|हटाओ|सहेजें|सहेजो|लिखें)|\b(?:no |sin )(?:borr\w*|elimin\w*|guard\w*|actualiz\w*)|\bne (?:pas )?(?:supprim\w*|enregistr\w*|modifi\w*)(?: pas)?/gu
 const metrics=/(?:횟수|지연\s*시간|통계|차트|평균|latency|retry count|statistics|统计|आँकड़े|estadísticas|statistiques)/u

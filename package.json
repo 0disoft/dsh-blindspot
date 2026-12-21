@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Task-specific coding reminders for DeepSeek Flash 1214 in six languages",
   "main": "./src/index.mjs",
   "files": ["src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],

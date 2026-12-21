@@ -1,8 +1,11 @@
-# Blindspot · v0.7.0
+# Blindspot · v0.8.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
 Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，帮助 DeepSeek 4.1 Flash 1214 区分查询失败和空结果、统一处理相关数据库写入，并防止迟到的响应覆盖最新状态。
+
+`text` 提醒你检查搜索高亮的字符边界，以及限制名称长度时是否保留唯一后缀。
+`persist` 检查本地存储失败后是否仍显示成功或错误余额。
 
 ## 安装
 
@@ -10,7 +13,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.8.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -40,7 +43,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.6.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

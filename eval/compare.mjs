@@ -1,6 +1,5 @@
-import {schedule,settings} from './plan.mjs'
+import {schedule,settings,pilotRules} from './plan.mjs'
 import {grade} from './grade.mjs'
-import {orderedRules} from '../src/select.mjs'
 
 const median=values=>{
   if(!values.length || values.some(v=>!Number.isFinite(v))) return null
@@ -21,7 +20,7 @@ export function evaluate(plan,submission){
   if(status!=='ok' && !['aborted','error','timeout'].includes(status)) throw Error('Invalid status '+id)
   if(status!=='ok'||seconds>settings.maxSeconds) return {...slot,status:seconds>settings.maxSeconds?'timeout':status}
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||
-     ids.some(id=>!orderedRules().some(rule=>rule.id===id))||
+     ids.some(id=>!pilotRules.some(rule=>rule.id===id))||
      (arm!=='C'&&JSON.stringify(ids)!==JSON.stringify(plan.ids)))
     return {...slot,status:'condition-mismatch'}
   const result=grade(key,source)
@@ -80,7 +79,7 @@ export function compare(submissions){
   }
   // Here every positive task selects exactly one rule. A has no plugin at all,
   // so these paired contrasts are directional evidence, not causal isolation.
-  const byRule=orderedRules().map(({id})=>{
+  const byRule=pilotRules.map(({id})=>{
     const contrasts=rows.filter(r=>r.arm==='C'&&r.target&&r.rule===id).map(c=>{
       const a=rows.find(r=>r.arm==='A'&&r.key===c.key&&r.repeat===c.repeat)
       if(c.status!=='graded'||a.status!=='graded'||c.selectionMismatch) return 'unknown'
