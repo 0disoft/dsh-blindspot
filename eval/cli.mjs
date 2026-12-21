@@ -2,6 +2,7 @@ import {mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {routing,schedule,settings,fingerprint,approvedIds} from './plan.mjs'
+import {writeExclusive} from '../src/journal-store.mjs'
 import {compare} from './compare.mjs'
 
 const [mode,dir,slot,receipt]=process.argv.slice(2)
@@ -52,7 +53,7 @@ else if(mode==='prepare'&&dir){
       if(parse(join(folder,file)).session===data.session) throw Error('Reused session')
     const allowed=['session','promptHash','model','dsh','status','seconds','inputTokens','outputTokens','instructionTokens','ids','source']
     const entry=Object.fromEntries(allowed.map(k=>[k,data[k]]))
-    writeFileSync(join(folder,slot+'.json'),JSON.stringify(entry)+'\n',{flag:'wx'})
+    writeExclusive(join(folder,slot+'.json'),JSON.stringify(entry)+'\n')
     process.exit(0)
   }
   const responses=Object.fromEntries(readdirSync(folder).map(file=>{

@@ -153,3 +153,35 @@ test('CLI freezes prompts, keeps fixtures out of generation dirs and refuses ove
   writeFileSync(file,JSON.stringify(receipt(plans[1])))
   assert.throws(()=>cli('record','02',file))
 })
+
+test('a partial receipt write does not block the batch or discard other slots',t=>{
+  const temp=mkdtempSync(join(tmpdir(),'blindspot-full-'))
+  t.after(()=>rmSync(temp,{recursive:true,force:true}))
+  const dir=join(temp,'batch')
+  const script=fileURLToPath(new URL('../eval/cli.mjs',import.meta.url))
+  const cli=(mode,...args)=>execFileSync(process.execPath,[script,mode,dir,...args],{encoding:'utf8'})
+  cli('prepare')
+  const file=join(temp,'response.json')
+  writeFileSync(file,JSON.stringify(receipt(plans[0])))
+  cli('record','01',file)
+  const folder=join(dir,'submissions')
+  const first=readFileSync(join(folder,'01.json'),'utf8')
+  writeFileSync(file,JSON.stringify(receipt(plans[1])))
+  const preload=join(temp,'full.cjs')
+  writeFileSync(preload,`
+    const fs=require('node:fs')
+    const write=fs.writeFileSync
+    fs.writeFileSync=(target,text,options)=>{
+      write(target,text.slice(0,12),options)
+      throw Object.assign(Error('disk full'),{code:'ENOSPC'})
+    }
+    require('node:module').syncBuiltinESMExports()
+  `)
+  assert.throws(()=>execFileSync(process.execPath,
+    ['--require',preload,script,'record',dir,'02',file],{stdio:'pipe'}),/ENOSPC/)
+  assert.deepEqual(readdirSync(folder),['01.json'])
+  assert.equal(readFileSync(join(folder,'01.json'),'utf8'),first)
+  assert.equal(JSON.parse(cli('compare')).arms.A.fullPass,1)
+  cli('record','02',file)
+  assert.deepEqual(readdirSync(folder).sort(),['01.json','02.json'])
+})
