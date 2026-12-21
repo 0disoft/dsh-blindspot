@@ -27,8 +27,10 @@ const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,
 /** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
-  return task.replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
-    .replace(/\S+/gu,word=>/[\\/]/u.test(word)?' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''):word)
+  const text=task.replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
+  if(!/[\\/]/u.test(text)) return text
+  // Start only at token boundaries so path prefixes cannot leak into the prose.
+  return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''))
 }
 
 /** @param {string} text */
