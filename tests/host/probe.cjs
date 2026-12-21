@@ -188,6 +188,16 @@ module.exports = {
           assert.deepEqual(JSON.parse((await journal('journal list')).text),[])
         }
         if(mode==='install'){
+          const review=await create()
+          review.ctx.emit('agent/inbox/claimed',{agent:review,turn:1,message:{
+            source:{kind:'user'},content:[{type:'text',text:'Truncate a Unicode filename'}]}})
+          assert.match((await assemble(review))[0],/Intl\.Segmenter/)
+          review.ctx.emit('session/event',review.session,{type:'assistant/message',seq:1,data:{
+            turn:1,step:1,message:{id:crypto.randomUUID(),role:'assistant',source:selection,
+              content:[{type:'text',text:'~~~js\nconst split = new Intl.Segmenter()\n~~~'}]}
+          }})
+          const diagnostics=await ctx.commands.execute(review,'/blindspot results',[],new AbortController().signal)
+          assert.equal(JSON.parse(diagnostics.result.text).polyfill,'missing-fallback')
           const check=await create()
           await enable(check,'verify',' trim.js')
           const trim=async input=>(await ctx.commands.execute(check,'/blindspot '+input,[],new AbortController().signal)).result.text

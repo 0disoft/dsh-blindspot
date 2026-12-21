@@ -143,7 +143,7 @@ export interface HostEvent {
     turn:number
     header?:{config?:Model;adapterDefaults?:{reasoningEffort?:string}}
     reason?:{kind:string}
-    message?:{source?:Model}
+    message?:{source?:Model;content?:{type:string;text?:string}[]}
     usage?:Usage
     stream?:{type:string;chunk?:{type:string;usage?:Usage}}[]
   }

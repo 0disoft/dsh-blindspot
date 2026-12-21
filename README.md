@@ -1,30 +1,33 @@
-# Blindspot · v1.10.2
+# Blindspot · v1.11.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
 Blindspot automatically adds short coding reminders in DeepSeek Harness, regardless of your model or provider. It covers incomplete lookups, database transactions and late responses.
 
 The `text` reminder checks character boundaries in search highlights and suffixes on length-limited names. For user-visible length limits, test joined emoji and Indic conjuncts such as `क्ष` (Unicode GB9c) with and without `Intl.Segmenter`. Use a grapheme polyfill when needed. The optional code point check cannot verify this.
+
+For `text` tasks Blindspot automatically inspects JavaScript replies and approved whole-file JS writes without running code. `/blindspot status` shows the warning for this request. In `/blindspot results`, `polyfill` is `missing-fallback` for an apparent unguarded `new Intl.Segmenter()`, `unverified` for uncertainty or `null` for no finding. The check is limited to 65,536 UTF-16 units per input. Test with the API disabled to verify actual behavior.
+
 `persist` checks that failed local writes leave no false success message or incorrect balance.
 
 Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance length (Unicode code points and UTF-8 bytes).
 
 ## Install
 
-**npm · 1.10.2**  ·  **Automatic reminders and settings**
+**npm · 1.11.0**  ·  **Automatic reminders and settings**
 
 Check that `dsh --version` reports `0.3.0-rc.4`. Replace `desktop` with your profile name and install [Blindspot from npm](https://www.npmjs.com/package/dsh-blindspot).
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.10.2
+dsh plugin --profile $targetProfile add dsh-blindspot@1.11.0
 ~~~
 
 For offline installation, keep the archive in a stable folder and open PowerShell there. To build it from source, run `npm run release` in the repository and open `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -87,7 +90,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

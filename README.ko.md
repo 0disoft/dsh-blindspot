@@ -1,30 +1,33 @@
-# Blindspot · v1.10.2
+# Blindspot · v1.11.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
 Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작업에 맞는 구현 지침을 자동으로 추가합니다. 조회 실패와 빈 결과 구분, 연관된 DB 쓰기의 트랜잭션 처리, 늦게 도착한 응답 처리를 안내합니다.
 
 `text`는 검색 결과를 강조하거나 이름 길이를 제한할 때 문자 경계와 접미사가 유지되는지 확인하도록 안내합니다. 눈에 보이는 글자 수를 제한할 때는 `Intl.Segmenter`가 있는 환경과 없는 환경에서 복합 이모지와 `क्ष` 같은 인도계 문자 결합(유니코드 GB9c)을 테스트하세요. 미지원 환경에서는 글자 경계를 보존하는 폴리필을 사용하세요. 선택적 코드 포인트 검증은 이 경계까지 확인하지 않습니다.
+
+`text` 규칙이 선택되면 JavaScript 답변과 승인된 JS 파일 전체 쓰기를 자동으로 분석합니다. 코드를 실행하지 않습니다. 현재 요청의 경고는 `/blindspot status`에서 확인하세요. `/blindspot results`의 `polyfill` 값은 `new Intl.Segmenter()`의 대체 구현 누락이 의심되면 `missing-fallback`, 판단이 어려우면 `unverified`, 진단이 없으면 `null`입니다. 검사 한도는 입력당 UTF-16 코드 단위 65,536개입니다. 실제 동작은 API를 끈 상태에서 별도로 테스트하세요.
+
 `persist`는 로컬 저장 실패 후 성공 표시나 잔액 변경이 남는지 점검합니다.
 
 미리보기와 CLI `--explain`에서 동일한 규칙 ID, 제외 코드, 삽입 길이(유니코드 코드 포인트·UTF-8 바이트)를 확인할 수 있습니다.
 
 ## 설치
 
-**npm · 1.10.2**  ·  **자동 지침 및 설정 화면**
+**npm · 1.11.0**  ·  **자동 지침 및 설정 화면**
 
 `dsh --version`으로 버전이 `0.3.0-rc.4`인지 확인하세요. `desktop`을 실제 프로필 이름으로 바꾼 뒤 [npm에서 Blindspot](https://www.npmjs.com/package/dsh-blindspot)을 설치하세요.
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.10.2
+dsh plugin --profile $targetProfile add dsh-blindspot@1.11.0
 ~~~
 
 오프라인 설치 시에는 압축 파일을 계속 보관할 폴더에서 PowerShell을 여세요. 소스에서 직접 빌드하려면 저장소에서 `npm run release`를 실행한 뒤 `dist` 폴더로 이동하세요.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -87,7 +90,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

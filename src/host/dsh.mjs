@@ -1,4 +1,6 @@
 /** @import * as T from '../contracts.js' */
+import {inspectReply,inspectSource} from '../polyfill.mjs'
+import {resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {createCost} from '../cost.mjs'
 import {createMonitor} from '../guard.mjs'
@@ -87,6 +89,21 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const last = new WeakMap()
   /** @type {WeakMap<T.Agent,object>} */
   const automatic=new WeakMap()
+  /** @typedef {{agent:T.Agent,turn:number,model:string|undefined,open:boolean,finding?:import('../polyfill.mjs').Finding}} Review */
+  /** @type {WeakMap<object,Review>} */
+  const reviews=new WeakMap()
+  /** @param {T.Agent} agent */
+  function reviewFor(agent){
+    const review=reviews.get(agent.session)
+    if(review?.agent===agent&&review.model===identity(agent.model.current())&&
+       (sessions.has(agent)||autoEnabled(agent))&&!excludedIds(agent).has('text'))return review
+  }
+  /** @param {Review} review @param {import('../polyfill.mjs').Finding|undefined} finding */
+  function report(review,finding){
+    if(!finding||review.finding==='missing-fallback')return
+    review.finding=finding
+    if(finding==='missing-fallback')console.warn('Blindspot · '+translate(language(review.agent)).polyfillMissing)
+  }
   /** @type {WeakSet<object>} */
   const paused=new WeakSet()
   /** @param {T.Agent} agent */
@@ -114,6 +131,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     const session=activeSession(agent)
     try {
       if (message?.source?.kind !== 'user') return session?.hints.block()
+      reviews.delete(agent.session)
       automatic.delete(agent)
       last.delete(agent)
       if(session){
@@ -123,8 +141,12 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       }else if(!autoEnabled(agent))return
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
+      const decision=planFor(agent,text)
+      if(decision.selected.some(rule=>rule.id==='text')){
+        reviews.set(agent.session,{agent,turn,model:identity(agent.model.current()),open:true})
+      }
       if(!session){
-        last.set(agent,planFor(agent,text))
+        last.set(agent,decision)
         automatic.set(agent,agent.session)
         return
       }
@@ -133,7 +155,6 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         session.cost.claim(session,language(agent),agent.model.current(),text,turn,excluded)
       }
       catch{session.cost.invalidate('snapshot')}
-      const decision = planFor(agent,text)
       session.hints.start(decision.selected,text)
       last.set(agent,decision)
     } catch { sessions.get(agent)?.hints.stop() }
@@ -141,6 +162,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
 
   /** @param {T.Agent} agent */
   function disable(agent) {
+    reviews.delete(agent.session)
     automatic.delete(agent)
     approvals.delete(agent)
     const approved=sessions.get(agent)
@@ -333,7 +355,8 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      const finding=(action==='status'||action==='results')?reviewFor(agent)?.finding:undefined
+      if(action==='results')return response(JSON.stringify({polyfill:finding??null,policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>excludedIds(agent).has(id)).join(', ')||'—')
@@ -345,10 +368,12 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         if(ids.size) exclusions.set(agent,ids)
         else exclusions.delete(agent)
         sessions.get(agent)?.hints.stop()
+        reviews.delete(agent.session)
         last.delete(agent)
         return response(status+' · '+excluded())
       }
       if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
+        (finding?'\n'+(finding==='missing-fallback'?t.polyfillMissing:t.polyfillUnknown):'')+
         '\n'+t.aliasOnly+' · '+manifest.target.build+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
@@ -386,8 +411,19 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   try {
     dispose.push(ctx.on('agent/inbox/claimed',claim))
     dispose.push(ctx.on('session/event',(host,event)=>{
+      if(closed)return
+      const review=reviews.get(host)
+      if(review?.open&&event.data?.turn===review.turn){
+        if(event.type==='turn/end')review.open=false
+        if(event.type==='assistant/message'&&Array.isArray(event.data.message?.content)){
+          try{
+            if(review.agent.session===host&&reviewFor(review.agent)===review)
+              report(review,inspectReply(event.data.message.content))
+          }catch{review.finding??='unverified'}
+        }
+      }
       const cost=metered.get(host)
-      if(!cost||closed)return
+      if(!cost)return
       try{cost.event(event)}catch{cost.invalidate('usage')}
     }))
     // Observe after host authorization. Never alter arguments, decisions or tool results.
@@ -409,6 +445,13 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       const session=activeSession(exec.agent)
       if(session){
         try{
+          const review=reviewFor(exec.agent)
+          const {file_path,content}=exec.arguments??{}
+          if(review?.open&&!result.isError&&exec.name==='write'&&typeof content==='string'&&
+             typeof file_path==='string'&&/\.[cm]?js$/i.test(file_path)&&
+             resolve(session.scope.root,file_path)===session.scope.file)report(review,inspectSource(content))
+        }catch{ /* Optional diagnostics must not interfere with approved checks. */ }
+        try{
           attempts.end(session,exec,result)
         }catch{session.hints.block();session.record('unverified','observer')}
       }
@@ -416,6 +459,8 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     dispose.push(ctx.on('agent/status',({agent,status})=>{
       if(status==='idle'){
         automatic.delete(agent)
+        const review=reviews.get(agent.session)
+        if(review?.agent===agent)review.open=false
         sessions.get(agent)?.hints.stop()
         const session=activeSession(agent)
         if(session&&!attempts.busy(session))session.guard.inspect()

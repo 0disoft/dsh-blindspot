@@ -538,3 +538,25 @@ test('a new user task revokes a late write even if its expected bytes arrive',as
   assert.equal(last().reason,'new-task')
   assert.doesNotMatch(run('patch').text,/@@/)
 })
+
+test('polyfill review observes only successful whole writes to the approved JS path',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {claim,run,approve,change,call,end,root}=setup(t)
+  const source='export function makeName(name){return new Intl.Segmenter().segment(name)}'
+  const diagnostic=()=>JSON.parse(run('results').text).polyfill
+  approve()
+  claim()
+  end(call(source),{isError:true})
+  assert.equal(diagnostic(),null)
+  claim()
+  const outside=call(source)
+  outside.arguments.file_path=join(root,'other.js')
+  end(outside)
+  assert.equal(diagnostic(),null)
+  claim()
+  await change(source)
+  assert.equal(diagnostic(),'missing-fallback')
+  claim()
+  await change('export const segmenter = Intl.Segmenter ?? Fallback')
+  assert.equal(diagnostic(),'unverified')
+})

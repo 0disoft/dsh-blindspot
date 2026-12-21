@@ -228,7 +228,7 @@ for(const lang of languages)test(lang+' automatic filename guidance preserves gr
   assert(t.textRemaining.includes('Intl.Segmenter'))
   assert(t.textRemaining.includes('GB9c'))
   assert(t.textRemaining.includes('\u0915\u094d\u0937'))
-  for(const prompt of ['힌디어 결합 문자 길이 제한을 구현해 줘','संयुक्त अक्षर छाँटें','Truncate Devanagari conjuncts']){
+  for(const prompt of ['힌디어 결합 문자 길이 제한을 구현해 줘','संयुक्त अक्षर छाँटें','Truncate Devanagari conjuncts','Truncate with Intl.Segmenter']){
     f.claim(a,prompt)
     assert.equal(f.render(a),full)
   }
@@ -311,5 +311,44 @@ test('provider switches preserve automatic guidance but revoke pending and activ
   assert.match(f.run(a,'status'),/AUTO/)
   assert.match(f.render(a,a.model.current()),/조회 실패/)
   assert.equal(JSON.parse(f.run(a,'results')).journal,false)
+  f.unload()
+})
+
+test('automatic polyfill report is isolated by request, session and user controls',t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const f=fixture(plugin.Config({})),a=agent(),b=agent()
+  const claim=(turn,text='Truncate a Unicode filename')=>f.emit('inbox/claimed',{
+    agent:a,turn,message:{source:{kind:'user'},content:[{type:'text',text}]}})
+  const event=(host,turn,type='assistant/message')=>f.events.get('session/event')(host,{
+    type,data:{turn,message:{content:[{type:'text',text:'const privateName = new Intl.Segmenter()'}]}}})
+  const result=who=>JSON.parse(f.run(who,'results')).polyfill
+  claim(1)
+  event(b.session,1)
+  event(a.session,2)
+  assert.equal(result(a),null)
+  event(a.session,1)
+  event(a.session,1,'turn/end')
+  assert.equal(result(a),'missing-fallback')
+  assert.equal(result(b),null)
+  assert.match(f.run(a,'status'),/GB9c/)
+  assert(!f.run(a,'results').includes('privateName'))
+  claim(2)
+  event(a.session,2,'turn/end')
+  event(a.session,2)
+  assert.equal(result(a),null)
+  claim(3,'Write a sorting function')
+  event(a.session,3)
+  assert.equal(result(a),null)
+  claim(4)
+  f.run(a,'off')
+  event(a.session,4)
+  assert.equal(result(a),null)
+  f.run(a,'auto')
+  f.run(a,'hint exclude text')
+  claim(5)
+  event(a.session,5)
+  assert.equal(result(a),null)
+  assert.equal(warn.mock.callCount(),1)
+  assert(!warn.mock.calls[0].arguments.join('').includes('privateName'))
   f.unload()
 })
