@@ -1,0 +1,566 @@
+[
+  {
+    "name": "01-SyncTwin",
+    "start": "b4a47b0f067ea91e703dc77aa56282d1398d1eea",
+    "end": "5b3afaf38186f60cbec349457c83a8899d969adf",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "복원과 범위 밖 상위 디렉터리 보존",
+        "hashes": [
+          "96ef0384e13a81bf00c46ec68f5dc7d550b98d67",
+          "f47afb9ba474c2adac88ac81175616fd3ed21ce0"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "경로 정규화·프로필 입력·범위 제한 22건",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "저널 읽기 실패 시 중단된 실행 보존",
+        "hashes": [
+          "f4e70f080b7fd9869294a0e55fe66e4f747f6059",
+          "1944067c9f5a21939747e8cb1452e258e9eae5db"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "Windows 파일 교체 실패와 중복 저널",
+        "hashes": [
+          "3b1d1c69729aa2a0fcb5f4235988b7f51cfcfbbc",
+          "e1554690c6d2faafcdaf113fa1efe6edf0c414a9"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "계획 생성·공통 트리 중복 계산",
+        "hashes": [
+          "585e4b6658c4c54a7ca188f5b87aad545e9bc163",
+          "17cf13f22eb39efcf7e0893002e3202829ad3b2a"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "체크포인트 생성과 저널 시작 통합",
+        "hashes": [
+          "da903f49b0685e9292664ad6dc3bc41f5569bc1e",
+          "5b3afaf38186f60cbec349457c83a8899d969adf"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "02-TalkNest",
+    "start": "c8f6a0b536cda109d41f6f1df18931bca9bee99b",
+    "end": "93f30abc0516b89dbe12db58587d96dd6cf7954b",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "검색 강조·스레드 답글과 읽음 위치",
+        "hashes": [
+          "4b4debc1fe22fe4b6c3278f17666fc9dff17b19f",
+          "915f76f65bc49a0613ac7ab16b8eb2783db616a9"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "인증·토큰·권한 등 17건",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "스키마 복원 후 백업 보존 순서",
+        "hashes": [
+          "9891ad37b89760be1305f98d5c530626350eb432",
+          "28d64e0732d7aca11a89f55f9638a4ea024e619d"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "이벤트 보존 경계와 소유자 승계",
+        "hashes": [
+          "aa13f0acfcb2345f1c1e1b968432b498947267c3",
+          "613a8eb71f2081371413daaa6590a21f73e830e7"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "멘션 일괄 처리",
+        "hashes": [
+          "3e872fe35a9d55ade924e0956c838ffcaba48f38"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "멤버십 정리와 삭제 이벤트 통합",
+        "hashes": [
+          "8ec582d621879ea410c9f20e4bd987fdcfeacccc",
+          "93f30abc0516b89dbe12db58587d96dd6cf7954b"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "03-TeamForge",
+    "start": "ac25325ada5f6a277aadb0a7d7e5fc3ad088bd68",
+    "end": "6373f289e418dab985627c87bd275280c6eb865e",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "결제 재승인·플랜 변경 경합",
+        "hashes": [
+          "fdaec40327fb65753ddccfdcc602e3631adde2b7",
+          "32a6956c19b0f9e9170811d3861975af77a908b7"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "세션·역할·입력 검증·로그 마스킹",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "장애 응답·스트림 정리와 작업 처리",
+        "hashes": [
+          "2790db8fa07c3f1d03d98faa164df4bbb14d4b48",
+          "9c104b9f6f1bc21d78ab55b06e109c830be0906c"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "감사 기록 실패 시 롤백 등",
+        "hashes": [
+          "7393c4689d8745db09af00f3d22605018df13880",
+          "c4a5609eede0c1ebc52149792f2a49139eeda8b5"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "보드 200건 조회 26 → 14회·열 끝 이동",
+        "hashes": [
+          "75d05852b6903d31e98f45130b188f49550b1ff9",
+          "878786154ba795a06316be2bb197fe6b66483820"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "저장량 차감·정리 등록과 업무 배정 통합",
+        "hashes": [
+          "e12771c210e34b80fd0fe8c04e32c096ecda9813",
+          "6373f289e418dab985627c87bd275280c6eb865e"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "04-MiniCommerce",
+    "start": "8108920d112d5d9acae2fcea6acc1e73375ad173",
+    "end": "459c76790f4e73abea46d690843f9f875e10eeed",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "긴 옵션명 및 공유 값 이름 변경",
+        "hashes": [
+          "8986c13b130af40f2d3c2dd5ee9bdbdd210b1631",
+          "c0f237f8be9722ffa3b9432f13fa14f0fd09520c"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "세션 폐기·사용자 간 접근·키 권한",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "결제 상세 조회 실패·손상된 페이지",
+        "hashes": [
+          "97a8845a544d27d374403d027f424f7716ddf7dc",
+          "8be4191fff37ffab978cd939c16a7322c8e63aa0"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "결제 대사 독립 표본과 대조군",
+        "hashes": [
+          "3356ecfbcf38384c15035ed77f6434c7d6a96572",
+          "7eb812b784d86503fa4f6eae9e25dfe82d6a3d3f"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "쿠폰 100장 사용 횟수 조회 100회 → 1회",
+        "hashes": [
+          "063ba46b684a3b4bbd0ab9df656bb77ca66c0a5a",
+          "3e3f5c1045d3760f6d51df6bd538ada279b44f0d"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "주문 견적·생성 시 장바구니 검증 통합",
+        "hashes": [
+          "459c76790f4e73abea46d690843f9f875e10eeed"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "05-PixelDesk",
+    "start": "d7806f58c726e98b4c53b20b9e751fe2500711ec",
+    "end": "1478953a5469ca84f31e17fdc885f6c5a3f9b746",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "limited",
+        "check": "긴 레이어 이름 복제. 단위 113건 통과, jsdom 제약 11건 미실행, E2E 3건 통과",
+        "hashes": [
+          "fbbd12cbbe7d7e1c86ab4593baa4c45a7641c38a"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "changed",
+        "check": "손상 PNG 거부 안내. 1회차 d0161ec에서 생긴 회귀",
+        "hashes": [
+          "45af86ca0d6481a537fe08d4a90ec25b73c2a094"
+        ]
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "IndexedDB 삭제 확정 전 성공 표시",
+        "hashes": [
+          "7b8b7f5372b541657a5bd5bf3687cd8a01d16433"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "저장 권한 거부 및 쓰기 실패 후 복원",
+        "hashes": [
+          "e6b8746ffbad47667ff693dba4eeb775ae2f7536"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "자동 저장 중복 조회",
+        "hashes": [
+          "293d09daa721bac88bd5a6901f7377c093a1ffbd"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "조정 레이어 검증 통합",
+        "hashes": [
+          "1478953a5469ca84f31e17fdc885f6c5a3f9b746"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "06-VoidRush",
+    "start": "ed104ec5145f1ef2d9bc6603a97a91fd4cedb3ac",
+    "end": "8632e850531d4242fa4f2e330aa4e752e186bb23",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "보스 등장 경계와 신기록 판정",
+        "hashes": [
+          "ef20b4c17de3c0cd3706774b3baec879488c3ad9",
+          "dc12091cd80406b3c3e018f44957acc17d1e2f71"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "로컬 저장 파일·구매·표시 계약",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "저장 실패 시 구매 상태 보존",
+        "hashes": [
+          "ce092a7a9cf9ffbc262cbce2c5b5a2336e2b9bc3"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "미저장 보상·구매 재시도",
+        "hashes": [
+          "ff9789a9a4379fcc285b6704643f1ad4f979b38a"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "공간 해시 셀 초기화",
+        "hashes": [
+          "a31dca2b15c274c53254320338ad9355bbbf6c62"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "진화 판정과 안내 통합",
+        "hashes": [
+          "8632e850531d4242fa4f2e330aa4e752e186bb23"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "07-QuickIndex",
+    "start": "03d20ab05170cb4863bb3c6404e082621cc96969",
+    "end": "e94f04eaef4f37fac8bfbc4a7fd2f5e90745c01b",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "초기화 저널 복구. 1회차 미해결 07-S4-1 후속",
+        "hashes": [
+          "96ad717be2b8f33102aa00d051ff49c59ef92023"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "루프백·경로·잘못된 입력. OS 명령은 모의 검증",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "루트 삭제 전 복구·감시 배치 실패",
+        "hashes": [
+          "6ed5eb70c87c1e06410418f7b433530a10b6e24a",
+          "cca57c0526fb4ce4936c7ce9396e2c9adf3d2f34"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "삭제 롤백과 중첩 루트 재검색",
+        "hashes": [
+          "b4f032bc9ed00890722e0253eee31fb9d511d3ae",
+          "28196b731c1a21b5f3e07628bd1ea66bcbb41e41"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "검색 본문 변환 범위 제한",
+        "hashes": [
+          "b458054e4ceca27d3198c3cfc4ebb73ff5dd0cd1"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "문서 삭제·교체 통합",
+        "hashes": [
+          "e94f04eaef4f37fac8bfbc4a7fd2f5e90745c01b"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "08-ArcLite",
+    "start": "e9becd4dd63f371d4e10b5b2304e47926dd7460a",
+    "end": "033db26e8c993b3ac4783f127e13e1f74b33d253",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "분할 볼륨 번호와 재개 시 빈 필터",
+        "hashes": [
+          "82037c69decde2c3a4e8bf43a2f5444dd04c6dc1",
+          "c5e8ed9fcfb1a3110f680233750fea12b178e5a6",
+          "e27d89c867fe368bb4542a1a37f798f1b3e84bef"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "경로·인코딩·속성 복원·손상 입력",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "게시 롤백과 체크포인트 정리 실패",
+        "hashes": [
+          "6d0b02bc7cbcd39ae3a27e35ad86358a3f76ddbc",
+          "28f1a108ce5f65d63e525399c8c9003ce5e6ae6b"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "중단 후 인덱스 변경·프로세스 간 잠금",
+        "hashes": [
+          "307ca9917c2948568ecb48e5bdc4f9a6b511d92a",
+          "c972ac7e6e277ea6abeb621012bd06cfa261a151"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "와일드카드 탐색 범위",
+        "hashes": [
+          "830a36fe3c34ede761e585bf7a9444dd133ab6b1",
+          "28f1efe91dcf593bddd5e7dc04cf46ca3406cc5b"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "삭제 계획과 보존 파일 검증 통합",
+        "hashes": [
+          "5d450b0476d78cdc41ce276cc5e510a7624f0ef7",
+          "033db26e8c993b3ac4783f127e13e1f74b33d253"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "09-TaskPilot",
+    "start": "9d1be17d81a36d39a79fddc3a0e9b4ddea457c6b",
+    "end": "6921d063867159fee67095f3d3f4fb8b9e2a53c3",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "월초 자정이 없는 시간대의 월간 예약",
+        "hashes": [
+          "58dae7c260263341003ff86f3a3d4bf9a11dcf30"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "API·마스킹·정의 입력과 내보내기",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "시작 실패 보상과 상태 일치",
+        "hashes": [
+          "b2cb7a2f48356fb137f4bb197ee68eccbff64c1e"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "마지막 쓰기 실패와 재시도",
+        "hashes": [
+          "1ac2c5ab19f410400c39047ab4d255acbf5041f1"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "실행 이력 10만 건 날짜별 집계",
+        "hashes": [
+          "3f6401be6232a7ac22803f9ae02fd8c838406251"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "예약 계산 통합",
+        "hashes": [
+          "6921d063867159fee67095f3d3f4fb8b9e2a53c3"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "10-PulseBoard",
+    "start": "e1b4d0087446bbd8c376cebf5b8f833421021508",
+    "end": "1684302ebf0228a9e568b95234a819522672f2f3",
+    "stages": [
+      {
+        "stage": 1,
+        "status": "changed",
+        "check": "지연된 읽음 수와 이전 사용자 테마 응답",
+        "hashes": [
+          "d35dcc7fa9b35ea29009557c43a0cfc4d8863d7e",
+          "dac9290c5597590de276341c81ef06a7e53e5865"
+        ]
+      },
+      {
+        "stage": 2,
+        "status": "checked",
+        "check": "HTTP·WebSocket 입력·사용자별 범위·가져오기·오류 노출",
+        "hashes": []
+      },
+      {
+        "stage": 3,
+        "status": "changed",
+        "check": "DB 롤백 뒤 알림 복구·삭제 실패 후 미저장 편집",
+        "hashes": [
+          "ae8da7aa5bd2bf37ef89535b0977ac1ce0c3f7e9",
+          "d0bc79561fab20ab6b3e74829c7a1f29d8a13f52"
+        ]
+      },
+      {
+        "stage": 4,
+        "status": "changed",
+        "check": "복원 롤백과 저장 중 추가 편집 보존",
+        "hashes": [
+          "82cf519e238a1d84741f08570882217b245c1b2a",
+          "8e85b30a62918b383c8afbcd2eb3a6e8ebf646ed"
+        ]
+      },
+      {
+        "stage": 5,
+        "status": "changed",
+        "check": "프로필 전환 조회 4 → 2회·시계열 병합",
+        "hashes": [
+          "308deabb4e3b6db767c5693ad46ae1a6766e5f5a",
+          "08127c4a0504ab457ab42299c6d4473b57e2bc54"
+        ]
+      },
+      {
+        "stage": 6,
+        "status": "changed",
+        "check": "임계값 판정과 실행 취소 한도 통합",
+        "hashes": [
+          "0a346e7ae5896b557e79c122d20483d8863353c9",
+          "1684302ebf0228a9e568b95234a819522672f2f3"
+        ]
+      }
+    ]
+  }
+]

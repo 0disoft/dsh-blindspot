@@ -1,0 +1,46 @@
+[
+  {
+    "id": "R2-02-S1-1",
+    "project": "02-TalkNest",
+    "cause": "text",
+    "sha": "4b4debc1fe22fe4b6c3278f17666fc9dff17b19f",
+    "replay": {
+      "baselineFailure": "makeSearchSnippet returned a broken highlight for K한.txt",
+      "round1": "fail",
+      "fix": "pass"
+    }
+  },
+  {
+    "id": "R2-05-S1-1",
+    "project": "05-PixelDesk",
+    "cause": "text",
+    "sha": "fbbd12cbbe7d7e1c86ab4593baa4c45a7641c38a",
+    "replay": {
+      "baselineFailure": "firstNodeNameDuplicate timed out for a 60-unit name ending in two emoji",
+      "round1": "fail",
+      "fix": "pass"
+    }
+  },
+  {
+    "id": "R2-05-S3-1",
+    "project": "05-PixelDesk",
+    "sha": "7b8b7f5372b541657a5bd5bf3687cd8a01d16433",
+    "cause": "persist",
+    "replay": {
+      "baselineFailure": "Preset deletion reported success after IndexedDB transaction abort",
+      "round1": "fail",
+      "fix": "pass"
+    }
+  },
+  {
+    "id": "R2-06-S3-1",
+    "project": "06-VoidRush",
+    "sha": "ce092a7a9cf9ffbc262cbce2c5b5a2336e2b9bc3",
+    "cause": "persist",
+    "replay": {
+      "baselineFailure": "Balance dropped from 1000 to 820 after localStorage quota failure",
+      "round1": "fail",
+      "fix": "pass"
+    }
+  }
+]
