@@ -1,6 +1,18 @@
 #requires -Version 7.0
-param([Parameter(Mandatory)][string] $Package, [string] $Previous, [switch] $WithNaturalKorean)
+param([string] $Package, [string] $Previous, [switch] $WithNaturalKorean, [string] $ReportDir)
 $ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/../..").Path
+$pkg=Get-Content -Raw "$root/package.json" | ConvertFrom-Json
+$release=Get-Content -Raw "$root/rules/manifest.json" | ConvertFrom-Json
+$hostVersion=(dsh --version).Trim()
+if ($hostVersion -ne $pkg.engines.dsh -or $release.host -ne $hostVersion -or $pkg.version -ne $release.plugin) {
+    throw "Unsupported host or inconsistent metadata: $hostVersion"
+}
+if (!$Package) {
+    $Package="$root/dist/$($pkg.name)-$($pkg.version).tgz"
+    if (!$Previous) { $Previous="$root/dist/$($pkg.name)-$($release.rollback).tgz" }
+}
+$checks=[ordered]@{}
 $archive=(Resolve-Path -LiteralPath $Package).Path
 if ($Previous) { $Previous=(Resolve-Path -LiteralPath $Previous).Path }
 $oldHome=$env:DSH_HOME
@@ -15,15 +27,19 @@ function Install-Archive([string] $File) {
 }
 function Invoke-HostProbe([string] $Mode) {
     $probe=Join-Path $profileDir 'node_modules/blindspot-probe'
-    $version=if ($Mode -in 'previous','rollback') { '0.10.0' } else { '0.11.0' }
+    $previousMode=$Mode -in 'previous','rollback'
+    $version=if ($previousMode) { $release.rollback } else { $release.plugin }
+    $checks[$Mode]=[ordered]@{version=$version;status='failed'}
     if ($Mode -notin 'removed','incompatible') {
         $installed=Get-Content -Raw "$profileDir/node_modules/dsh-blindspot/package.json" | ConvertFrom-Json
         if ($installed.version -ne $version) { throw "Unexpected package version for $Mode" }
     }
     New-Item -ItemType Directory -Path $probe -Force | Out-Null
-    @{mode=$Mode;version=$version} | ConvertTo-Json | Set-Content "$probe/trial.json"
+    @{mode=$Mode;version=$version;current=(!$previousMode);target=$release.target} | ConvertTo-Json | Set-Content "$probe/trial.json"
     Copy-Item -LiteralPath "$PSScriptRoot/probe.cjs" -Destination "$probe/index.js"
     Copy-Item -LiteralPath "$PSScriptRoot/../../eval/cases/tasks.json" -Destination "$probe/tasks.json"
+    Copy-Item -LiteralPath "$PSScriptRoot/../../eval/field/projects.json" -Destination "$probe/projects.json"
+    Copy-Item -LiteralPath "$PSScriptRoot/../../locale/ko.json" -Destination "$probe/ko.json"
     Copy-Item -LiteralPath "$PSScriptRoot/../../examples/AGENTS.md.example" -Destination "$probe/static.md"
     '{"name":"blindspot-probe","version":"0.0.1","main":"index.js"}' | Set-Content "$probe/package.json"
     $overlay=@(
@@ -45,12 +61,15 @@ function Invoke-HostProbe([string] $Mode) {
     } finally { Pop-Location }
     $result=Get-Content -Raw $output
     if ($LASTEXITCODE -or $result -ne 'PASS') { throw "$Mode failed in $work ($result)" }
+    if ($Mode -eq 'install') {
+        $checks[$Mode].field=Get-Content -Raw "$work/field.json" | ConvertFrom-Json
+    }
+    $checks[$Mode].status='passed'
     Write-Host "$Mode PASS"
 }
 try {
     $env:CI='true'
     $env:DSH_HOME=$work.FullName
-    if ((dsh --version) -ne '0.3.0-rc.4') { throw 'This test uses DSH 0.3.0-rc.4' }
     Install-Archive $archive
     Invoke-HostProbe 'install'
     Invoke-HostProbe 'restart'
@@ -69,7 +88,7 @@ try {
     Invoke-HostProbe 'instructions'
     if ($WithNaturalKorean) {
         '[]' | Set-Content "$profileDir/cordis.patch.yml"
-        dsh plugin --profile headless add dsh-natural-korean@1.64.0 --ignore-scripts
+        dsh plugin --profile headless add "dsh-natural-korean@$($release.testedWith.'dsh-natural-korean')" --ignore-scripts
         if ($LASTEXITCODE) { throw 'Natural Korean installation failed' }
         Invoke-HostProbe 'combined'
     }
@@ -99,6 +118,13 @@ try {
     $env:DSH_HOME=$oldHome
     $env:BLINDSPOT_REMOVED=$oldRemoved
     $env:CI=$oldCI
+    if ($ReportDir) {
+        New-Item -ItemType Directory -Force -Path $ReportDir | Out-Null
+        $report=Join-Path $ReportDir "dsh-$hostVersion-$($release.plugin)-$($work.Name).json"
+        [ordered]@{host=$hostVersion;plugin=$release.plugin;rollback=$release.rollback;target=$release.target;checks=$checks} |
+            ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $report -Encoding utf8
+        Write-Host "Report $report"
+    }
     $actual=(Resolve-Path -LiteralPath $work.FullName).Path
     if ($actual -eq $work.FullName -and (Split-Path $actual -Leaf) -match '^blindspot-dsh-[a-f0-9-]{36}$' -and
         (Split-Path $actual -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\','/')) {

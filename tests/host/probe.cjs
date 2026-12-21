@@ -2,14 +2,14 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const {mode,version}=require('./trial.json')
+const {mode,version,current,target}=require('./trial.json')
 const {setTimeout:wait} = require('node:timers/promises')
 
 module.exports = {
   name:'blindspot-probe', inject:['commands','systemPrompt','agents','sessions','appExit'],
   async apply(ctx) {
     const output=path.join(process.env.DSH_HOME,'probe-result.txt')
-    const selection={provider:'deepseek-account',model:'deepseek-flash'}
+    const selection={provider:target.provider,model:target.model}
     async function create() {
       for (let n=0; n<100; n++) {
         try {
@@ -43,12 +43,10 @@ module.exports = {
       } else {
         const initial=await run('status')
         assert.match(initial,/OFF/)
-        assert(initial.includes('v'+version) && initial.includes('4.1 Flash 1214'))
-        if(['0.10.0','0.11.0'].includes(version)){
-          for(const [tag,title] of Object.entries({en:'Implementation checks',es:'Comprobaciones',fr:'Points à vérifier',hi:'कार्यान्वयन की जाँच','zh-Hans':'实现时要检查的事项',ko:'구현 시 확인할 사항'})){
-            assert((await run('lang '+tag)).endsWith(tag))
-            assert((await run('preview SQLite에 두 테이블을 함께 저장해')).includes('## '+title))
-          }
+        assert(initial.includes('v'+version) && initial.includes(target.build))
+        for(const [tag,title] of Object.entries({en:'Implementation checks',es:'Comprobaciones',fr:'Points à vérifier',hi:'कार्यान्वयन की जाँच','zh-Hans':'实现时要检查的事项',ko:'구현 시 확인할 사항'})){
+          assert((await run('lang '+tag)).endsWith(tag))
+          assert((await run('preview SQLite에 두 테이블을 함께 저장해')).includes('## '+title))
         }
         assert.match(await run('preview 검색 결과를 강조하지 마'),/0 자 · 0 B.*\n제외 · text \[negated\]/)
         assert.match(await run('preview 검색 결과에서 일치하는 문자열을 강조해'),/접미사/)
@@ -90,17 +88,49 @@ module.exports = {
             assert(korean[0].order<blind[0].order)
           }
         }
+        if(current){
+          assert.match(await run('status'),/별칭/)
+          await run('exclude atomic')
+          assert.match(await run('preview '+task),/atomic \[session\]/)
+          claim(a)
+          assert.deepEqual(await assemble(a),[''])
+          await run('include atomic')
+          claim(a)
+          assert.deepEqual(await assemble(a),sections)
+          await run('exclude atomic')
+          await run('reset')
+          assert.equal(await run('preview '+task),preview)
+        }
         await run('off')
         assert.deepEqual(await assemble(a),[''])
         await run('on')
         claim(a)
         assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
+        if(mode==='install'){
+          const ko=require('./ko.json'), observations=[]
+          for(const project of require('./projects.json')){
+            for(const arm of ['off','on']){
+              const agent=await create()
+              for(const cmd of ['lang ko',arm]){
+                const {result}=await ctx.commands.execute(agent,'/blindspot '+cmd,[],new AbortController().signal)
+                assert.equal(result.kind,'success')
+              }
+              agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,
+                message:{source:{kind:'user'},content:[{type:'text',text:project.prompt}]}})
+              const expected=arm==='off'?'':'## '+ko.title+'\n\n'+project.ids.map(id=>'- '+ko[id+'Text']+'\n').join('')
+              const sections=await assemble(agent)
+              assert.deepEqual(sections,[expected])
+              observations.push({project:project.key,arm,bytes:Buffer.byteLength(sections[0])})
+            }
+          }
+          fs.writeFileSync(path.join(process.env.DSH_HOME,'field.json'),JSON.stringify(observations))
+        }
         // Exercise the installed package against unseen sessions, with no LLM request.
         const instructions=fs.readFileSync(path.join(__dirname,'static.md'),'utf8')
           .replaceAll('\r\n','\n').trim().split('\n').slice(2)
         for(const task of require('./tasks.json')){
           const agent=await create()
-          if(['0.10.0','0.11.0'].includes(version)) await ctx.commands.execute(agent,'/blindspot lang ko',[],new AbortController().signal)
+          await ctx.commands.execute(agent,'/blindspot lang ko',[],new AbortController().signal)
           const result=await ctx.commands.execute(agent,'/blindspot on',[],new AbortController().signal)
           assert.equal(result.result.kind,'success')
           agent.ctx.emit('agent/inbox/claimed',{agent,turn:1,

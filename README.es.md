@@ -1,4 +1,4 @@
-# Blindspot · v0.11.0
+# Blindspot · v0.12.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Comprueba con `dsh --version` que usas `0.3.0-rc.4`. Conserva el paquete en una 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -29,6 +29,10 @@ Reinicia DSH y selecciona `deepseek-account/deepseek-flash`. Se verificó este a
 ```
 
 La vista previa explica por qué se eligió `atomic` y no cambia el estado de activación. Usa `/blindspot on` para activar el complemento en la sesión actual. Con `/blindspot preview` verás la última selección y las exclusiones. `/blindspot status` muestra las versiones y `/blindspot off` lo desactiva.
+
+## Reglas de la sesión
+
+Usa `/blindspot exclude atomic` para omitir una regla duplicada y `/blindspot include atomic` para restaurarla. Consulta los ID con `/blindspot status`. Usa `/blindspot reset` o desactiva el complemento para borrar las exclusiones.
 
 ## Idioma
 
@@ -45,7 +49,7 @@ node tools/rules.mjs --lang es --task "Guarda los pedidos y los pagos en dos tab
 Conserva el paquete anterior. Instala el nuevo en el mismo perfil, reinicia y comprueba la versión. Para volver atrás, ejecuta los dos primeros comandos y reinicia. El último comando desinstala el complemento.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

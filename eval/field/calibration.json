@@ -1,0 +1,77 @@
+{
+  "mode": "offline-calibration",
+  "modelCalls": 0,
+  "decision": "hold",
+  "budget": {
+    "attempts": 1,
+    "maxSeconds": 180,
+    "maxTokens": 2048
+  },
+  "rows": [
+    {
+      "key": "reef",
+      "ids": [
+        "missing"
+      ],
+      "startHash": "915a877fe67d1e7423b2b2f7f3d2d2d174e8e11ddf290e9d0efea26fd5d6a1bf",
+      "offBytes": 0,
+      "onBytes": 266,
+      "calibrationFailures": [
+        "unavailable",
+        "partial"
+      ],
+      "modelFunctional": null,
+      "modelRegressions": null,
+      "extraCost": null
+    },
+    {
+      "key": "locker",
+      "ids": [
+        "atomic"
+      ],
+      "startHash": "3d7ac59ed4ae6393b78331dda12f49f45e757a8f84f227f78861a40e44fea11c",
+      "offBytes": 0,
+      "onBytes": 257,
+      "calibrationFailures": [
+        "rollback",
+        "retry"
+      ],
+      "modelFunctional": null,
+      "modelRegressions": null,
+      "extraCost": null
+    },
+    {
+      "key": "weave",
+      "ids": [
+        "stale"
+      ],
+      "startHash": "141d061690b8bcf002ecc070dd593ac8fe3fd140e1249ba7f6570735800685ee",
+      "offBytes": 0,
+      "onBytes": 286,
+      "calibrationFailures": [
+        "late",
+        "retry"
+      ],
+      "modelFunctional": null,
+      "modelRegressions": null,
+      "extraCost": null
+    },
+    {
+      "key": "herbarium",
+      "ids": [
+        "text",
+        "persist"
+      ],
+      "startHash": "e4429b637de450225523ca443ab423c2570bb67c1bd3b192307c55d6e640fb96",
+      "offBytes": 0,
+      "onBytes": 444,
+      "calibrationFailures": [
+        "preserved",
+        "retry"
+      ],
+      "modelFunctional": null,
+      "modelRegressions": null,
+      "extraCost": null
+    }
+  ]
+}

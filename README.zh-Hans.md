@@ -1,4 +1,4 @@
-# Blindspot · v0.11.0
+# Blindspot · v0.12.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -29,6 +29,10 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
 预览会解释为何选择 `atomic`，不会改变启用状态。用 `/blindspot on` 在当前会话中启用插件，`/blindspot preview` 查看上次的选择和排除原因，`/blindspot status` 查看版本，`/blindspot off` 停用插件。
+
+## 会话规则
+
+用 `/blindspot exclude atomic` 排除重复规则，用 `/blindspot include atomic` 恢复。用 `/blindspot status` 查看 ID。执行 `/blindspot reset` 或关闭插件会清空排除列表。
 
 ## 语言
 
@@ -45,7 +49,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

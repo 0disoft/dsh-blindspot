@@ -1,4 +1,4 @@
-# Blindspot · v0.11.0
+# Blindspot · v0.12.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -29,6 +29,10 @@ DSH फिर से शुरू करें और `deepseek-account/deepseek
 ```
 
 पूर्वावलोकन में `atomic` चुनने की वजह दिखती है। इससे प्लगइन चालू नहीं होता। इस सत्र में `/blindspot on` से चालू करें। `/blindspot preview` से पिछला चयन और नियम छोड़ने की वजह देखें। `/blindspot status` से संस्करण देखें और `/blindspot off` से बंद करें।
+
+## सत्र के नियम
+
+दोहराए गए नियम को हटाने के लिए `/blindspot exclude atomic` और वापस लाने के लिए `/blindspot include atomic` चलाएँ। `/blindspot status` से आईडी देखें। `/blindspot reset` या प्लगइन बंद करने से सूची साफ़ होती है।
 
 ## भाषा
 
@@ -45,7 +49,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

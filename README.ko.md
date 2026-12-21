@@ -1,4 +1,4 @@
-# Blindspot · v0.11.0
+# Blindspot · v0.12.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -29,6 +29,10 @@ DSH를 재시작하고 `deepseek-account/deepseek-flash`를 선택하세요. 이
 ```
 
 미리보기는 `atomic`을 선택한 이유를 보여주며 활성화 상태를 바꾸지 않습니다. `/blindspot on`으로 현재 세션에서 켜고 `/blindspot preview`로 마지막 선택 및 제외 이유를 확인하세요. `/blindspot status`는 버전을 표시하고 `/blindspot off`는 지침을 끕니다.
+
+## 세션별 규칙 설정
+
+`/blindspot exclude atomic`으로 중복 규칙을 끄고 `/blindspot include atomic`으로 복구하세요. `/blindspot status`에서 ID를 확인할 수 있습니다. `/blindspot reset`은 제외 목록만 비우고, `/blindspot off`는 목록을 비우면서 플러그인을 끕니다.
 
 ## 언어
 
@@ -45,7 +49,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

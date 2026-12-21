@@ -1,4 +1,4 @@
-# Blindspot · v0.11.0
+# Blindspot · v0.12.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.12.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -29,6 +29,10 @@ Restart DSH and select `deepseek-account/deepseek-flash`. This alias was verifie
 ```
 
 The preview explains why `atomic` was selected. It leaves the plugin off. Run `/blindspot on` to enable it for this session. Use `/blindspot preview` to inspect the last selection and exclusions, `/blindspot status` to check versions, and `/blindspot off` to disable it.
+
+## Session rules
+
+Use `/blindspot exclude atomic` to skip a duplicate rule, `/blindspot include atomic` to restore it, and `/blindspot reset` to clear all exclusions. Check `/blindspot status` for IDs. Turning the plugin off clears exclusions.
 
 ## Language
 
@@ -45,7 +49,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

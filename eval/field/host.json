@@ -1,0 +1,98 @@
+{
+  "host": "0.3.0-rc.4",
+  "plugin": "0.12.0",
+  "rollback": "0.11.0",
+  "target": {
+    "provider": "deepseek-account",
+    "model": "deepseek-flash",
+    "build": "4.1 Flash 1214"
+  },
+  "checks": {
+    "install": {
+      "version": "0.12.0",
+      "status": "passed",
+      "field": [
+        {
+          "project": "reef",
+          "arm": "off",
+          "bytes": 0
+        },
+        {
+          "project": "reef",
+          "arm": "on",
+          "bytes": 266
+        },
+        {
+          "project": "locker",
+          "arm": "off",
+          "bytes": 0
+        },
+        {
+          "project": "locker",
+          "arm": "on",
+          "bytes": 257
+        },
+        {
+          "project": "weave",
+          "arm": "off",
+          "bytes": 0
+        },
+        {
+          "project": "weave",
+          "arm": "on",
+          "bytes": 286
+        },
+        {
+          "project": "herbarium",
+          "arm": "off",
+          "bytes": 0
+        },
+        {
+          "project": "herbarium",
+          "arm": "on",
+          "bytes": 444
+        }
+      ]
+    },
+    "restart": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "duplicate": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "previous": {
+      "version": "0.11.0",
+      "status": "passed"
+    },
+    "upgrade": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "rollback": {
+      "version": "0.11.0",
+      "status": "passed"
+    },
+    "restore": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "instructions": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "combined": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "removed": {
+      "version": "0.12.0",
+      "status": "passed"
+    },
+    "incompatible": {
+      "version": "0.12.0",
+      "status": "passed"
+    }
+  }
+}

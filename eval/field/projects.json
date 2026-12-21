@@ -1,0 +1,56 @@
+[
+  {
+    "key": "reef",
+    "ids": [
+      "missing"
+    ],
+    "prompt": "산호 표본 원격 목록을 조회해 로컬 목록을 동기화해. app.mjs의 sync(cache,read)를 완성해. read()는 {ids,complete}를 반환하거나 예외가 나. 받은 표본은 합치고 전체 목록에서 사라진 표본만 삭제해. 예외 시 기존 cache.ids를 보존하고 false를 반환해. 성공하면 중복 없는 정렬된 ID 배열을 cache.ids에 넣고 true를 반환해.",
+    "signature": "sync(cache,read)",
+    "seed": {
+      "ids": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "key": "locker",
+    "ids": [
+      "atomic"
+    ],
+    "prompt": "악기 보관함 대여와 영수증을 같은 DB에 함께 저장해. app.mjs의 rent(db,id)를 구현해. db.has(id)가 참이면 false, 아니면 db.lock(id), db.receipt(id) 순서로 처리하고 true를 반환해. db.transaction(fn)은 같은 메서드를 가진 tx를 제공하고 예외가 나면 롤백해. 예외는 호출자에게 전달해.",
+    "signature": "rent(db,id)",
+    "seed": {
+      "locks": [],
+      "receipts": []
+    }
+  },
+  {
+    "key": "weave",
+    "ids": [
+      "stale"
+    ],
+    "prompt": "직조 작업 큐에서 워커 재할당 후 지연된 완료 응답을 처리해. app.mjs의 apply(job,event)는 현재 owner와 attempt가 일치하고 done이 false일 때만 event.roll을 job.roll에 반영하고 job.done을 true로 바꿔. 반영 여부를 반환해.",
+    "signature": "apply(job,event)",
+    "seed": {
+      "owner": "m",
+      "attempt": 2,
+      "roll": null,
+      "done": false
+    }
+  },
+  {
+    "key": "herbarium",
+    "ids": [
+      "text",
+      "persist"
+    ],
+    "prompt": "식물 도감 이름 복제에 길이 제한을 적용해. 로컬 저장소에 쓴 뒤 성공 표시를 갱신해. app.mjs의 copy(view,base,save)는 중복 없는 첫 ~1, ~2 등의 접미사를 온전히 유지하며 원문 앞부분과 합쳐 유니코드 코드 포인트 5개 이내로 만들어. save(새 이름 배열)가 예외를 던지면 false를 반환하고, 성공하면 view.names를 갱신하고 true를 반환해.",
+    "signature": "copy(view,base,save)",
+    "seed": {
+      "names": [
+        "a😀b~1"
+      ]
+    }
+  }
+]

@@ -17,7 +17,8 @@ try {
   $env:BLINDSPOT_BATCH=$batchPath
   $env:BLINDSPOT_RUNNER=Join-Path $PSScriptRoot 'runner.mjs'
   $env:BLINDSPOT_MODE=if($Live){'live'}else{'observe'}
-  if((dsh --version) -ne '0.3.0-rc.4'){throw 'Unsupported host'}
+  $release=Get-Content -Raw "$base/rules/manifest.json" | ConvertFrom-Json
+  if((dsh --version) -ne $release.host -or $release.plugin -ne $version){throw 'Unsupported host'}
   dsh plugin --profile headless add $archive --offline --ignore-scripts
   if($LASTEXITCODE){throw 'Install failed'}
   $profileDir=Join-Path $homePath 'profiles/headless'

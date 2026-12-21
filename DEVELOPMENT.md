@@ -1,5 +1,11 @@
 # 개발 및 평가 안내
 
+## v0.12 · 세션 제어와 축소 현장 검증
+
+`/blindspot exclude <id>`, `include <id>`, `reset`은 에이전트별 제외 목록을 관리합니다. 명령 실행은 플러그인을 켜지 않습니다. 변경 후 다음 입력부터 다시 선택하며 직전 지침과 미리보기를 비웁니다. 제외한 규칙은 충돌 판정과 2개·256자 한도에 포함하지 않습니다. off, 세션 폐기, 지원하지 않는 모델로의 전환 시 제외 목록을 제거합니다.
+
+[4개 프로젝트 축소 검증](eval/field/README.md)은 `npm run field`로 실행합니다. 실제 호스트의 8개 OFF/ON 세션은 아래 패키지 검사의 install 단계에서 확인합니다. 기존 90개 파일럿 관측과 별도입니다.
+
 ## v0.11 · 규칙과 이력 유지보수
 
 - rules/core.json 스키마 2의 instruction은 모든 언어에서 같은 번역 키를 사용합니다. signals는 작업 신호, vocabulary는 문맥 판정에 쓰는 리터럴입니다. 조사·부정 범위·어절 경계는 src/select.mjs에 둡니다. 정규식 기호가 포함된 어휘도 리터럴로 처리합니다.
@@ -27,17 +33,17 @@ node replay/persistence.mjs $root
 
 기존 36회 평가 설계의 고정 지침과 규칙별 비교는 원래 대상 3개로 한정합니다. 동적 선택에는 전체 규칙을 적용해 신규 오탐도 감지합니다. `text`와 `persist`에 대한 생성 효과는 이 평가에서 산출하지 않습니다.
 
-## v0.11.0 패키지 검증
+## v0.12.0 패키지 검증
 
 소스 저장소에서 Node.js와 npm, tar, PowerShell 7 및 DSH 0.3.0-rc.4를 사용합니다. npm run release는 dist에 tgz를 생성하고 실제 아카이브의 파일 목록, 소스 일치, 절대 경로와 사건 ID 포함 여부를 검사합니다. 실패한 결과물은 설치하지 마세요.
 
 ```powershell
 npm test
 npm run release
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.11.0.tgz -Previous dist/dsh-blindspot-0.10.0.tgz -WithNaturalKorean
+pwsh -NoProfile -File tests/host/smoke.ps1 -WithNaturalKorean -ReportDir dist/host
 ```
 
-이전 패키지는 17cc8ec의 별도 체크아웃에서 npm pack으로 만들 수 있습니다. -Previous를 생략하면 버전 전환을 검사하지 않습니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
+이전 패키지는 61ee890의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
 
 호스트 버전 범위는 package.json의 engines.dsh로 DSH 로더에 전달합니다. rules/manifest.json의 host·plugin·catalogSchema가 패키지와 일치해야 등록합니다. rules는 마지막으로 선택 로직이 바뀐 버전이며 evidence는 근거를 추가한 연구 회차입니다. 모델 별칭은 계정별 확인값입니다. 자동으로 다른 별칭을 허용하지 않습니다.
 
@@ -64,7 +70,7 @@ npm run bench
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.11.0.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.12.0.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.
