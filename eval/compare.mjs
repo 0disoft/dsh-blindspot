@@ -7,7 +7,7 @@ const median=values=>{
   return (sorted[Math.floor((values.length-1)/2)]+sorted[Math.floor(values.length/2)])/2
 }
 
-export function evaluate(plan,submission){
+export function evaluate(plan,submission,suite){
   const {id,key,arm,repeat,target,rule}=plan
   const slot={id,key,arm,repeat,target,rule}
   if(!submission) return {...slot,status:'absent'}
@@ -23,19 +23,18 @@ export function evaluate(plan,submission){
      ids.some(id=>!approvedIds.includes(id))||
      (arm!=='C'&&JSON.stringify(ids)!==JSON.stringify(plan.ids)))
     return {...slot,status:'condition-mismatch'}
-  const result=grade(key,source)
+  const result=grade(key,source,suite)
   return {...slot,...result,ids,selectionMismatch:JSON.stringify(ids)!==JSON.stringify(plan.ids),
     seconds,inputTokens,outputTokens,instructionTokens}
 }
 
-export function compare(submissions){
-  const plan=schedule()
+export function compare(submissions,{plan=schedule(),rules=pilotRules,suite}={}){
   const sessions=new Set()
   for(const [id,s] of Object.entries(submissions)){
     if(!plan.some(p=>p.id===id)||!s||sessions.has(s.session)) throw Error('Unknown slot or reused session: '+id)
     sessions.add(s.session)
   }
-  const rows=plan.map(p=>evaluate(p,submissions[p.id]))
+  const rows=plan.map(p=>evaluate(p,submissions[p.id],suite))
   const pass=r=>r.status==='graded'&&r.functional&&!r.regression
   const arms={}
   for(const arm of ['A','B','C']){
@@ -79,7 +78,7 @@ export function compare(submissions){
   }
   // Here every positive task selects exactly one rule. A has no plugin at all,
   // so these paired contrasts are directional evidence, not causal isolation.
-  const byRule=pilotRules.map(({id})=>{
+  const byRule=rules.map(({id})=>{
     const contrasts=rows.filter(r=>r.arm==='C'&&r.target&&r.rule===id).map(c=>{
       const a=rows.find(r=>r.arm==='A'&&r.key===c.key&&r.repeat===c.repeat)
       if(c.status!=='graded'||a.status!=='graded'||c.selectionMismatch) return 'unknown'
