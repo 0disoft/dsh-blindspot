@@ -2,7 +2,8 @@
 param([Parameter(Mandatory)][string]$Batch,[switch]$Live,[string]$BudgetHash)
 $ErrorActionPreference='Stop'
 $base=(Resolve-Path "$PSScriptRoot/../..").Path
-$archive=Join-Path $base 'dist/dsh-blindspot-0.10.0.tgz'
+$version=(Get-Content -Raw (Join-Path $base 'package.json') | ConvertFrom-Json).version
+$archive=Join-Path $base "dist/dsh-blindspot-$version.tgz"
 $batchPath=(Resolve-Path -LiteralPath $Batch).Path
 $homePath=(New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('blindspot-pilot-'+[guid]::NewGuid()))).FullName
 $original=if($env:DSH_HOME){$env:DSH_HOME}else{Join-Path $HOME '.dsh'}

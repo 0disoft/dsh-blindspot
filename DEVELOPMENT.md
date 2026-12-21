@@ -1,5 +1,12 @@
 # 개발 및 평가 안내
 
+## v0.11 · 규칙과 이력 유지보수
+
+- rules/core.json 스키마 2의 instruction은 모든 언어에서 같은 번역 키를 사용합니다. signals는 작업 신호, vocabulary는 문맥 판정에 쓰는 리터럴입니다. 조사·부정 범위·어절 경계는 src/select.mjs에 둡니다. 정규식 기호가 포함된 어휘도 리터럴로 처리합니다.
+- tools/catalog.mjs는 패키징 전에 규칙 ID·우선순위·신호·제외 및 충돌 참조·언어별 필수 키를 검사합니다. tests/catalog.test.mjs에서 6개 언어의 단일 및 순서가 있는 쌍 150개를 검증합니다. 승인한 5개 규칙과 지침 본문은 유지합니다.
+- evidence/rounds.json은 회차별 원본 JSON의 파싱 후 JSON.stringify 기준 SHA-256, 프로젝트·단계·커밋·미커밋 건수와 허용 상태를 고정합니다. tools/rounds.mjs는 회차별 파일을 읽고 연결·순서·중복·누락을 확인합니다. 기존 원본과 원장은 그대로 보존하고 새 회차는 별도로 추가합니다.
+- [5회 측정 결과](bench/scale-v0.11.json)는 `npm run bench:scale`로 재검증할 수 있습니다. [방법과 한계](bench/README.md)를 참고하세요. v0.10의 eval/pilot/observed.json은 이전 관측 자료입니다. v0.11의 새 오프라인 관측 90건도 전부 일치했습니다. 기존 배치에는 생성 당시 체크아웃을 사용합니다.
+
 ## v0.10 · 5개 규칙 대조 실험
 
 [90회 파일럿과 재개 방법](eval/pilot/README.md)을 참고하세요. 기본 실행은 모델을 호출하지 않습니다. 기존 `npm run eval`은 36회 설계를 유지하며 새 설계는 `npm run pilot`으로 분리했습니다.
@@ -20,17 +27,17 @@ node replay/persistence.mjs $root
 
 기존 36회 평가 설계의 고정 지침과 규칙별 비교는 원래 대상 3개로 한정합니다. 동적 선택에는 전체 규칙을 적용해 신규 오탐도 감지합니다. `text`와 `persist`에 대한 생성 효과는 이 평가에서 산출하지 않습니다.
 
-## v0.10.0 패키지 검증
+## v0.11.0 패키지 검증
 
 소스 저장소에서 Node.js와 npm, tar, PowerShell 7 및 DSH 0.3.0-rc.4를 사용합니다. npm run release는 dist에 tgz를 생성하고 실제 아카이브의 파일 목록, 소스 일치, 절대 경로와 사건 ID 포함 여부를 검사합니다. 실패한 결과물은 설치하지 마세요.
 
 ```powershell
 npm test
 npm run release
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.10.0.tgz -Previous dist/dsh-blindspot-0.9.0.tgz -WithNaturalKorean
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.11.0.tgz -Previous dist/dsh-blindspot-0.10.0.tgz -WithNaturalKorean
 ```
 
-이전 패키지는 19d23f1의 별도 체크아웃에서 npm pack으로 만들 수 있습니다. -Previous를 생략하면 버전 전환을 검사하지 않습니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
+이전 패키지는 17cc8ec의 별도 체크아웃에서 npm pack으로 만들 수 있습니다. -Previous를 생략하면 버전 전환을 검사하지 않습니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
 
 호스트 버전 범위는 package.json의 engines.dsh로 DSH 로더에 전달합니다. rules/manifest.json의 host·plugin·catalogSchema가 패키지와 일치해야 등록합니다. rules는 마지막으로 선택 로직이 바뀐 버전이며 evidence는 근거를 추가한 연구 회차입니다. 모델 별칭은 계정별 확인값입니다. 자동으로 다른 별칭을 허용하지 않습니다.
 
@@ -57,7 +64,7 @@ npm run bench
 
 ```powershell
 npm test
-pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.10.0.tgz
+pwsh -NoProfile -File tests/host/smoke.ps1 -Package dist/dsh-blindspot-0.11.0.tgz
 ```
 
 호스트 검증은 새 임시 DSH_HOME에서 실행합니다. headless 실행기를 비활성화하고 실제 에이전트에 합성 사용자 입력 이벤트를 전달하여 명령 처리와 시스템 프롬프트 조립을 검사합니다. 실제 API 추론과 데스크톱 UI는 검증 범위에 포함되지 않습니다.

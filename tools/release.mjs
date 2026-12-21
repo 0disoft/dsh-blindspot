@@ -6,6 +6,7 @@ import {strict as assert} from 'node:assert'
 import pkg from '../package.json' with {type:'json'}
 import {compatible} from '../src/host/dsh.mjs'
 import {languages} from '../src/i18n.mjs'
+import {validateCatalog} from './catalog.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const output=join(root,'dist')
@@ -13,6 +14,7 @@ const expected=['README.md','package.json','cordis.patch.yml','rules/core.json',
   'src/host/dsh.mjs','src/host/locale.mjs','src/i18n.mjs','src/index.mjs','src/render.mjs','src/select.mjs',
   ...languages.map(l=>'locale/'+l+'.json'),...languages.filter(l=>l!=='en').map(l=>'README.'+l+'.md')].sort()
 assert(compatible(),'inconsistent release manifest')
+validateCatalog()
 mkdirSync(output,{recursive:true})
 const [packed]=JSON.parse(execFileSync(process.execPath,[process.env.npm_execpath,
   'pack','--ignore-scripts','--json','--pack-destination',output],{cwd:root,encoding:'utf8'}))

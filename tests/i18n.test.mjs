@@ -33,7 +33,6 @@ for(const lang of languages) test(lang+' README, CLI, matching, exclusions and b
   const doc=readFileSync(new URL('../'+filename(lang),import.meta.url),'utf8')
   for(const other of languages) assert(doc.includes(']('+filename(other)+')'))
   for(const key of Object.keys(translate('en'))){
-    if(lang==='ko'&&key.endsWith('Text'))continue
     assert(t[key]?.trim(),key)
   }
   const example=doc.match(/--task "([^"]+)"/)[1]
@@ -43,7 +42,7 @@ for(const lang of languages) test(lang+' README, CLI, matching, exclusions and b
     assert.deepEqual(selected.map(r=>r.id),[id],task)
     const output=render(selected,lang)
     assert(output.includes(t.title))
-    assert(output.includes(t[id+'Text']??selected[0].instruction))
+    assert(output.includes(t[selected[0].instruction]))
     if(task===example){
       const cli=fileURLToPath(new URL('../tools/rules.mjs',import.meta.url))
       assert.equal(execFileSync(process.execPath,[cli,'--lang',lang,'--task',task],{encoding:'utf8'}),output)

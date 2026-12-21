@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {translate} from '../src/i18n.mjs'
 import assert from 'node:assert/strict'
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../bench/scenarios.json' with {type:'json'}
@@ -69,7 +70,12 @@ test('explain conflicts, duplicate instructions and overflow in priority order',
   }
   assert.equal(trial([first,{...second,instruction:first.instruction}]).excluded[0].reason,'duplicate')
   assert.equal(planTask(task).excluded[0].reason,'limit')
-  const long=trial([{...first,instruction:'🚀'.repeat(MAX_CHARS)},second,third])
+  const messages=translate('ko')
+  let long
+  try{
+    messages.testLongText='🚀'.repeat(MAX_CHARS)
+    long=trial([{...first,instruction:'testLongText'},second,third])
+  }finally{delete messages.testLongText}
   assert.equal(long.excluded[0].reason,'length')
   assert.deepEqual(long.selected,[second,third])
   assert.deepEqual(trial(core.rules.filter(r=>r.id!=='missing')).selected,[second,third])

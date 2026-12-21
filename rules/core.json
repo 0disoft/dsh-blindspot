@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "signals": {
     "lookup": [
       "조회",
@@ -297,12 +297,10 @@
       "nombre",
       "nombres",
       "cadena",
-      "unicode",
       "résultats de recherche",
       "nom",
       "noms",
-      "chaîne",
-      "unicode"
+      "chaîne"
     ],
     "textSlice": [
       "강조",
@@ -393,6 +391,127 @@
       "achat"
     ]
   },
+  "vocabulary": {
+    "write": [
+      "기록",
+      "갱신",
+      "수정",
+      "삽입",
+      "추가",
+      "삭제",
+      "변경",
+      "동기화",
+      "쓰기",
+      "업데이트",
+      "이체",
+      "保存",
+      "写入",
+      "更新",
+      "删除",
+      "插入",
+      "सहेज",
+      "लिख",
+      "अपडेट",
+      "हटाएँ",
+      "guarda",
+      "actualiza",
+      "escrib",
+      "insertar",
+      "enregistr",
+      "écri",
+      "mettre à jour",
+      "mets à jour",
+      "modifi"
+    ],
+    "writeWords": [
+      "insert",
+      "update",
+      "write",
+      "save",
+      "delete",
+      "commit",
+      "transfer"
+    ],
+    "negativeKo": [
+      "삭제",
+      "저장",
+      "기록",
+      "갱신",
+      "쓰기",
+      "변경",
+      "덮어쓰기",
+      "정리",
+      "수정",
+      "동기화",
+      "재시도",
+      "재할당"
+    ],
+    "negativeEn": [
+      "delete",
+      "update",
+      "write",
+      "save",
+      "retry",
+      "sync",
+      "overwrite",
+      "deleting",
+      "writing",
+      "saving"
+    ],
+    "negativeHi": [
+      "हटाएँ",
+      "हटाना",
+      "हटाओ",
+      "सहेजें",
+      "सहेजो",
+      "लिखें"
+    ],
+    "negativeZh": [
+      "删除",
+      "保存",
+      "重试",
+      "更新",
+      "覆盖"
+    ],
+    "negativeEs": [
+      "borr",
+      "elimin",
+      "guard",
+      "actualiz"
+    ],
+    "negativeFr": [
+      "supprim",
+      "enregistr",
+      "modifi"
+    ],
+    "metric": [
+      "횟수",
+      "통계",
+      "차트",
+      "평균",
+      "latency",
+      "retry count",
+      "statistics",
+      "统计",
+      "आँकड़े",
+      "estadísticas",
+      "statistiques"
+    ],
+    "stateChange": [
+      "재할당",
+      "순서 역전",
+      "응답",
+      "완료 처리",
+      "결과 반영",
+      "reclaim",
+      "late response",
+      "重新分配",
+      "响应",
+      "फिर से सौंप",
+      "reasigna",
+      "réaffect"
+    ]
+  },
   "rules": [
     {
       "id": "missing",
@@ -406,7 +525,7 @@
         "preview",
         "irrelevant"
       ],
-      "instruction": "조회 결과로 기존 상태를 바꾸거나 판정할 때는 정상 부재와 조회 실패를 구분하라. 일부만 읽었을 때 기존 데이터를 보존하고 잘못된 집계값을 반환하지 않는지 테스트하라."
+      "instruction": "missingText"
     },
     {
       "id": "atomic",
@@ -421,7 +540,7 @@
         "preview",
         "irrelevant"
       ],
-      "instruction": "같은 DB에서 함께 확정해야 하는 쓰기는 한 곳에서 한 트랜잭션으로 처리하라. 마지막 쓰기가 실패하면 앞선 변경도 롤백되고 재시도해도 중복되지 않는지 테스트하라."
+      "instruction": "atomicText"
     },
     {
       "id": "stale",
@@ -435,7 +554,7 @@
         "independent",
         "irrelevant"
       ],
-      "instruction": "이전 요청이 늦게 끝날 수 있으면 현재 상태를 기준으로 변경과 응답을 결정하라. 재할당된 작업은 소유자와 시도 번호를 확인하고, 지연된 요청으로 상태가 되돌아가지 않는지 테스트하라."
+      "instruction": "staleText"
     },
     {
       "id": "text",
@@ -448,7 +567,7 @@
       "exclude": [
         "irrelevant"
       ],
-      "instruction": "원문에서 자를 위치는 변환된 문자열의 바이트 수로 정하지 마라. 다국어 강조 범위와 최대 길이 이름을 복제할 때 문자와 고유 접미사가 보존되는지 테스트하라."
+      "instruction": "textText"
     },
     {
       "id": "persist",
@@ -462,7 +581,7 @@
         "irrelevant",
         "preview"
       ],
-      "instruction": "저장 요청과 실제 확정을 구분하라. 쓰기 실패·트랜잭션 중단 시 성공 표시나 잔액 변경이 남지 않고 재시도해도 한 번만 반영되는지 검증하라."
+      "instruction": "persistText"
     }
   ]
 }

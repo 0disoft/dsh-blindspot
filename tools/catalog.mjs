@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import {languages,translate} from '../src/i18n.mjs'
+import core from '../rules/core.json' with {type:'json'}
+
+const vocabulary=['write','writeWords','negativeKo','negativeEn','negativeHi',
+  'negativeZh','negativeEs','negativeFr','metric','stateChange']
+const context=['effect','ordering','coupled','asyncState','irrelevant','independent','textSlice','uiEffect']
+const ui='description task rules evidence preview none excluded supported error skipped language title previewOnly noWrite negated metric conflict duplicate limit length unknown chars'.split(' ')
+
+function strings(values,name){
+  assert(Array.isArray(values)&&values.length,name)
+  assert(values.every(v=>typeof v==='string'&&v.trim()===v&&v.length),name)
+  assert.equal(new Set(values).size,values.length,name)
+}
+
+export function validateCatalog(catalog=core,messages=translate){
+  assert.equal(catalog.version,2)
+  const {signals,rules}=catalog
+  assert.deepEqual(Object.keys(catalog.vocabulary).sort(),[...vocabulary].sort())
+  for(const group of [signals,catalog.vocabulary])
+    for(const [name,terms] of Object.entries(group))strings(terms,name)
+  for(const key of context)assert(Object.hasOwn(signals,key),key)
+  const ids=rules.map(r=>r.id)
+  strings(ids,'rule ids')
+  assert.equal(new Set(rules.map(r=>r.priority)).size,rules.length,'duplicate priority')
+  const keys=new Set(ui)
+  for(const r of rules){
+    assert.match(r.id,/^[a-z][a-zA-Z0-9]*$/)
+    assert(['approved','candidate'].includes(r.status)&&Number.isSafeInteger(r.priority))
+    assert.equal(r.instruction,r.id+'Text')
+    assert(!keys.has(r.id)&&!keys.has(r.instruction),r.id)
+    keys.add(r.id)
+    keys.add(r.instruction)
+    strings(r.require,r.id)
+    strings(r.exclude,r.id)
+    for(const k of [...r.require,...r.exclude])assert(Object.hasOwn(signals,k),k)
+    for(const k of r.exclude){
+      assert(!r.require.includes(k),r.id)
+      keys.add(k==='preview'?'previewOnly':k)
+    }
+    if(r.conflicts!==undefined){
+      strings(r.conflicts,r.id)
+      for(const other of r.conflicts)assert(other!==r.id&&ids.includes(other),other)
+    }
+  }
+  for(const lang of languages){
+    const t=messages(lang)
+    for(const key of keys)
+      assert(Object.hasOwn(t,key)&&typeof t[key]==='string'&&t[key].trim(),lang+'.'+key)
+    strings(rules.map(r=>t[r.instruction]),lang+' instructions')
+  }
+}

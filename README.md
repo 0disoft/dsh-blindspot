@@ -1,4 +1,4 @@
-# Blindspot · v0.10.0
+# Blindspot · v0.11.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-0.11.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -45,7 +45,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.9.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-0.10.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

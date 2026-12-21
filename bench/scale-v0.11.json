@@ -1,0 +1,101 @@
+{
+  "base": "17cc8ece41a2f4bf0687dc8dd8bbdd584cfb2143",
+  "node": "v26.15.1",
+  "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+  "warmup": 100,
+  "results": {
+    "short": {
+      "ruleMultiplier": 1,
+      "vocabularyMultiplier": 1,
+      "inputs": 70,
+      "samples": 1000,
+      "old": [
+        0.1303,
+        0.1515,
+        0.1277,
+        0.1243,
+        0.1373
+      ],
+      "current": [
+        0.0434,
+        0.0222,
+        0.0451,
+        0.0455,
+        0.0446
+      ],
+      "beforeMs": 0.1303,
+      "afterMs": 0.0446,
+      "gainPct": 65.77
+    },
+    "long": {
+      "ruleMultiplier": 1,
+      "vocabularyMultiplier": 1,
+      "inputs": 70,
+      "samples": 150,
+      "old": [
+        3.3962,
+        4.3242,
+        2.7365,
+        2.6638,
+        4.1805
+      ],
+      "current": [
+        0.6719,
+        0.9022,
+        0.8854,
+        0.6691,
+        0.7165
+      ],
+      "beforeMs": 3.3962,
+      "afterMs": 0.7165,
+      "gainPct": 78.9
+    },
+    "rules": {
+      "ruleMultiplier": 20,
+      "vocabularyMultiplier": 1,
+      "inputs": 70,
+      "samples": 500,
+      "old": [
+        0.1901,
+        0.1026,
+        0.1009,
+        0.0983,
+        0.1079
+      ],
+      "current": [
+        0.1054,
+        0.0421,
+        0.0529,
+        0.0378,
+        0.0704
+      ],
+      "beforeMs": 0.1026,
+      "afterMs": 0.0529,
+      "gainPct": 48.44
+    },
+    "vocabulary": {
+      "ruleMultiplier": 1,
+      "vocabularyMultiplier": 4,
+      "inputs": 70,
+      "samples": 500,
+      "old": [
+        0.3424,
+        0.3483,
+        0.3651,
+        0.4348,
+        0.4243
+      ],
+      "current": [
+        0.0562,
+        0.0343,
+        0.04,
+        0.0313,
+        0.0435
+      ],
+      "beforeMs": 0.3651,
+      "afterMs": 0.04,
+      "gainPct": 89.04
+    }
+  },
+  "accepted": true
+}

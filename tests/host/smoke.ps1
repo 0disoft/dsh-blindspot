@@ -15,7 +15,7 @@ function Install-Archive([string] $File) {
 }
 function Invoke-HostProbe([string] $Mode) {
     $probe=Join-Path $profileDir 'node_modules/blindspot-probe'
-    $version=if ($Mode -in 'previous','rollback') { '0.9.0' } else { '0.10.0' }
+    $version=if ($Mode -in 'previous','rollback') { '0.10.0' } else { '0.11.0' }
     if ($Mode -notin 'removed','incompatible') {
         $installed=Get-Content -Raw "$profileDir/node_modules/dsh-blindspot/package.json" | ConvertFrom-Json
         if ($installed.version -ne $version) { throw "Unexpected package version for $Mode" }
