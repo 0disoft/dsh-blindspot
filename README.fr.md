@@ -1,30 +1,30 @@
-# Blindspot · v1.10.1
+# Blindspot · v1.10.2
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
 Blindspot ajoute automatiquement des rappels dans DeepSeek Harness pour tous les modèles et fournisseurs. Ils couvrent les résultats incomplets, les transactions de base de données et les réponses tardives.
 
-`text` invite à vérifier les limites du surlignage des résultats et les suffixes des noms de longueur limitée. Testez les émojis composés avec et sans `Intl.Segmenter`. Utilisez un polyfill pour les graphèmes si nécessaire. Le contrôle des points de code ne vérifie pas ces limites.
+`text` invite à vérifier les limites du surlignage des résultats et les suffixes des noms de longueur limitée. Testez les émojis composés et les consonnes conjointes comme `क्ष` (Unicode GB9c) avec et sans `Intl.Segmenter`. Utilisez un polyfill pour les graphèmes si nécessaire. Le contrôle des points de code ne vérifie pas ces limites.
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
 
 L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs d’exclusion et longueurs des consignes (points de code Unicode et octets UTF-8).
 
 ## Installation
 
-**npm · 1.10.1**  ·  **Rappels automatiques et paramètres**
+**npm · 1.10.2**  ·  **Rappels automatiques et paramètres**
 
 Vérifiez que `dsh --version` affiche `0.3.0-rc.4`. Remplacez `desktop` par le nom de votre profil et installez [Blindspot depuis npm](https://www.npmjs.com/package/dsh-blindspot).
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.10.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.2
 ~~~
 
 Pour une installation hors ligne, conservez l’archive dans un dossier permanent et ouvrez PowerShell dans ce dossier. Pour créer l’archive à partir des sources, exécutez `npm run release` dans le dépôt puis ouvrez `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -87,7 +87,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

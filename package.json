@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",

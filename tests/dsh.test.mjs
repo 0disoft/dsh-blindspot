@@ -226,6 +226,14 @@ for(const lang of languages)test(lang+' automatic filename guidance preserves gr
   assert.match(full,/👩‍(?:👩‍👧‍👦|💻)/u)
   assert(t.textText.includes(t.textRemaining))
   assert(t.textRemaining.includes('Intl.Segmenter'))
+  assert(t.textRemaining.includes('GB9c'))
+  assert(t.textRemaining.includes('\u0915\u094d\u0937'))
+  for(const prompt of ['힌디어 결합 문자 길이 제한을 구현해 줘','संयुक्त अक्षर छाँटें','Truncate Devanagari conjuncts']){
+    f.claim(a,prompt)
+    assert.equal(f.render(a),full)
+  }
+  f.claim(a,'힌디어 결합 문자를 화면에 표시해')
+  assert.equal(f.render(a),'')
   f.claim(a,'Truncate emoji by visible character limit.')
   assert.equal(f.render(a),full)
   f.claim(a,'Show an emoji in a button.')

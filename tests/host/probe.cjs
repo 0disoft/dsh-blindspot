@@ -125,13 +125,11 @@ module.exports = {
         assert.match(diagnostic,/stale/)
         assert.deepEqual(await assemble(a),sections)
         assert.match(await run('preview 폴더 스캔 후 삭제하지 마'),/선택된 규칙 없음.*\n제외 · missing/)
-        if(current||version==='1.10.0'){
-          assert.match((await ctx.commands.execute(b,'/blindspot status',[],new AbortController().signal)).result.text,/AUTO/)
-          assert((await assemble(b))[0].trim())
-          assert.deepEqual(await assemble(b,{provider:'custom',model:'example'}),await assemble(b))
-          await ctx.commands.execute(b,'/blindspot off',[],new AbortController().signal)
-          claim(b)
-        }
+        assert.match((await ctx.commands.execute(b,'/blindspot status',[],new AbortController().signal)).result.text,/AUTO/)
+        assert((await assemble(b))[0].trim())
+        assert.deepEqual(await assemble(b,{provider:'custom',model:'example'}),await assemble(b))
+        await ctx.commands.execute(b,'/blindspot off',[],new AbortController().signal)
+        claim(b)
         assert.deepEqual(await assemble(b),[''])
         if(mode==='instructions'||mode==='combined'){
           const signal=new AbortController().signal
@@ -199,6 +197,7 @@ module.exports = {
           const initialText=await assemble(check)
           assert.match(initialText[0],/Test Unicode slicing/)
           assert(initialText[0].includes('Intl.Segmenter'))
+          assert.match(initialText[0],/GB9c.*क्ष/u)
           const filename=path.join(process.env.DSH_HOME,'trim.js')
           const content="export function truncateLabel(value, limit) { return [...value].slice(0, limit).join(''); }"
           const applied=await ctx.tools.execute({agent:check,signal:AbortSignal.timeout(10000),calls:[
@@ -213,6 +212,7 @@ module.exports = {
           const shortened=await assemble(check)
           assert.match(shortened[0],/unique suffixes/)
           assert(shortened[0].includes('Intl.Segmenter'))
+          assert.match(shortened[0],/GB9c.*क्ष/u)
           assert.doesNotMatch(shortened[0],/Test Unicode slicing/)
           assert(JSON.parse(await trim('results')).trim.omittedBytes>0)
           fs.appendFileSync(filename,'\n')

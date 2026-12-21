@@ -1,30 +1,30 @@
-# Blindspot · v1.10.1
+# Blindspot · v1.10.2
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
 Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用于所有模型和提供商。提示涵盖查询不完整、数据库事务和延迟响应。
 
-`text` 提醒你检查搜索高亮的字符边界，以及限制名称长度时是否保留唯一后缀。 请在有和没有 `Intl.Segmenter` 的环境中测试组合表情符号。必要时使用字素簇兼容实现。码点检查无法验证这些边界。
+`text` 提醒你检查搜索高亮的字符边界，以及限制名称长度时是否保留唯一后缀。 请在有和没有 `Intl.Segmenter` 的环境中测试组合表情符号和 `क्ष` 等印度文字辅音连写（Unicode GB9c）。必要时使用字素簇兼容实现。码点检查无法验证这些边界。
 `persist` 检查本地存储失败后是否仍显示成功或错误余额。
 
 预览与 CLI `--explain` 显示相同的规则 ID、排除代码及指令长度（Unicode 码点与 UTF-8 字节）。
 
 ## 安装
 
-**npm · 1.10.1**  ·  **自动提示和设置**
+**npm · 1.10.2**  ·  **自动提示和设置**
 
 运行 `dsh --version` 确认版本为 `0.3.0-rc.4`。将 `desktop` 换成实际配置名称，然后[从 npm 安装 Blindspot](https://www.npmjs.com/package/dsh-blindspot)。
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.10.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.10.2
 ~~~
 
 如需离线安装，请将安装包保存在固定目录，并在该目录打开 PowerShell。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.2.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -87,7 +87,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.10.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

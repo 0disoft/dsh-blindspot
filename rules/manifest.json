@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "plugin": "1.10.1",
-  "rules": "0.12.1",
+  "plugin": "1.10.2",
+  "rules": "0.12.2",
   "catalogSchema": 2,
   "evidence": "round-1+round-2+replay",
   "host": "0.3.0-rc.4",
@@ -10,7 +10,7 @@
     "model": "deepseek-flash",
     "build": "4.1 Flash 1214"
   },
-  "rollback": "1.10.0",
+  "rollback": "1.10.1",
   "testedWith": {
     "dsh-natural-korean": "1.64.0"
   }
