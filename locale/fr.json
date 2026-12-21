@@ -49,6 +49,7 @@
   "noWriteAccess": "Aucune écriture ni appel au modèle. repair propose au plus un correctif par changement.",
   "compareAccess": "Aucune écriture ni appel au modèle. Comparaison de deux correctifs au maximum par modification.",
   "bundleApproval": "Confirmez sous 60 secondes les trois fichiers dans l’ordre interface, stockage et état.",
+  "journalApproval": "Autoriser le journal local pour cette autorisation ? Seuls les identifiants et empreintes persistent après désactivation et redémarrage.",
   "bundleAccess": "Vérification groupée sans écriture, appel au modèle, réutilisation ni réduction.",
   "noPatch": "Aucun correctif valide."
 }

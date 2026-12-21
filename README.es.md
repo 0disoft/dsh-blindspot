@@ -1,4 +1,4 @@
-# Blindspot · v1.6.0
+# Blindspot · v1.7.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Comprueba con `dsh --version` que usas `0.3.0-rc.4`. Conserva el paquete en una 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang es --task "Guarda los pedidos y los pagos en dos tab
 Conserva el paquete anterior. Instala el nuevo en el mismo perfil, reinicia y comprueba la versión. Para volver atrás, ejecuta los dos primeros comandos y reinicia. El último comando desinstala el complemento.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -114,4 +114,17 @@ export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id
 
 ~~~js
 export function apply(state,id){state.push(id)}
+~~~
+
+## `--journal`
+
+El registro es opcional. Tras reiniciar, autoriza el mismo alcance y opciones. Al reanudar se comprueban los archivos sin repetir escrituras. Los cambios parciales o externos quedan pendientes. Desactivar conserva las entradas. Resolve elimina solo el registro elegido. No se recupera el contenido borrado.
+
+~~~text
+/blindspot on repair label.js --journal
+/blindspot approve <code>
+/blindspot journal list
+/blindspot journal resume <id>
+/blindspot journal resolve <id>
+/blindspot journal off
 ~~~

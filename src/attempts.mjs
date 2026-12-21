@@ -79,7 +79,8 @@ export function createAttempts(){
       hostSession:exec.agent.session,operation:exec.name,policy:version(session),
       owner:state.id,task:state.task,attempt:++state.attempt}
     job.abort=()=>{if(active.get(session)===job)revoke(session,'aborted')}
-    const generation=session.begin(exec,()=>release(job))
+    const save=session.journal?(before,after)=>{job.journalId=session.journal.start(before,after)}:undefined
+    const generation=session.begin(exec,()=>release(job),save)
     if(typeof generation!=='string')return
     job.generation=generation
     active.set(session,job)
@@ -99,6 +100,16 @@ export function createAttempts(){
     const row=session.end(exec,result,job.generation)
     if(row)row.execution={owner:job.owner,task:job.task,attempt:job.attempt,
       policy:job.policy,generation:job.generation}
+    if(row&&job.journalId){
+      try{
+        session.journal.finish(job.journalId,row)
+        row.journalId=job.journalId
+      }catch{
+        revoke(session,'journal-error')
+        session.record('held','journal-error')
+        return
+      }
+    }
     session.hints.end(exec,row,session.reuse)
   }
   function reject(session,exec){
@@ -107,5 +118,9 @@ export function createAttempts(){
   function close(){
     for(const session of active.keys())revoke(session,'disposed')
   }
-  return {begin,end,reject,limit,revoke,close}
+  function busy(session){
+    const files=members(session.scope)
+    return [...active.values()].some(job=>files.some(f=>job.files.includes(f)))
+  }
+  return {begin,end,reject,limit,revoke,close,busy}
 }

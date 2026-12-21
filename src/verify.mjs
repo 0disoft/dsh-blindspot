@@ -147,7 +147,7 @@ export function createSession(scope,mode,dual=false){
     if(ms>policy.maxMs&&status!=='cancelled')return record('held','timeout',{before:item.before,...fields,ms})
     return record(status,reason,{before:item.before,ms,...fields})
   }
-  function begin(exec,expire){
+  function begin(exec,expire,saveIntent){
     if(['read','read_image'].includes(exec.name))return
     proposal=undefined
     if(!exec.token||exec.host!==undefined||!['write','edit'].includes(exec.name)){
@@ -172,6 +172,9 @@ export function createSession(scope,mode,dual=false){
       const token=exec.token
       const baseline=inspectSnapshot(before,source)
       const item={start,before,expected,existing:baseline.result,method:baseline.method}
+      if(saveIntent){
+        try{saveIntent([before],[expected])}catch{return record('held','journal-error')}
+      }
       item.timer=setTimeout(()=>{
         if(pending.delete(token)){expire?.();finish(item,'held','timeout')}
       },policy.maxMs)
@@ -229,6 +232,25 @@ export function createSession(scope,mode,dual=false){
       return row
     }catch{finish(item,'unverified','snapshot')}
   }
+  function recheck([hash],recovery,targets){
+    const current=snapshot(scope)
+    if(current.hash!==hash)return record('held','changed')
+    const result=check(current.source,true,config)
+    const fields={recovery,after:hash,verification:{after:'full'}}
+    if(targets){
+      if(mode!=='repair'||result.outcome!=='failed')return record('held','journal-mismatch',fields)
+      const decision=compareCandidates(current.source,formOf(current.source),compare?config:policy,
+        source=>check(source,true,config),digest)
+      const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>[t.candidate])
+      if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||snapshot(scope).hash!==hash)
+        return record('held','journal-mismatch',fields)
+      proposal=record('proposed','journal-rechecked',{...fields,...decision})
+      return proposal
+    }
+    if(snapshot(scope).hash!==hash)return record('held','changed')
+    const status=['passed','failed'].includes(result.outcome)?result.outcome:'unverified'
+    return record(status,'journal-'+recovery.state,fields)
+  }
   function refresh(){
     if(pending.size)return
     const last=records.at(-1)
@@ -282,7 +304,7 @@ export function createSession(scope,mode,dual=false){
     cancel('policy-change')
     reuse=enabled
   }
-  return {config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
+  return {config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

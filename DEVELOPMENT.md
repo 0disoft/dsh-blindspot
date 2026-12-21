@@ -1,5 +1,17 @@
 # 개발 및 평가 안내
 
+## v1.7.0 중단 후 검증 재개
+
+기본은 기록하지 않는다. 신뢰하는 로컬 DSH 프로필에서 /blindspot on repair label.js --journal 또는 /blindspot on repair --bundle ui.mjs store.mjs state.mjs --compare --journal을 요청하고 경로와 기록 안내를 확인한 뒤 60초 안에 승인한다. verify도 사용할 수 있다. --journal은 마지막 옵션이다. 이 승인 범위에서 이후에 관찰한 쓰기만 기록한다. /blindspot journal off는 새 기록과 조회를 중단하고 이전 기록을 보존한다. /blindspot off는 세션 권한도 해제한다.
+
+- src/journal.mjs는 DSH_HOME(기본 ~/.dsh) 아래 blindspot-journal에 프로필과 승인 범위 해시별로 JSON을 저장한다. 각 항목은 임의 ID, 스키마, 단계, 범위·정책 해시, 순서대로 나열한 변경 전·목표 파일 해시만 담는다. 없는 파일은 absent로 표시한다. 승인 코드, 경로 문자열, 원문, 실행 토큰, 패치 본문을 기록하지 않는다. 해시도 민감할 수 있으므로 신뢰하는 로컬 저장소에서만 사용한다.
+- src/attempts.mjs는 실제 호스트 쓰기 직전에 write 기록을 만든다. 검증을 통과한 패치를 제안하면 같은 ID를 patch 기록으로 갱신한다. 임시 파일을 동기화하고 같은 디렉터리에서 이름을 바꾼다. 중단 시 남은 임시 파일은 복구에 사용하지 않는다. 프로세스 종료를 시험했으며 전원 장애에 대한 디스크 내구성은 보증하지 않는다.
+- 재시작하면 항상 OFF다. 같은 프로필, 워크스페이스, 파일 순서, 모드와 정책으로 재승인한 다음 /blindspot journal list로 ID와 현재 상태를 본다. /blindspot journal resume <id>는 활성 작업과 범위가 겹치면 거절한다. write는 DSH 쓰기, patch는 제안된 교정을 기준으로 비교한다. applied는 현재 바이트가 목표와 같다는 뜻으로 작성자나 DB 커밋까지 증명하지 않는다.
+- unapplied이면 현재 내용을 전량 재검사한다. patch인 경우에만 현재 정책으로 후보를 다시 생성하고 검증한 결과 해시까지 일치해야 /blindspot patch로 볼 수 있다. applied는 현재 결과만 새로 검사하고 패치를 중복 제안하지 않는다. mixed와 external은 보류한다. 미지원·누락 파일은 성공으로 승격하지 않는다. 어떤 경우에도 사용자의 도구 호출을 재실행하거나 삭제된 내용을 복원하지 않는다.
+- /blindspot journal resolve <id>는 직접 확인한 기록 한 건만 삭제한다. 손상 또는 호환되지 않는 항목은 남긴다. 범위당 64개까지 보관하며 한도 또는 기록 오류 시 신규 검증을 보류한다. DSH 자체 쓰기는 차단하지 않는다. 이전 버전으로 돌아가려면 off 후 v1.6.0을 재설치하고 재시작한다. 이전 버전은 이 저널을 사용하지 않는다.
+
+tests/journal.test.mjs는 별도 프로세스에서 단일 쓰기와 패치, 세 파일 각각의 쓰기와 패치, 두 저널 교체 시점의 직전·직후를 합해 20회 강제 종료한다. tests/host/probe.cjs는 임시 DSH를 재시작하고 재승인 전 접근 차단, 미반영 패치 재검증, 개별 기록 정리를 확인한다.
+
 ## v1.6.0 병렬 작업과 늦은 결과 처리
 
 src/attempts.mjs는 같은 DSH 플러그인 인스턴스에서 진행 중인 검증을 추적한다. 새 승인마다 한도 1로 시작한다. 독립된 에이전트가 각각 /blindspot parallel 2 또는 /blindspot parallel 4를 설정하면 활성 세션과 신규 세션의 최저 한도까지 서로 다른 파일 집합의 검증을 동시에 진행한다. /blindspot status 및 /blindspot results의 parallel 값으로 설정을 확인한다.

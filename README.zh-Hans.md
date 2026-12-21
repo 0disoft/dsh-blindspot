@@ -1,4 +1,4 @@
-# Blindspot · v1.6.0
+# Blindspot · v1.7.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot 根据当前任务向 DeepSeek Harness 添加简短的编程提示，�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -114,4 +114,17 @@ export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id
 
 ~~~js
 export function apply(state,id){state.push(id)}
+~~~
+
+## `--journal`
+
+记录默认关闭。重启后请重新授权相同范围和选项。恢复时重新检查文件，不重复写入。部分应用或外部变更将暂缓判定。关闭记录后已有条目仍保留。resolve 只删除指定记录，无法恢复已删除的内容。
+
+~~~text
+/blindspot on repair label.js --journal
+/blindspot approve <code>
+/blindspot journal list
+/blindspot journal resume <id>
+/blindspot journal resolve <id>
+/blindspot journal off
 ~~~

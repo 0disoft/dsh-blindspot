@@ -1,4 +1,4 @@
-# Blindspot · v1.6.0
+# Blindspot · v1.7.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -114,4 +114,17 @@ export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id
 
 ~~~js
 export function apply(state,id){state.push(id)}
+~~~
+
+## `--journal`
+
+रिकॉर्ड वैकल्पिक हैं। पुनरारंभ के बाद वही फ़ाइलें और विकल्प फिर से स्वीकृत करें। दोबारा लिखे बिना जाँच होती है। आंशिक या बाहरी बदलाव पर निर्णय रुकता है। बंद करने पर पुराने रिकॉर्ड रहते हैं। resolve केवल चुना हुआ रिकॉर्ड हटाता है। मिटा हुआ डेटा वापस नहीं आता।
+
+~~~text
+/blindspot on repair label.js --journal
+/blindspot approve <code>
+/blindspot journal list
+/blindspot journal resume <id>
+/blindspot journal resolve <id>
+/blindspot journal off
 ~~~

@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {mkdtempSync,mkdirSync,existsSync,readdirSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {open,single,bundle,names,broken} from './journal-fixture.mjs'
+import {original,corrected} from '../src/verify.mjs'
+
+function setup(t){
+  const home=mkdtempSync(join(tmpdir(),'blindspot-journal-'))
+  const root=join(home,'project'),dir=join(home,'blindspot-journal')
+  mkdirSync(root)
+  const prior=process.env.DSH_HOME
+  process.env.DSH_HOME=home
+  t.after(()=>{
+    if(prior===undefined)delete process.env.DSH_HOME
+    else process.env.DSH_HOME=prior
+    rmSync(home,{recursive:true,force:true})
+  })
+  function crash(kind,i,when){
+    const child=spawnSync(process.execPath,[fileURLToPath(new URL('./journal-child.mjs',import.meta.url)),
+      root,kind,String(i),when],{encoding:'utf8',timeout:15000})
+    assert.ifError(child.error)
+    assert.notEqual(child.status,0)
+    assert.equal(child.stderr,'')
+    assert.equal(readFileSync(join(root,'checkpoint'),'utf8'),when)
+  }
+  return {home,root,dir,crash}
+}
+
+for(const when of ['before','after']){
+  test('forced stop '+when+' single host write without a completion event',t=>{
+    const {root,crash}=setup(t)
+    crash('single',0,when)
+    const host=open(root)
+    assert.equal(host.run('journal list').kind,'error')
+    host.approve()
+    const [entry]=host.list()
+    assert.equal(entry.kind,'write')
+    const row=host.resume(entry.id)
+    assert.equal(row.recovery.state,when==='before'?'unapplied':'applied')
+    assert.equal(row.status,when==='before'?'unverified':'failed')
+    assert.equal(existsSync(join(root,'label.js')),when==='after')
+    assert.doesNotMatch(host.run('patch').text,/@@/)
+    host.close()
+  })
+  test('forced stop '+when+' applying the proposed single-file change',t=>{
+    const {root,crash}=setup(t)
+    crash('single-patch',0,when)
+    const host=open(root)
+    host.approve()
+    const [entry]=host.list()
+    assert.equal(entry.state,when==='before'?'unapplied':'applied')
+    const row=host.resume(entry.id)
+    assert.equal(row.status,when==='before'?'proposed':'passed')
+    assert.equal(host.run('patch').text.includes('@@'),when==='before')
+    host.close()
+  })
+  for(const index of [0,1])test('forced stop '+when+' journal publication '+index,t=>{
+    const {root,crash}=setup(t)
+    crash('publish',index,when)
+    const host=open(root)
+    host.approve()
+    const entries=host.list()
+    if(index===0&&when==='before')assert.deepEqual(entries,[])
+    else{
+      assert.equal(entries.length,1)
+      assert.equal(entries[0].kind,index===1&&when==='after'?'patch':'write')
+      assert.equal(host.resume(entries[0].id).status,index===0?'unverified':when==='after'?'proposed':'failed')
+    }
+    host.close()
+  })
+  for(const kind of ['write','patch'])for(const i of [0,1,2]){
+    test('forced stop '+when+' bundle '+kind+' '+i,t=>{
+      const {root,crash}=setup(t)
+      crash(kind,i,when)
+      const host=open(root)
+      host.approve(bundle)
+      const entries=host.list().filter(entry=>entry.kind===kind)
+      assert.equal(entries.length,kind==='write'?i+1:1)
+      const rows=entries.map(e=>host.resume(e.id))
+      const count=i+Number(when==='after')
+      if(kind==='write'){
+        assert(rows.some(r=>r.recovery.state===(when==='before'?'unapplied':'applied')))
+        assert(rows.every(r=>!['proposed','passed'].includes(r.status)))
+      }else{
+        const [row]=rows
+        assert.equal(row.recovery.state,count===0?'unapplied':count===3?'applied':'mixed')
+        assert.equal(row.status,count===0?'proposed':count===3?'passed':'held')
+        assert.equal(host.run('patch').text.includes('@@'),count===0)
+      }
+      assert.equal(host.list().length,kind==='write'?i+1:3)
+      host.close()
+    })
+  }
+}
+
+test('opt-in, no backfill, metadata only, policy binding, off and explicit resolution',async t=>{
+  const {dir,root}=setup(t)
+  const host=open(root)
+  host.approve('on repair label.js')
+  await host.write()
+  assert(!existsSync(dir))
+  host.approve()
+  assert.deepEqual(host.list(),[])
+  await host.write('label.js',corrected)
+  await host.write()
+  const entry=host.list().find(e=>e.kind==='patch')
+  const json=readdirSync(dir,{recursive:true}).filter(n=>n.endsWith('.json'))
+  for(const name of json){
+    const data=readFileSync(join(dir,name),'utf8')
+    assert.doesNotMatch(data,/label\.js|truncateLabel|approve|token|owner|session|project/)
+  }
+  host.run('journal off')
+  assert.equal(host.run('journal list').kind,'error')
+  await host.write('label.js',corrected)
+  assert.deepEqual(readdirSync(dir,{recursive:true}).filter(n=>n.endsWith('.json')),json)
+  host.approve('on repair label.js --compare --journal')
+  assert.equal(host.resume(entry.id).reason,'journal-policy')
+  assert.equal(host.run('journal resolve '+entry.id).kind,'error')
+  host.approve()
+  assert.equal(host.resume(entry.id).recovery.state,'applied')
+  assert.doesNotMatch(host.run('patch').text,/@@/)
+  writeFileSync(join(root,'label.js'),original)
+  assert.equal(host.resume(entry.id).status,'proposed')
+  assert.match(host.run('patch').text,/@@/)
+  writeFileSync(join(root,'label.js'),'external')
+  assert.equal(host.resume(entry.id).reason,'journal-external')
+  assert.doesNotMatch(host.run('patch').text,/@@/)
+  assert.equal(host.run('journal resolve '+entry.id).kind,'success')
+  assert.equal(host.list().length,1)
+  assert.equal(readFileSync(join(root,'label.js'),'utf8'),'external')
+  host.close()
+})
+
+test('invalid journals and a foreign bundle change never produce a patch',async t=>{
+  const {root,dir}=setup(t)
+  const host=open(root)
+  host.approve(bundle)
+  for(const [i,name] of names.entries())await host.write(name,broken[i])
+  const {id}=host.list().find(e=>e.kind==='patch')
+  writeFileSync(join(root,names[1]),'external')
+  assert.equal(host.resume(id).reason,'journal-external')
+  const file=join(dir,readdirSync(dir,{recursive:true}).find(n=>n.endsWith(id+'.json')))
+  writeFileSync(file,'{')
+  assert.equal(host.run('journal resume '+id).kind,'error')
+  assert.equal(host.run('journal resolve '+id).kind,'error')
+  assert.equal(host.run('journal resolve ../bad').kind,'error')
+  assert(existsSync(file))
+  assert.doesNotMatch(host.run('patch').text,/@@/)
+  host.close()
+})

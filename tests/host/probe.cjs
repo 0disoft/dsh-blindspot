@@ -142,6 +142,20 @@ module.exports = {
         await enable(a)
         claim(a)
         assert.deepEqual(await assemble(a,{...selection,model:'other'}),[''])
+        if(mode==='restart'){
+          const resumed=await create()
+          const journal=async input=>(await ctx.commands.execute(resumed,'/blindspot '+input,[],new AbortController().signal)).result
+          assert.equal((await journal('journal list')).kind,'error')
+          await enable(resumed,'repair',' label.js --journal')
+          const entries=JSON.parse((await journal('journal list')).text)
+          assert.equal(entries.length,1)
+          assert.equal(entries[0].kind,'patch')
+          const row=JSON.parse((await journal('journal resume '+entries[0].id)).text)
+          assert.equal(row.status,'proposed')
+          assert.match((await journal('patch')).text,/@@/)
+          await journal('journal resolve '+entries[0].id)
+          assert.deepEqual(JSON.parse((await journal('journal list')).text),[])
+        }
         if(mode==='install'){
           const check=await create()
           await enable(check,'verify',' trim.js')
@@ -169,7 +183,7 @@ module.exports = {
           fs.appendFileSync(filename,'\n')
           assert.deepEqual(await assemble(check),initialText)
           const server=await create()
-          assert.match(await enable(server,'repair'),/ON/)
+          assert.match(await enable(server,'repair',' label.js --journal'),/ON/)
           const source='export function truncateLabel(value, limit) { return value.slice(0, limit); }'
           const file=path.join(process.env.DSH_HOME,'label.js')
           const {results}=await ctx.tools.execute({agent:server,signal:AbortSignal.timeout(10000),calls:[

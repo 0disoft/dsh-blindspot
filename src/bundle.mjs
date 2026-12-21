@@ -68,7 +68,7 @@ export function createBundle(scope,mode,dual){
     chain=undefined
     if(reason!=='incomplete')proposal=undefined
   }
-  function begin(exec,expire){
+  function begin(exec,expire,saveIntent){
     if(['read','read_image'].includes(exec.name))return
     proposal=undefined
     if(pending){cancel('concurrent');return record('held','concurrent')}
@@ -86,6 +86,9 @@ export function createBundle(scope,mode,dual){
       expected[index]=expectedHash(exec,before.sources[index])
       const base=chain??{first:before.id,existing:inspect(before.sources)}
       const item={start,base,index,token:exec.token,expected:generation(expected),before:before.id}
+      if(saveIntent){
+        try{saveIntent(before.hashes,expected)}catch{return record('held','journal-error')}
+      }
       item.timer=setTimeout(()=>{if(pending===item){pending=undefined;expire?.();record('held','timeout')}},config.maxMs)
       item.timer.unref()
       pending=item
@@ -124,20 +127,40 @@ export function createBundle(scope,mode,dual){
       }
       if(!['created','regression'].includes(attribution))return finish('held',attribution)
       if(mode==='verify')return finish('failed','bundle-checks')
-      const ids=identify(templates,after.sources)
-      const trials=[]
-      for(const [index,transform] of config.transforms.entries()){
-        const fixed=repairFlow(templates,after.sources,ids,index+1)
-        const candidate=generation(fixed.map(digest))
-        if(trials.some(t=>t.candidate===candidate))continue
-        const outcome=inspect(fixed).outcome
-        const cost=fixed.reduce((n,s,i)=>s===after.sources[i]?n:n+changeBytes(after.sources[i],s),0)
-        trials.push({transform,candidate,outcome,changeBytes:cost})
-      }
-      Object.assign(fields,rankTrials(trials))
+      Object.assign(fields,candidates(after))
       if(fields.selection==='none')return finish('held','recheck')
       return finish('proposed',fields.selection==='tie'?'review-tie':'verified-bundle')
     }catch{return record('unverified','snapshot')}
+  }
+  function candidates(after){
+    const ids=identify(templates,after.sources)
+    const trials=[]
+    for(const [index,transform] of config.transforms.entries()){
+      const fixed=repairFlow(templates,after.sources,ids,index+1)
+      const candidate=generation(fixed.map(digest))
+      if(trials.some(t=>t.candidate===candidate))continue
+      const outcome=inspect(fixed).outcome
+      const cost=fixed.reduce((n,s,i)=>s===after.sources[i]?n:n+changeBytes(after.sources[i],s),0)
+      trials.push({transform,candidate,members:fixed.map(digest),outcome,changeBytes:cost})
+    }
+    return rankTrials(trials)
+  }
+  function recheck(hashes,recovery,targets){
+    const after=read()
+    if(generation(hashes)!==after.id)return record('held','changed')
+    const result=inspect(after.sources)
+    const fields={recovery,after:after.id,members:hashes}
+    if(targets){
+      if(mode!=='repair'||result.outcome!=='failed')return record('held','journal-mismatch',fields)
+      const decision=candidates(after)
+      const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>t.members)
+      if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||read().id!==after.id)
+        return record('held','journal-mismatch',fields)
+      return record('proposed','journal-rechecked',{...fields,...decision})
+    }
+    if(read().id!==after.id)return record('held','changed')
+    const status=['passed','failed'].includes(result.outcome)?result.outcome:'unverified'
+    return record(status,'journal-'+recovery.state,fields)
   }
   function refresh(){
     if(pending)return
@@ -162,5 +185,5 @@ export function createBundle(scope,mode,dual){
     }catch{record('held','changed')}
   }
   return {scope,mode,config,records,hints:createHints(),reuse:'off',attribution:'on',
-    begin,end,record,cancel,patch,refresh}
+    begin,end,record,cancel,patch,refresh,recheck}
 }

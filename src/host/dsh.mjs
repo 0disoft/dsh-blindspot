@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {openJournal} from '../journal.mjs'
 import {createAttempts} from '../attempts.mjs'
 import {bundleScope,bundlePolicy,createBundle} from '../bundle.mjs'
 import {scopeFor,createSession,policy,comparisonPolicy} from '../verify.mjs'
@@ -13,7 +14,7 @@ import pkg from '../../package.json' with {type:'json'}
 export const SECTION = 'dsh-blindspot'
 const active = new WeakSet()
 const ruleIds=orderedRules().map(r=>r.id)
-const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
+const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] [--journal] | journal list|resume <id>|resolve <id>|off | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
 // DSH checks engines.dsh against the running host before importing the plugin.
 export function compatible(info=manifest) {
@@ -107,7 +108,7 @@ export function mount(ctx) {
         task=args[2]??''
       }
       const change=action==='exclude'||action==='include'
-      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim','patch','parallel'].includes(action) && task) return response(hint(t),'error')
+      if(change ? !ruleIds.includes(task) : !['on','approve','preview','attribution','reuse','trim','patch','parallel','journal'].includes(action) && task) return response(hint(t),'error')
       if(action==='patch'&&task&&!/^[12]$/.test(task))return response(hint(t),'error')
       if (action==='off') {
         disable(agent)
@@ -119,6 +120,8 @@ export function mount(ctx) {
       }
       if(action==='on'){
         approvals.delete(agent)
+        const journal=task.endsWith(' --journal')
+        if(journal)task=task.slice(0,-' --journal'.length).trimEnd()
         const flag=' --compare'
         const dual=task.endsWith(flag)
         if(dual)task=task.slice(0,-flag.length).trimEnd()
@@ -131,8 +134,9 @@ export function mount(ctx) {
         let scope
         try{scope=bundle?bundleScope(ctx,agent,args.slice(1)):scopeFor(ctx,agent,args[0]??'label.js')}
         catch{return response(t.unsafeScope,'error')}
-        approvals.set(agent,{scope,mode,dual,nonce,hostSession:agent.session,expires:Date.now()+60000})
+        approvals.set(agent,{scope,mode,dual,journal,nonce,hostSession:agent.session,expires:Date.now()+60000})
         return response([bundle?t.bundleApproval:t.approval,scope.file,mode+' · '+config.checker+' · '+policy.maxBytes+' B · '+policy.maxMs+' ms',
+          ...(journal?[t.journalApproval]:[]),
           ...(mode==='repair'?[config.transforms.join(' + ')+' · max '+config.maxAttempts]:[]),
           bundle?t.bundleAccess:dual?t.compareAccess:t.noWriteAccess,'/blindspot approve '+nonce].join('\n'))
       }
@@ -143,16 +147,39 @@ export function mount(ctx) {
         try{
           const scope=resolveScope(ctx,agent,request.scope)
           if(scope.id!==request.scope.id)return response(t.unsafeScope,'error')
+          const approved=(scope.files?createBundle:createSession)(scope,request.mode,request.dual)
+          if(request.journal)approved.journal=openJournal(approved)
           if(sessions.has(agent))attempts.revoke(sessions.get(agent),'replaced')
           sessions.get(agent)?.hints.stop()
           last.delete(agent)
-          const approved=(scope.files?createBundle:createSession)(scope,request.mode,request.dual)
           approved.hostSession=agent.session
           sessions.set(agent,approved)
         }catch{return response(t.unsafeScope,'error')}
       }
       const session=activeSession(agent)
       const status=session?'Blindspot ON · '+session.mode:'Blindspot OFF'
+      if(action==='journal'){
+        if(!session?.journal)return response(t.journalApproval,'error')
+        if(task==='list')return response(JSON.stringify(session.journal.list()))
+        if(task==='off'){
+          attempts.revoke(session,'journal-off')
+          session.journal=undefined
+          return response('journal OFF')
+        }
+        const match=/^(resume|resolve) ([a-f0-9-]{36})$/u.exec(task)
+        if(!match||attempts.busy(session))return response(hint(t),'error')
+        attempts.revoke(session,'journal-review')
+        try{
+          if(match[1]==='resolve'){
+            session.journal.resolve(match[2])
+            return response('resolved '+match[2])
+          }
+          return response(JSON.stringify(session.journal.resume(match[2])))
+        }catch{
+          session.record('held','journal-error')
+          return response(t.error,'error')
+        }
+      }
       if(action==='parallel'){
         if(!session||!['1','2','4'].includes(task))return response(hint(t),'error')
         return response(status+' · parallel '+attempts.limit(session,Number(task)))
@@ -178,7 +205,7 @@ export function mount(ctx) {
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      if(action==='results')return response(JSON.stringify({policy:session?.config??policy,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>exclusions.get(agent)?.has(id)).join(', ')||'—')
@@ -197,7 +224,7 @@ export function mount(ctx) {
         '\n'+manifest.target.provider+'/'+manifest.target.model+' · '+manifest.target.build+' · '+t.aliasOnly+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
-        (session?'\n'+session.scope.file+' · '+session.config.checker+(session.config.maxAttempts===2?' · --compare':'')+' · parallel '+attempts.limit(session)+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+access(session,t):'')+
+        (session?'\n'+session.scope.file+' · '+session.config.checker+(session.journal?' · --journal':'')+(session.config.maxAttempts===2?' · --compare':'')+' · parallel '+attempts.limit(session)+' · attribution '+session.attribution+' · reuse '+session.reuse+' · trim '+session.hints.stats.mode+' · '+access(session,t):'')+
         (latest?'\n'+[...new Set([latest.status,latest.reason,latest.attribution??'unknown'])].join(' · '):'')+'\n'+hint(t))
       if(action==='approve')return response(status+' · '+access(session,t),session?'success':'error')
       if (action!=='preview') return response(hint(t),'error')

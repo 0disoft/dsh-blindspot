@@ -1,4 +1,4 @@
-# Blindspot · v1.6.0
+# Blindspot · v1.7.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot은 DeepSeek Harness에서 작업에 맞는 짧은 구현 지침을 추
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.7.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -76,7 +76,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.5.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.6.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -114,4 +114,17 @@ export function save(db,id){if(db.has(id))return false;db.lock(id);db.receipt(id
 
 ~~~js
 export function apply(state,id){state.push(id)}
+~~~
+
+## `--journal`
+
+기록은 선택 사항입니다. 재시작 후 같은 범위와 옵션으로 다시 승인하세요. 재개 시 쓰기를 반복하지 않고 파일을 재검사합니다. 부분 반영과 외부 변경은 보류합니다. 기록을 꺼도 기존 항목은 남습니다. resolve는 지정한 기록만 삭제합니다. 원본이나 삭제된 바이트는 복구할 수 없습니다.
+
+~~~text
+/blindspot on repair label.js --journal
+/blindspot approve <code>
+/blindspot journal list
+/blindspot journal resume <id>
+/blindspot journal resolve <id>
+/blindspot journal off
 ~~~
