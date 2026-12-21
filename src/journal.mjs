@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
-import {closeSync,constants,existsSync,fstatSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,
-  readdirSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
+import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readFileSync,
+  readdirSync,realpathSync,unlinkSync} from 'node:fs'
+import {publish,publishStop} from './journal-store.mjs'
 import {describe} from './candidates.mjs'
 import {digest,snapshot} from './verify.mjs'
 
@@ -16,16 +17,6 @@ function directory(base,name){
   try{mkdirSync(path,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
   if(!lstatSync(path).isDirectory()||relative(path,realpathSync.native(path)))throw Error('unsafe journal directory')
   return path
-}
-
-function publish(file,data){
-  const tmp=file+'.'+randomUUID()+'.tmp'
-  const fd=openSync(tmp,'wx',0o600)
-  try{
-    writeFileSync(fd,JSON.stringify(data))
-    fsyncSync(fd)
-  }finally{closeSync(fd)}
-  renameSync(tmp,file)
 }
 
 export function classify(before,targets,current){
@@ -77,8 +68,7 @@ export function openJournal(session){
   const guardDir=()=>directory(profileDir(),'guard-'+files[0].identity)
   const guardPath=transform=>join(guardDir(),digest(transform)+'.stop')
   function stop(incident){
-    incident.saved=true
-    publish(guardPath(incident.transform),{schema:1,...incident})
+    publishStop(guardPath(incident.transform),incident)
   }
   function restore(incident){
     const saved=projectStops(files[0].identity).find(r=>r.transform===incident.transform)

@@ -32,7 +32,7 @@ export const trial={
   experiment:'flash-pilot-v2',settings,language,plugin:manifest.plugin,rules:manifest.rules,
   build:manifest.target.build,maxTokens:2048,approvedIds:rules.map(r=>r.id),
   sourceHashes:Object.fromEntries(['checks.mjs','../grade.mjs','../compare.mjs','probe.cjs','runner.mjs','report.mjs','host.ps1',
-    '../../rules/core.json','../../src/select.mjs','../../src/host/dsh.mjs','../../src/verify.mjs','../../src/cost.mjs','../../src/guard.mjs','../../src/journal.mjs','../../src/attempts.mjs','../../src/bundle.mjs','../../src/flow.mjs','../../src/candidates.mjs','../../src/hints.mjs','../../src/reuse.mjs','../../src/attribution.mjs','../../src/render.mjs','../../src/i18n.mjs','../../locale/ko.json']
+    '../../rules/core.json','../../src/select.mjs','../../src/host/dsh.mjs','../../src/verify.mjs','../../src/cost.mjs','../../src/guard.mjs','../../src/journal.mjs','../../src/journal-store.mjs','../../src/attempts.mjs','../../src/bundle.mjs','../../src/flow.mjs','../../src/candidates.mjs','../../src/hints.mjs','../../src/reuse.mjs','../../src/attribution.mjs','../../src/render.mjs','../../src/i18n.mjs','../../locale/ko.json']
     .map(path=>[path,fingerprint(readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n'))])),
   slots:plan.map(({prompt,guidance,...slot})=>slot)
 }

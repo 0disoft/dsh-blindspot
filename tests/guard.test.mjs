@@ -115,6 +115,36 @@ test('missing, flaky, preexisting or unrelated failures never trigger isolation'
   assert.equal(reproduce({},()=>[[],['duplicate'],[],[]][i++]).state,'unknown')
 })
 
+test('failed stop persistence stays blocked but permits a fresh verified recovery',t=>{
+  const {home}=setup(t)
+  const file=join(home,'label.js')
+  writeFileSync(file,corrected)
+  const scope={identity:'local',id:'label',file}
+  const session=createSession(scope,'repair',true)
+  session.journal=openJournal(session)
+  const base=join(home,'blindspot-journal')
+  const obstruction=join(base,readdirSync(base)[0],'guard-local')
+  writeFileSync(obstruction,'unavailable')
+  let fails=true
+  const monitor=createMonitor((_,modified)=>modified&&fails?['slice-0']:[])
+  const guard=monitor(session)
+  guard.inspect([{transform:spread,control:null,hashes:[digest(corrected)]}])
+  assert.equal(guard.verifyOnly,true)
+  assert.deepEqual(guard.status().blocked,[spread])
+  rmSync(obstruction)
+  const next=createSession(scope,'repair',true)
+  next.journal=openJournal(next)
+  const retry=monitor(next)
+  retry.load()
+  assert.equal(retry.review(spread),undefined)
+  fails=false
+  const ticket=retry.review(spread)
+  assert(ticket)
+  assert.deepEqual(retry.status().blocked,[spread])
+  assert(retry.review(spread,ticket))
+  assert.deepEqual(retry.status().blocked,[])
+})
+
 test('recovery needs matching evidence, a clean repeat and a fresh confirmation',t=>{
   const {home}=setup(t)
   const file=join(home,'label.js')
