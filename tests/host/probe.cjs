@@ -79,6 +79,11 @@ module.exports = {
         assert.match(await run('preview 검색 결과를 강조하지 마'),/0 자 · 0 B.*\n제외 · text \[negated\]/)
         assert.match(await run('preview 검색 결과에서 일치하는 문자열을 강조해'),/접미사/)
         assert.match(await enable(a),/ON/)
+        if(current){
+          assert.equal(JSON.parse(await run('results')).reuse,'on')
+          assert.match(await run('reuse off'),/reuse off/)
+          assert.match(await run('reuse on'),/reuse on/)
+        }
         const task='SQLite에 두 테이블을 함께 저장해'
         const preview=await run('preview '+task)
         const claim=agent=>agent.ctx.emit('agent/inbox/claimed',{

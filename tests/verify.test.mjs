@@ -96,6 +96,58 @@ test('single-check fallback clears patches and cancels pending comparisons',asyn
   assert.equal(last().attribution,'regression')
 })
 
+test('approved snapshots reuse passes only, with opt-out, policy resets and fresh approvals',async t=>{
+  const {approve,change,run,last}=setup(t)
+  assert.equal(run('reuse on').kind,'error')
+  approve('repair')
+  const other=corrected+'\n'
+  await change(corrected)
+  assert.deepEqual(last().verification,{before:'absent',after:'full'})
+  await change(other)
+  assert.deepEqual(last().verification,{before:'compared',after:'full'})
+  await change(corrected)
+  assert.deepEqual(last().verification,{before:'reused',after:'reused'})
+  assert.equal(last().attribution,'clean')
+  await change(original)
+  assert.deepEqual(last().verification,{before:'reused',after:'full'})
+  assert.equal(last().attribution,'regression')
+  assert.equal(last().status,'proposed')
+  await change(original+' ')
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+  assert.equal(last().reason,'preexisting')
+  run('reuse off')
+  await change(corrected)
+  await change(other)
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+  run('reuse on')
+  await change(corrected)
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+  run('attribution off')
+  assert.equal(JSON.parse(run('results').text).reuse,'off')
+  run('attribution on')
+  await change(other)
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+  approve()
+  await change(corrected)
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+})
+
+test('aborted writes and failed tools cannot prime reuse',async t=>{
+  const {approve,call,begin,end,file,change,last}=setup(t)
+  approve()
+  writeFileSync(file,corrected)
+  for(const abort of [true,false]){
+    const controller=new AbortController()
+    const exec={...call(original),signal:controller.signal}
+    await begin(exec)
+    if(abort)controller.abort()
+    end(exec,{isError:true})
+    assert.equal(last().reason,abort?'aborted':'tool-result')
+  }
+  await change(corrected+' ')
+  assert.deepEqual(last().verification,{before:'full',after:'full'})
+})
+
 function setup(t){
   const root=mkdtempSync(join(tmpdir(),'blindspot-check-')),file=join(root,'label.js')
   const events=new Map()

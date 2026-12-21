@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Guides DeepSeek Flash and checks Unicode truncation in an approved JS file.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
@@ -13,7 +13,7 @@
     "./locale/*.json": "./locale/*.json"
   },
   "main": "./src/index.mjs",
-  "files": ["icon.svg", "src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
+  "files": ["icon.svg", "src/index.mjs", "src/host/dsh.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/reuse.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "private": true,
   "type": "module",
@@ -31,6 +31,7 @@
     "pilot": "node eval/pilot/cli.mjs",
     "eval": "node eval/cli.mjs",
     "bench:scale": "node bench/scale.mjs",
+    "bench:reuse": "node bench/reuse.mjs",
     "bench": "node bench/select.mjs",
     "release": "node tools/release.mjs"
   }

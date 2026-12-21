@@ -1,4 +1,4 @@
-# Blindspot · v1.1.0
+# Blindspot · v1.2.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Blindspot काम के अनुसार DeepSeek Harness में छो�
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -40,6 +40,8 @@ DSH फिर से शुरू करें और `deepseek-account/deepseek
 Blindspot बदलाव से पहले और बाद में वही जाँच दो बार करता है। केवल सफल से असफल होने पर इसे नई गड़बड़ी माना जाता है। पुरानी, अस्पष्ट या अस्थिर विफलताओं पर पैच नहीं मिलता। नई फ़ाइल की पुष्टि (`created`) होने पर सुझाव मिल सकता है।
 
 एकल जाँच पर लौटें → `/blindspot attribution off` · ↩ `/blindspot attribution on`
+
+एक ही स्वीकृत सत्र में एक जैसी फ़ाइल सामग्री के लिए केवल सफल जाँच के परिणाम दोबारा इस्तेमाल होते हैं। पहले मिलान पर और उसके बाद हर 32 मिलान पर पूरी जाँच से तुलना होती है। पूरी जाँच के लिए `/blindspot reuse off` और दोबारा उपयोग के लिए `/blindspot reuse on` चलाएँ।
 
 एक स्थानीय `.js` या `.mjs` सापेक्ष पथ चुनें। डिफ़ॉल्ट `label.js` है और आकार सीमा 16 KiB है। केवल नीचे का फ़ंक्शन या उसका सुधरा रूप स्वीकार है। सीमा शून्य या धनात्मक पूर्णांक हो। अन्य कोड और बाहरी या शेल बदलावों की जाँच की गारंटी नहीं है।
 
@@ -68,7 +70,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
 import {performance} from 'node:perf_hooks'
 
@@ -95,10 +96,23 @@ function check(source,compare){
   return {outcome:!failures?'unverified':failures.length?'failed':'passed'}
 }
 
+// Both accepted forms are closed expressions. No project imports, lockfiles,
+// clock, locale or environment variables participate in this check.
+export function verificationPlan(scope){
+  const plan=Object.freeze({...contract,scope:scope.id,pure:true,
+    dependencies:Object.freeze([]),locks:Object.freeze([]),runtime:process.version+' / '+process.versions.v8})
+  return createReuse(plan,source=>check(source,true))
+}
+
 export function createSession(scope,mode){
   if(!['verify','repair'].includes(mode))throw Error('invalid mode')
   const records=[],pending=new Map()
-  let proposal,compare=true
+  const cache=verificationPlan(scope)
+  let proposal,compare=true,reuse=true
+  function inspectSnapshot(hash,source){
+    if(!compare||!reuse||source===null)return {result:check(source,compare),method:source===null?'absent':'full'}
+    return cache.inspect(hash,source)
+  }
   function record(status,reason,fields={}){
     proposal=undefined
     const row={schema:1,id:randomUUID(),scope:scope.id,mode,checker:policy.checker,
@@ -142,7 +156,8 @@ export function createSession(scope,mode){
       }
       if(typeof expected!=='string'||Buffer.byteLength(expected)>policy.maxBytes)throw Error('size')
       const token=exec.token
-      const item={start,before,expected:digest(expected),existing:check(source,compare)}
+      const baseline=inspectSnapshot(before,source)
+      const item={start,before,expected:digest(expected),existing:baseline.result,method:baseline.method}
       item.timer=setTimeout(()=>{
         if(pending.delete(token))finish(item,'held','timeout')
       },policy.maxMs)
@@ -163,8 +178,10 @@ export function createSession(scope,mode){
       const {hash:after,source}=snapshot(scope)
       if(after!==item.expected)return finish(item,'held','changed',{after})
       if(after===item.before)return finish(item,'unverified','unchanged',{after})
-      const current=check(source,compare)
-      const fields={after}
+      const {result:current,method}=inspectSnapshot(after,source)
+      const fields={after,verification:{before:item.method,after:method}}
+      if(method==='mismatch'||item.method==='mismatch')
+        return finish(item,'held','reuse-mismatch',fields)
       if(compare){
         const attribution=attribute(item.existing,current)
         Object.assign(fields,{attribution,evidence:{before:item.existing,after:current}})
@@ -172,7 +189,14 @@ export function createSession(scope,mode){
           return finish(item,'held',attribution,fields)
       }
       if(current.outcome==='unverified')return finish(item,'unverified','unsupported-form',fields)
-      if(current.outcome==='passed')return finish(item,'passed','checks',fields)
+      if(current.outcome==='passed'){
+        const row=finish(item,'passed','checks',fields)
+        if(row.status==='passed'&&compare&&reuse){
+          cache.accept(item.before,item.existing)
+          cache.accept(after,current)
+        }
+        return row
+      }
       if(item.existing.outcome==='failed')return finish(item,'held','preexisting',fields)
       // Only a confirmed creation or a passing baseline is eligible, even in single-check mode.
       if(!['passed','absent'].includes(item.existing.outcome)||
@@ -222,13 +246,19 @@ export function createSession(scope,mode){
       finish(item,reason==='incomplete'?'unverified':'cancelled',reason)
     }
     pending.clear()
-    if(reason!=='incomplete')proposal=undefined
+    if(reason!=='incomplete'){proposal=undefined;cache.clear()}
   }
   function setAttribution(enabled){
     if(compare===enabled)return
     cancel('policy-change')
     compare=enabled
   }
-  return {scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,
+  function setReuse(enabled){
+    if(enabled===reuse)return
+    cancel('policy-change')
+    reuse=enabled
+  }
+  return {scope,mode,records,record,begin,end,patch,cancel,refresh,setAttribution,setReuse,
+    get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

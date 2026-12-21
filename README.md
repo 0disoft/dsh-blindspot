@@ -1,4 +1,4 @@
-# Blindspot · v1.1.0
+# Blindspot · v1.2.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -15,7 +15,7 @@ Check `dsh --version` for `0.3.0-rc.4`. Keep the archive in a stable folder, ope
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.2.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -40,6 +40,8 @@ Default OFF. The old `/blindspot on` grants no access. Choose one mode below and
 Blindspot repeats the same checks twice on each snapshot. Only a pass followed by a failure counts as a regression. Existing, inconsistent or unclear failures get no patch. A confirmed new file can still receive a suggestion (`created`).
 
 Return to single checks → `/blindspot attribution off` · ↩ `/blindspot attribution on`
+
+Within one approval, Blindspot can reuse a successful check of identical file contents. It compares the first hit and every 32nd hit thereafter against a full check. Use `/blindspot reuse off` for full checks and `/blindspot reuse on` to resume.
 
 Choose one relative `.js` or `.mjs` path up to 16 KiB (default `label.js`). Only a module consisting of the function below or its corrected form is recognized. The limit must be a nonnegative integer. Other implementations, shell edits and external changes have no verification guarantee.
 
@@ -68,7 +70,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.0.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.1.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
