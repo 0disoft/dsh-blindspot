@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {open,single,bundle,names,broken} from './journal-fixture.mjs'
+import {publish} from '../src/journal-store.mjs'
 import {original,corrected} from '../src/verify.mjs'
 
 function setup(t){
@@ -29,6 +30,25 @@ function setup(t){
   }
   return {home,root,dir,crash}
 }
+
+test('failed publication cleans only its own temporary file and preserves the original error',t=>{
+  const {root}=setup(t)
+  const file=join(root,'entry.json')
+  const other=join(root,'entry.json.other.tmp')
+  writeFileSync(other,'pending')
+  mkdirSync(file)
+  assert.throws(()=>publish(file,{schema:1}),{syscall:'rename'})
+  assert.deepEqual(readdirSync(root).sort(),['entry.json','entry.json.other.tmp'])
+  rmSync(file,{recursive:true})
+  publish(file,{schema:1})
+  const failure=Error('serialization failed')
+  assert.throws(()=>publish(file,{toJSON(){throw failure}}),error=>error===failure)
+  assert.equal(readFileSync(file,'utf8'),'{"schema":1}')
+  assert.equal(readFileSync(other,'utf8'),'pending')
+  assert.deepEqual(readdirSync(root).sort(),['entry.json','entry.json.other.tmp'])
+  publish(file,{schema:2})
+  assert.equal(readFileSync(file,'utf8'),'{"schema":2}')
+})
 
 for(const when of ['before','after']){
   test('forced stop '+when+' single host write without a completion event',t=>{

@@ -1,15 +1,23 @@
 import {randomUUID} from 'node:crypto'
-import {closeSync,fsyncSync,openSync,renameSync,writeFileSync} from 'node:fs'
+import {closeSync,fsyncSync,openSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
 
 /** @param {string} file @param {object} data */
 export function publish(file,data){
   const tmp=file+'.'+randomUUID()+'.tmp'
   const fd=openSync(tmp,'wx',0o600)
   try{
-    writeFileSync(fd,JSON.stringify(data))
-    fsyncSync(fd)
-  }finally{closeSync(fd)}
-  renameSync(tmp,file)
+    try{
+      writeFileSync(fd,JSON.stringify(data))
+      fsyncSync(fd)
+    }finally{closeSync(fd)}
+    renameSync(tmp,file)
+  }catch(error){
+    try{unlinkSync(tmp)}
+    catch(cleanup){
+      throw new AggregateError([error,cleanup],'journal publication and cleanup failed',{cause:error})
+    }
+    throw error
+  }
 }
 
 /**
