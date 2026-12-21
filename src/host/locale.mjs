@@ -4,6 +4,7 @@ import {matchLocale} from '../i18n.mjs'
 
 // Read only simple locale.preference entries in DSH-generated YAML.
 // Other namespaces (e.g. theme.preference) do not select a language.
+/** @param {string} yaml */
 export function preference(yaml){
   let parent=-1
   for(const line of yaml.split(/\r?\n/)){
@@ -13,14 +14,16 @@ export function preference(yaml){
     if(/^\s*(?:-\s*)?(?:(?:id|name):\s*["']?(?:locale|@deepseek-ai\/dsh-client-locale)["']?|locale:)\s*(?:#.*)?$/.test(line)){
       parent=depth
     } else if(parent>=0){
-      const value=line.match(/^\s*preference\s*:\s*["']?([a-zA-Z_-]+)["']?\s*(?:#.*)?$/)?.[1]
+      const value=line.match(/^\s*preference\s*:\s*["']?([a-zA-Z_-]+(?:[-_][0-9]{3})?)["']?\s*(?:#.*)?$/)?.[1]
       if(value) return value
     }
   }
 }
+/** @param {string} file */
 function readPreference(file){
   try {return preference(readFileSync(file,'utf8'))} catch {return undefined}
 }
+/** @param {string | null} [explicit] */
 export function resolveLocale(explicit,env=process.env){
   if(explicit?.trim()) return matchLocale(explicit)??'en'
   const home=env.DSH_HOME

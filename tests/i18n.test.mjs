@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {languages,matchLocale,translate} from '../src/i18n.mjs'
@@ -27,6 +29,15 @@ test('locale preferences, fallback and explicit overrides',()=>{
   assert.equal(preference('locale:\n  preference: hi-IN'),'hi-IN')
   assert.equal(preference('- id: locale\n- id: theme\n  config:\n    preference: dark'),undefined)
 })
+test('numeric region in DSH profile takes precedence over environment language',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'blindspot-locale-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  for(const tag of ['es-419','es_419']){
+    writeFileSync(join(dir,'cordis.patch.yml'),'- id: locale\n  config:\n    preference: "'+tag+'"\n')
+    assert.equal(resolveLocale(null,{DSH_PROFILE_DIR:dir,LANG:'ko'}),'es')
+  }
+})
+
 const filename=l=>l==='en'?'README.md':'README.'+l+'.md'
 for(const lang of languages) test(lang+' README, CLI, matching, exclusions and budget',()=>{
   const t=translate(lang)
