@@ -58,7 +58,7 @@ function context(s,locale,model){
   const guard=s.guard.status()
   return digest(JSON.stringify([target,manifest.host,manifest.plugin,locale,s.scope.id,
     s.config,s.mode,s.reuse,s.attribution,s.hints.stats.mode,model?.reasoningEffort??null,
-    !!s.journal,guard.blocked,guard.verifyOnly]))
+    !!s.journal,guard.verifyOnly]))
 }
 
 export function createCost(){
@@ -94,9 +94,11 @@ export function createCost(){
     t.initialBytes=s.hints.stats.omittedBytes
     t.effort=model.reasoningEffort??null
     const inputs=(s.scope.files??[s.scope]).map(file=>snapshot(file).hash)
-    t.key=digest(JSON.stringify([signature,inputs,text,excluded]))
-    const evidence=assess(history,t.key)
     const guard=s.guard.status()
+    t.initialRegressions=s.guard.regressionCount
+    t.initialStops=guard.blocked.slice().sort().join(',')
+    t.key=digest(JSON.stringify([signature,inputs,text,excluded,t.initialStops]))
+    const evidence=assess(history,t.key)
     const eligible=!guard.verifyOnly&&!guard.blocked.length&&s.attribution==='on'&&
       ((s.reuse==='on'&&s.hints.stats.mode==='observe')||(s.config.maxAttempts===2&&s.mode==='repair'))
     if(!t.invalid&&eligible&&((t.kind==='trial'&&evidence.canTrial)||
@@ -146,10 +148,11 @@ export function createCost(){
   function inspect(s){
     if(!task?.claims)return
     const guard=s.guard.status()
-    if(guard.last?.state==='regression'||guard.blocked.length){
+    // Stops are project-wide. Only this approval's new findings belong to this task.
+    if(s.guard.regressionCount>task.initialRegressions){
       task.critical=true
       invalidate('regression')
-    }
+    }else if(guard.blocked.slice().sort().join(',')!==task.initialStops)invalidate('guard-change')
     if(guard.verifyOnly)invalidate('monitor-error')
   }
   function finish(s,locale,model){

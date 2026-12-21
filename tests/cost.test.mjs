@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {tokens,assess} from '../src/cost.mjs'
-import {corrected,original} from '../src/verify.mjs'
+import {createMonitor} from '../src/guard.mjs'
+import {spread} from '../src/candidates.mjs'
+import {tokens,assess,createCost} from '../src/cost.mjs'
+import {corrected,original,digest} from '../src/verify.mjs'
 import {mount} from '../src/host/dsh.mjs'
 
 const model={provider:'deepseek-account',model:'deepseek-flash'}
@@ -220,4 +222,45 @@ test('changed hint exclusions cannot inherit qualified policy evidence',async t=
   h.start('start')
   assert.equal(h.report().active.policy,'lean')
   assert.equal(h.report().evidence.pairs,3)
+})
+
+test('prior and other-session stops never count as this task’s new regression',t=>{
+  const root=mkdtempSync(join(tmpdir(),'blindspot-prior-stop-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const file=join(root,'label.js')
+  writeFileSync(file,corrected)
+  const monitor=createMonitor((_,modified)=>modified?['slice-0']:[])
+  const cost=createCost()
+  const session={scope:{id:'local',identity:'project',file},config:{maxAttempts:1,transforms:[spread]},
+    mode:'repair',records:[],reuse:'on',attribution:'on',hints:{stats:{omittedBytes:0,mode:'observe'}}}
+  session.guard=monitor(session)
+  const peer=monitor(session)
+  const pair={transform:spread,control:null,hashes:[digest(corrected)]}
+  function measure(change){
+    cost.start('start')
+    cost.claim(session,'en',model,prompt,1)
+    cost.event({type:'assistant/message',seq:1,data:{turn:1,message:{source:model},usage:{inputTokens:5,outputTokens:6}}})
+    const row={status:'passed',attempts:0}
+    cost.record(row)
+    session.records.push(row)
+    cost.event({type:'turn/end',seq:2,data:{turn:1,reason:{kind:'completed'}}})
+    change()
+    return cost.finish(session,'en',model)
+  }
+  const external=measure(()=>peer.inspect([pair]))
+  assert.equal(external.critical,false)
+  assert.equal(external.success,true)
+  assert.equal(external.valid,false)
+  const regression=measure(()=>{
+    session.guard.inspect([pair])
+    session.guard.track({status:'unverified',reason:'later-event'})
+  })
+  assert.equal(regression.critical,true)
+  assert.equal(regression.success,false)
+  assert.equal(regression.tokens,11)
+  session.guard.inspect([pair])
+  const ok=measure(()=>{})
+  assert.equal(ok.critical,false)
+  assert.equal(ok.success,true)
+  assert.equal(ok.tokens,11)
 })

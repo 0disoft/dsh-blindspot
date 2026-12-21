@@ -40,7 +40,7 @@ export function createMonitor(run=replay){
     if(!projects.has(project))projects.set(project,new Map())
     const blocked=projects.get(project)
     const read=()=>files.map(f=>snapshot(f).hash)
-    let pending,last,fault=false
+    let pending,last,fault=false,regressionCount=0
     function error(){
       fault=true
       pending=undefined
@@ -70,6 +70,7 @@ export function createMonitor(run=replay){
         last={...result,transform:pair.transform}
         if(result.state==='regression'){
           const incident={transform:pair.transform,control:pair.control,hashes,scope:scope.id,failures:result.failures}
+          regressionCount++
           blocked.set(pair.transform,incident)
           session.journal?.stop(incident)
         }
@@ -118,6 +119,6 @@ export function createMonitor(run=replay){
       if(pending)last={state:'unknown',reason}
       pending=undefined
     }
-    return {inspect,select,track,review,load,status,clear,error,get verifyOnly(){return fault}}
+    return {inspect,select,track,review,load,status,clear,error,get regressionCount(){return regressionCount},get verifyOnly(){return fault}}
   }
 }
