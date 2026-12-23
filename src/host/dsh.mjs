@@ -30,10 +30,10 @@ const ruleIds=orderedRules().map(r=>r.id)
 /** @param {Messages} t */
 const hint=t=>'/blindspot on verify|repair [file | --bundle ui store state] [--compare] [--journal] | cost [start|fixed|trial|finish] | guard [recheck <transform>] | journal list|resume <id>|resolve <id>|off | auto | off | preview ['+t.task+'] | status | results | attribution on|off | reuse on|off | parallel 1|2|4 | trim observe|on|off | patch [1|2] | hint exclude|include <id> | hint reset | lang '+languages.join('|')+'|auto'
 
-// DSH checks engines.dsh against the running host before importing the plugin.
+// The manifest host identifies the reference environment used by the evaluation suite.
 export function compatible(info=manifest) {
   return info?.schema===1 && info.plugin===pkg.version && info.catalogSchema===core.version &&
-    info.host===pkg.engines.dsh && info.target?.provider==='deepseek-account' &&
+    typeof info.host==='string' && info.host.length>0 && info.target?.provider==='deepseek-account' &&
     info.target.model==='deepseek-flash' && info.target.build==='4.1 Flash 1214'
 }
 
@@ -67,6 +67,12 @@ function access(session,t){
  */
 export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ruleIds})) {
   if (!compatible() || active.has(ctx)) return () => {}
+  if(typeof ctx.on!=='function'||typeof ctx.commands?.register!=='function'||
+     typeof ctx.systemPrompt?.getSectionOrder!=='function'||typeof ctx.systemPrompt?.section!=='function'||
+     typeof ctx.workingDirectory?.get!=='function'||typeof ctx.workingDirectory?.host!=='function'){
+    console.warn('Blindspot · '+translate(resolveLocale()).skipped)
+    return ()=>{}
+  }
   const attempts=createAttempts(ctx.workingDirectory)
   const monitor=createMonitor()
   /** @type {WeakMap<T.Agent,T.Approved>} */
@@ -372,7 +378,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         last.delete(agent)
         return response(status+' · '+excluded())
       }
-      if (action==='status') return response(status+' · v'+manifest.plugin+' · DSH '+manifest.host+
+      if (action==='status') return response(status+' · v'+manifest.plugin+
         (finding?'\n'+(finding==='missing-fallback'?t.polyfillMissing:t.polyfillUnknown):'')+
         '\n'+t.aliasOnly+' · '+manifest.target.build+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+

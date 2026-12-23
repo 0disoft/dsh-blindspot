@@ -5,12 +5,12 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $pkg=Get-Content -Raw "$root/package.json" | ConvertFrom-Json
 $release=Get-Content -Raw "$root/rules/manifest.json" | ConvertFrom-Json
 $hostVersion=(dsh --version).Trim()
-if ($hostVersion -ne $pkg.engines.dsh -or $release.host -ne $hostVersion -or $pkg.version -ne $release.plugin) {
+if ($LASTEXITCODE -or !$hostVersion -or $pkg.version -ne $release.plugin) {
     throw "Unsupported host or inconsistent metadata: $hostVersion"
 }
 if (!$Package) {
     $Package="$root/dist/$($pkg.name)-$($pkg.version).tgz"
-    if (!$Previous) { $Previous="$root/dist/$($pkg.name)-$($release.rollback).tgz" }
+    if (!$Previous -and $hostVersion -eq $release.host) { $Previous="$root/dist/$($pkg.name)-$($release.rollback).tgz" }
 }
 $checks=[ordered]@{}
 $archive=(Resolve-Path -LiteralPath $Package).Path
@@ -101,11 +101,8 @@ try {
     tar -xf $archive -C $fixture
     if ($LASTEXITCODE) { throw 'Cannot unpack fixture' }
     $metadata=Get-Content -Raw "$fixture/package/package.json" | ConvertFrom-Json
-    $metadata.engines.dsh='999.0.0'
+    $metadata.engines | Add-Member -NotePropertyName dsh -NotePropertyValue '999.0.0' -Force
     $metadata | ConvertTo-Json -Depth 10 | Set-Content "$fixture/package/package.json"
-    $manifest=Get-Content -Raw "$fixture/package/rules/manifest.json" | ConvertFrom-Json
-    $manifest.host='999.0.0'
-    $manifest | ConvertTo-Json -Depth 10 | Set-Content "$fixture/package/rules/manifest.json"
     tar -czf "$fixture/unsupported.tgz" -C $fixture package
     if ($LASTEXITCODE) { throw 'Cannot pack fixture' }
     '[]' | Set-Content "$profileDir/cordis.patch.yml"

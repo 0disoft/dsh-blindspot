@@ -1,4 +1,4 @@
-# Blindspot · v1.11.1
+# Blindspot · v1.11.2
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -14,20 +14,22 @@ Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작�
 
 ## 설치
 
-**npm · 1.11.1**  ·  **자동 지침 및 설정 화면**
+**npm · 1.11.2**  ·  **자동 지침 및 설정 화면**
 
-`dsh --version`으로 버전이 `0.3.0-rc.4`인지 확인하세요. `desktop`을 실제 프로필 이름으로 바꾼 뒤 [npm에서 Blindspot](https://www.npmjs.com/package/dsh-blindspot)을 설치하세요.
+1.11.2부터 시작할 때 필요한 DSH 기능을 확인합니다. 하네스 업데이트 후에도 해당 API가 호환되면 계속 사용할 수 있습니다.
+
+`desktop`을 실제 프로필 이름으로 바꾼 뒤 [npm에서 Blindspot](https://www.npmjs.com/package/dsh-blindspot)을 설치하세요.
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.11.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 ~~~
 
 오프라인 설치 시에는 압축 파일을 계속 보관할 폴더에서 PowerShell을 여세요. 소스에서 직접 빌드하려면 저장소에서 `npm run release`를 실행한 뒤 `dist` 폴더로 이동하세요.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -90,7 +92,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

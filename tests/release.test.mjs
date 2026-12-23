@@ -26,11 +26,12 @@ test('DSH can resolve the package, icon and localized plugin card without evalua
   assert.equal(pkg.description,translate('en').meta.description)
 })
 
-test('host, metadata and rule schema must agree before registration',()=>{
+test('registration checks package and rule integrity independently of the evaluation host',()=>{
   assert(compatible())
-  assert.equal(meta.host,'0.3.0-rc.4')
+  assert.equal(Object.hasOwn(pkg.engines,'dsh'),false)
+  for(const host of ['0.3.0-rc.5','0.3.0','0.4.0-beta.1','1.0.0'])assert(compatible({...meta,host}))
   assert.equal(meta.plugin,pkg.version)
-  for(const diff of [{schema:2},{catalogSchema:0},{plugin:'0.0.1'},{host:'0.3.0'},
+  for(const diff of [{schema:2},{catalogSchema:0},{plugin:'0.0.1'},{host:''},{host:null},
     {target:null},{target:{...meta.target,provider:'other'}},{target:{...meta.target,model:'other'}}])
     assert(!compatible({...meta,...diff}))
 })

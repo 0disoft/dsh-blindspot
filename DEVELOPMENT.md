@@ -199,7 +199,7 @@ pwsh -NoProfile -File tests/host/smoke.ps1 -WithNaturalKorean -ReportDir dist/ho
 
 이전 패키지는 55918d3의 별도 체크아웃에서 npm run release로 만들 수 있습니다. 기본 검사는 package.json 및 rules/manifest.json에서 현재 버전과 롤백 버전을 읽습니다. -Package만 명시하면 버전 전환을 검사하지 않습니다. -ReportDir은 DSH 버전·패키지·실행별 JSON을 저장합니다. -WithNaturalKorean은 격리 프로필에 npm 패키지 dsh-natural-korean@1.64.0을 추가하므로 네트워크가 필요할 수 있습니다. 검증은 새 임시 프로필을 사용합니다. 계정 인증과 모델 요청은 사용하지 않습니다.
 
-호스트 버전 범위는 package.json의 engines.dsh로 DSH 로더에 전달합니다. rules/manifest.json의 host·plugin·catalogSchema가 패키지와 일치해야 등록합니다. rules는 마지막으로 선택 로직이 바뀐 버전이며 evidence는 근거를 추가한 연구 회차입니다. 모델 별칭은 계정별 확인값입니다. 자동으로 다른 별칭을 허용하지 않습니다.
+1.11.2부터 engines.dsh 고정을 제거했습니다. 등록에 필요한 API는 src/host/dsh.mjs에서 확인하며, rules/manifest.json의 host는 기존 실험의 기준 환경입니다. 새 DSH 버전은 tests/host/smoke.ps1로 검증합니다. 이전 패키지에 버전 고정이 있으면 해당 패키지의 롤백은 호환되는 환경에서만 검증하세요. plugin과 catalogSchema는 각각 패키지와 규칙 카탈로그에 일치해야 합니다. rules는 선택 로직의 버전이며 evidence는 근거를 추가한 연구 회차입니다.
 
 AGENTS.md 검사에서는 DSH의 pre-step 단계에서 전용 표식이 한 번만 등장하는지 확인합니다. 병용 검사에서는 Natural Korean 문체 섹션과 Blindspot 구현 섹션이 각각 하나이며 순서와 본문이 유지되는지 확인합니다. 임의의 사용자 지침을 의미 단위로 비교하거나 제거하지는 않습니다.
 

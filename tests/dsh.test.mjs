@@ -209,6 +209,23 @@ test('single registration, cleanup and clean remount',()=>{
   assert.match(f.run(a,'status'),/OFF/)
   f.unload()
 })
+test('host updates register by API availability without partial subscriptions',t=>{
+  t.mock.method(console,'warn',()=>{})
+  const f=fixture()
+  f.unload()
+  for(const part of [{on:null},{commands:{}},{workingDirectory:{}},{systemPrompt:{}},{effect:null}]){
+    plugin.apply({...f.ctx,...part})
+    assert.deepEqual(f.counts(),[0,0,0])
+  }
+  for(const version of ['0.3.0-rc.5','0.3.1','0.4.0-beta.1','1.0.0']){
+    const close=mount({...f.ctx,version})
+    assert.deepEqual(f.counts(),[6,1,1])
+    assert(!f.run(agent(),'status').includes('DSH 0.3.0-rc.4'))
+    close()
+    assert.deepEqual(f.counts(),[0,0,0])
+  }
+})
+
 test('failed registration rolls back only its own subscriptions',t=>{
   const f=fixture()
   f.unload()

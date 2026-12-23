@@ -15,6 +15,7 @@ export const Config=Schema.object({
 
 /** @param {T.Host} ctx @param {ReturnType<typeof Config>} config */
 export function apply(ctx,config=Config({})) {
+  if(typeof ctx.effect!=='function')return
   ctx.effect(()=>mount(ctx,()=>({
     autoHints:config.autoHints.get(),language:config.language.get(),rules:Array.from(config.rules.get())
   })),name)

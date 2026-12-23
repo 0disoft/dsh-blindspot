@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
@@ -22,8 +22,7 @@
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
   "engines": {
-    "node": ">=22.18.0",
-    "dsh": "0.3.0-rc.4"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "collect": "node tools/collect.mjs",

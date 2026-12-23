@@ -1,4 +1,4 @@
-# Blindspot · v1.11.1
+# Blindspot · v1.11.2
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -14,20 +14,22 @@ Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance
 
 ## Install
 
-**npm · 1.11.1**  ·  **Automatic reminders and settings**
+**npm · 1.11.2**  ·  **Automatic reminders and settings**
 
-Check that `dsh --version` reports `0.3.0-rc.4`. Replace `desktop` with your profile name and install [Blindspot from npm](https://www.npmjs.com/package/dsh-blindspot).
+From 1.11.2, Blindspot checks the DSH APIs it needs at startup. Newer hosts can load it if those APIs remain compatible.
+
+Replace `desktop` with your profile name and install [Blindspot from npm](https://www.npmjs.com/package/dsh-blindspot).
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.11.1
+dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 ~~~
 
 For offline installation, keep the archive in a stable folder and open PowerShell there. To build it from source, run `npm run release` in the repository and open `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -90,7 +92,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
