@@ -87,7 +87,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     const session=sessions.get(agent)
     if(!session||closed)return
     try{
-      if(session.hostSession===agent.session&&session.modelKey===identity(agent.model.current())&&resolveScope(ctx,agent,session.scope,false).id===session.scope.id)
+      if(session.hostSession===agent.session&&resolveScope(ctx,agent,session.scope,false).id===session.scope.id)
         return session
     }catch{}
     disable(agent)
@@ -109,21 +109,20 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const sessionOwners=new WeakMap()
   /** @param {T.Agent} agent */
   function syncSession(agent){
+    if(sessionOwners.get(agent)!==agent.session){
+      if(sessionOwners.has(agent)){
+        overrides.delete(agent)
+        disable(agent)
+      }
+      sessionOwners.set(agent,agent.session)
+    }
     const pending=approvals.get(agent)
-    if(pending){
-      try{
-        if(pending.modelKey!==identity(agent.model.current()))approvals.delete(agent)
-      }catch{approvals.delete(agent)}
-    }
-    if(sessionOwners.get(agent)===agent.session)return
-    if(sessionOwners.has(agent)){
-      overrides.delete(agent)
-      exclusions.delete(agent)
-      automatic.delete(agent)
-      last.delete(agent)
-      approvals.delete(agent)
-    }
-    sessionOwners.set(agent,agent.session)
+    const approved=sessions.get(agent)
+    if(!pending&&!approved)return
+    let key
+    try{key=identity(agent.model.current())}catch{disable(agent);return}
+    if(approved&&approved.modelKey!==key)disable(agent)
+    else if(pending&&pending.modelKey!==key)approvals.delete(agent)
   }
   /** @param {T.Agent} agent */
   const language=agent=>overrides.get(agent)??matchLocale(settings().language)??defaults

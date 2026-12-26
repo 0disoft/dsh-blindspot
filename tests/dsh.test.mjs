@@ -311,6 +311,25 @@ test('profile settings control automatic hints, language and rule selection with
   f.unload()
 })
 
+test('language queries revoke active approvals across session and model round trips',()=>{
+  const f=fixture(plugin.Config({}))
+  for(const via of ['session','model','provider']){
+    const a=agent(),initial=a.session
+    assert.match(enable(f,a,'repair'),/ON · repair/)
+    f.run(a,'lang')
+    assert.match(f.run(a,'status'),/ON · repair/)
+    if(via==='session')a.session={}
+    else a.model.current=()=>via==='model'?other:{...flash,provider:'external'}
+    f.run(a,'lang')
+    a.session=initial
+    a.model.current=()=>flash
+    assert.match(f.run(a,'status'),/AUTO · verify OFF/)
+    assert.equal(JSON.parse(f.run(a,'results')).guard,null)
+    assert.match(enable(f,a,'repair'),/ON · repair/)
+  }
+  f.unload()
+})
+
 test('a pending approval cannot survive a round trip through another model or provider',()=>{
   const f=fixture(plugin.Config({})),a=agent()
   for(const next of [other,{...flash,provider:'external'}]){
