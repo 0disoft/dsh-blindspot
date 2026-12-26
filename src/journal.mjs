@@ -140,8 +140,9 @@ export function openJournal(session){
     if(!row.trials||!row.after)throw Error('incomplete proposal')
     const before=row.members??[row.after]
     if(!equal(before,data.targets[0])||data.policy!==policyFingerprint(session))throw Error('generation mismatch')
-    const targets=row.trials.filter(t=>t.outcome==='passed').map(t=>t.members??[t.candidate])
-    const audit=describe(row).map(({transform,control})=>({transform,control}))
+    const pairs=describe(row)
+    const targets=pairs.map(pair=>pair.hashes)
+    const audit=pairs.map(({transform,control})=>({transform,control}))
     publish(path(id),{...data,kind:'patch',before,targets,audit,cap:row.attempts})
   }
   function list(){

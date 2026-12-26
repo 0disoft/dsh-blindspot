@@ -56,12 +56,18 @@ export function rankTrials(trials){
     candidate:winner?.candidate??null,transform:winner?.transform??null}
 }
 
-/** @param {T.Row} row @returns {T.Pair[]} */
+/** @param {Pick<T.Row,'trials'>} row @returns {T.Pair[]} */
 export function describe(row){
   if(!row.trials)throw Error('missing trials')
   return row.trials.filter(t=>t.outcome==='passed').map(t=>({
     transform:t.transform,control:t.control??null,hashes:t.members??[t.candidate]
   }))
+}
+
+/** @param {T.Decision} decision @param {string[][]} targets */
+export function matchesTargets(decision,targets){
+  const verified=describe(decision).map(pair=>pair.hashes)
+  return verified.length>0&&JSON.stringify(verified)===JSON.stringify(targets)
 }
 
 /** @param {T.Row | undefined} row @returns {row is T.Row & T.Decision} */

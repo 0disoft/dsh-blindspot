@@ -4,7 +4,7 @@ import {dirname,resolve} from 'node:path'
 import {performance} from 'node:perf_hooks'
 import {scopesFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
 import {observe,attribute} from './attribution.mjs'
-import {changeBytes,rankTrials,isProposal} from './candidates.mjs'
+import {changeBytes,rankTrials,isProposal,matchesTargets} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {modules,identify,exercise,repairFlow} from './flow.mjs'
 
@@ -208,8 +208,7 @@ export function createBundle(scope,mode,dual=false,cost){
     if(targets){
       if(mode!=='repair'||result.outcome!=='failed')return record('held','journal-mismatch',fields)
       const decision=candidates(after,cap)
-      const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>t.members)
-      if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||read().id!==after.id)
+      if(!matchesTargets(decision,targets)||read().id!==after.id)
         return record('held','journal-mismatch',fields)
       const safe=guarded(decision)
       if(safe.selection==='none')return record('held','guard-blocked',fields)

@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {digest} from './fingerprint.mjs'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
-import {spread,fromArray,spreadBody,replacement,compareCandidates,isProposal} from './candidates.mjs'
+import {spread,fromArray,spreadBody,replacement,compareCandidates,isProposal,matchesTargets} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
@@ -335,8 +335,7 @@ export function createSession(scope,mode,dual=false,cost){
       if(!form||current.source===null)throw Error('unsupported form')
       const decision=compareCandidates(current.source,form,compare&&cap!==1?config:policy,
         source=>check(source,true,config),digest)
-      const verified=decision.trials.filter(t=>t.outcome==='passed').map(t=>[t.candidate])
-      if(!verified.length||JSON.stringify(verified)!==JSON.stringify(targets)||snapshot(scope).hash!==hash)
+      if(!matchesTargets(decision,targets)||snapshot(scope).hash!==hash)
         return record('held','journal-mismatch',fields)
       const safe=guarded(decision)
       if(safe.selection==='none')return record('held','guard-blocked',fields)
