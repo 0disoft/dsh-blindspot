@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
-import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readSync,
+import {closeSync,constants,fstatSync,lstatSync,mkdirSync,openSync,readSync,
   readdirSync,realpathSync,unlinkSync} from 'node:fs'
 import {publish,publishStop} from './journal-store.mjs'
 import {describe} from './candidates.mjs'
@@ -39,7 +39,7 @@ function location(){
   const home=process.env.DSH_HOME||join(homedir(),'.dsh')
   const profile=process.env.DSH_PROFILE_DIR||process.env.DSH_PROFILE||'default'
   if(!isAbsolute(home)||/^[\\/]{2}/.test(home))throw Error('local journal required')
-  const base=existsSync(home)?realpathSync.native(home):home
+  const base=lstatSync(home,{throwIfNoEntry:false})?realpathSync.native(home):home
   return {base,profile}
 }
 
@@ -65,8 +65,9 @@ export function projectStops(identity){
   let dir=base
   for(const name of ['blindspot-journal',digest(profile),'guard-'+identity]){
     dir=join(dir,name)
-    if(!existsSync(dir))return []
-    if(!lstatSync(dir).isDirectory()||relative(dir,realpathSync.native(dir)))throw Error('unsafe guard directory')
+    const stat=lstatSync(dir,{throwIfNoEntry:false})
+    if(!stat)return []
+    if(!stat.isDirectory()||relative(dir,realpathSync.native(dir)))throw Error('unsafe guard directory')
   }
   const records=[]
   for(const name of readdirSync(dir)){

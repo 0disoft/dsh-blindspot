@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
-import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs'
+import {symlinkSync,mkdtempSync,mkdirSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs'
 import {scopeFor} from '../src/verify.mjs'
 import {openJournal,projectStops} from '../src/journal.mjs'
 import {open,names,broken,fixed,bundle} from './journal-fixture.mjs'
@@ -225,4 +225,16 @@ test('approval cannot release a replacement stop for the same file contents',t=>
   journal.stop({...replacement,control:[1,0,1]})
   assert.throws(()=>journal.restore(replacement),/stale stop/)
   assert.deepEqual(projectStops(scope.identity)[0].control,[1,0,1])
+})
+
+test('a broken journal directory link disables proposals while an absent directory does not',t=>{
+  const {home}=setup(t)
+  const session=createSession({identity:'local',id:'label',file:join(home,'label.js')},'repair')
+  const guard=createMonitor()(session)
+  guard.load()
+  assert.equal(guard.verifyOnly,false)
+  symlinkSync(join(home,'unavailable'),join(home,'blindspot-journal'),'junction')
+  guard.load()
+  assert.equal(guard.verifyOnly,true)
+  assert.deepEqual(guard.status().last,{state:'unknown',reason:'monitor-error'})
 })
