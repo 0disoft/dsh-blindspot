@@ -15,6 +15,7 @@ export function grade(key,source,{checks,exercise}=original) {
     for(const name of Object.keys(process.env)) delete process.env[name]
     const {solve}=await import('${url}')
     if(typeof solve!=='function') throw Error('missing export')
+    import {isDeepStrictEqual} from 'node:util'
     const exercise=${exercise.toString()}
     function finiteResult(key,value){
       if(typeof value==='number'&&!Number.isFinite(value)) throw Error('non-finite result')

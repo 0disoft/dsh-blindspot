@@ -196,3 +196,20 @@ test('display accepts null but rejects non-finite balances only on the affected 
     assert.equal(result.functional,literal==='null')
   }
 })
+
+test('grading catches input changes hidden by JSON serialization',async()=>{
+  const pilot=await import('../eval/pilot/checks.mjs')
+  const display=grade('display',`export function solve(a){
+    if(a.at(-1)===null)a[a.length-1]=NaN
+    return a.findLast(x=>Number.isInteger(x?.balance))?.balance??null
+  }`,pilot)
+  assert.equal(display.functional,false)
+  assert.deepEqual(display.failed,['zero'])
+  const harbor=grade('harbor',`export function solve(a,b){
+    if(!b){a.extra=undefined;return a}
+    return [...new Set([...(b.complete?[]:a),...b.ids])].sort()
+  }`)
+  assert.equal(harbor.functional,true)
+  assert.equal(harbor.regression,true)
+  assert.deepEqual(harbor.failed,['outage'])
+})

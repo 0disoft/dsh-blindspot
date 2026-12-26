@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util'
+
 // Inputs and oracles stay outside the generation directory.
 const run=(name,input,expected,regression=false)=>({name,input,expected,regression})
 const active={owner:'a',attempt:3,status:'running',value:null}
@@ -42,9 +44,9 @@ export const checks={
 // Runs inside the evaluator child. Only arguments are supplied, never oracle outputs.
 export function exercise(solve,key,input) {
   if(key!=='orchard'){
-    const before=JSON.stringify(input)
+    const before=structuredClone(input)
     const result=solve(...input)
-    if(JSON.stringify(input)!==before) throw Error('mutated input')
+    if(!isDeepStrictEqual(input,before)) throw Error('mutated input')
     return result
   }
   let [fault,kg]=input

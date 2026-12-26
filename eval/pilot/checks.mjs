@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util'
+
 const check=(name,input,expected,regression=false)=>({name,input,expected,regression})
 const job={worker:'w',round:3,open:true,pages:0}
 const reply={worker:'w',round:3,pages:5}
@@ -70,7 +72,7 @@ export function exercise(solve,key,input){
     }
     return [...out,use(),use(),balance,ids.size]
   }
-  const before=JSON.stringify(input), value=solve(...input)
-  if(JSON.stringify(input)!==before)throw Error('input changed')
+  const before=structuredClone(input), value=solve(...input)
+  if(!isDeepStrictEqual(input,before))throw Error('input changed')
   return value
 }
