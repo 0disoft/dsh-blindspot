@@ -6,7 +6,8 @@ import {isAbsolute,join,relative} from 'node:path'
 import {closeSync,constants,fstatSync,lstatSync,mkdirSync,openSync,readSync,
   readdirSync,realpathSync,unlinkSync} from 'node:fs'
 import {publish,publishStop} from './journal-store.mjs'
-import {describe} from './candidates.mjs'
+import {describe,spread,fromArray} from './candidates.mjs'
+import {transforms as bundleTransforms} from './flow.mjs'
 import {digest,policyFingerprint} from './fingerprint.mjs'
 import {snapshot} from './verify.mjs'
 
@@ -80,6 +81,9 @@ export function projectStops(identity){
       typeof scope!=='string'||!hash.test(scope)||!Array.isArray(failures)||!failures.length||
       !Array.isArray(hashes)||!hashes.every(x=>typeof x==='string'&&hash.test(x)))
       throw Error('invalid stop')
+    // Legacy markers may omit control. The transform still fixes the file count.
+    if(!hashes.length||([spread,fromArray].includes(transform)&&hashes.length!==1)||
+       (bundleTransforms.includes(transform)&&hashes.length!==3))throw Error('invalid stop')
     records.push({...data,transform,scope,failures,hashes,saved:true})
   }
   return records
