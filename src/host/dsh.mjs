@@ -109,6 +109,12 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const sessionOwners=new WeakMap()
   /** @param {T.Agent} agent */
   function syncSession(agent){
+    const pending=approvals.get(agent)
+    if(pending){
+      try{
+        if(pending.modelKey!==identity(agent.model.current()))approvals.delete(agent)
+      }catch{approvals.delete(agent)}
+    }
     if(sessionOwners.get(agent)===agent.session)return
     if(sessionOwners.has(agent)){
       overrides.delete(agent)
@@ -521,6 +527,8 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
           const {agent,modelSelection} = context
           if (closed) return ''
           const session=activeSession(agent)
+          const pending=approvals.get(agent)
+          if(pending&&modelSelection&&pending.modelKey!==identity(modelSelection))approvals.delete(agent)
           if (!supports(modelSelection)||(session&&session.modelKey!==identity(modelSelection))) {
             if (modelSelection) disable(agent)
             return ''

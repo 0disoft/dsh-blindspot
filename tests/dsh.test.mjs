@@ -311,6 +311,33 @@ test('profile settings control automatic hints, language and rule selection with
   f.unload()
 })
 
+test('a pending approval cannot survive a round trip through another model or provider',()=>{
+  const f=fixture(plugin.Config({})),a=agent()
+  for(const next of [other,{...flash,provider:'external'}]){
+    for(const via of ['claim','render','status']){
+      a.model.current=()=>flash
+      const pending=f.run(a,'on repair label.js').split('/blindspot ').at(-1)
+      assert.match(pending,/^approve [a-f0-9]{8}$/)
+      if(via==='render')f.render(a,next)
+      else{
+        a.model.current=()=>next
+        if(via==='claim'){
+          f.claim(a,task)
+          assert.match(f.render(a,next),/조회 실패/)
+        }else f.run(a,'status')
+      }
+      a.model.current=()=>flash
+      assert.doesNotMatch(f.run(a,pending),/ON · repair/)
+      assert.match(f.run(a,'status'),/AUTO/)
+    }
+  }
+  const fresh=f.run(a,'on repair label.js').split('/blindspot ').at(-1)
+  f.claim(a,task)
+  f.render(a)
+  assert.match(f.run(a,fresh),/ON · repair/)
+  f.unload()
+})
+
 test('provider switches preserve automatic guidance but revoke pending and active file access',()=>{
   const f=fixture(plugin.Config({})),a=agent()
   const custom={provider:'external',model:'custom-model'}
