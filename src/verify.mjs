@@ -36,20 +36,37 @@ export function workspace(ctx,agent){
  * @returns {T.FileScope}
  */
 export function scopeFor(ctx,agent,name,checkFile=true){
+  return scopesFor(ctx,agent,[name],checkFile)[0]
+}
+
+/**
+ * Share directory checks only within this synchronous scope resolution.
+ * @param {T.Host} ctx
+ * @param {T.Agent} agent
+ * @param {string[]} names
+ * @param {boolean} checkFile
+ */
+export function scopesFor(ctx,agent,names,checkFile){
   const root=workspace(ctx,agent)
-  // Only ordinary relative JS paths, without drive names, parent traversal or device aliases.
-  const parts=name.split(/[\\/]/u)
-  if(!/\.(?:js|mjs)$/u.test(name)||parts.some(x=>!/^[-a-zA-Z0-9_][-.a-zA-Z0-9_]*$/u.test(x)||
-      x.endsWith('.')||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu.test(x)))throw Error('invalid file')
-  const file=resolve(root.root,...parts)
-  let parent=root.root
-  for(const part of parts.slice(0,-1)){
-    parent=resolve(parent,part)
-    if(!lstatSync(parent).isDirectory()||relative(parent,realpathSync.native(parent)))throw Error('unsafe parent')
-  }
-  const scope={...root,file,name:parts.join('/'),id:digest(JSON.stringify([root.identity,file]))}
-  if(checkFile)inspect(scope)
-  return scope
+  /** @type {Set<string>} */
+  const checked=new Set()
+  return names.map(name=>{
+    // Only ordinary relative JS paths, without drive names, parent traversal or device aliases.
+    const parts=name.split(/[\\/]/u)
+    if(!/\.(?:js|mjs)$/u.test(name)||parts.some(x=>!/^[-a-zA-Z0-9_][-.a-zA-Z0-9_]*$/u.test(x)||
+        x.endsWith('.')||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu.test(x)))throw Error('invalid file')
+    const file=resolve(root.root,...parts)
+    let parent=root.root
+    for(const part of parts.slice(0,-1)){
+      parent=resolve(parent,part)
+      if(checked.has(parent))continue
+      if(!lstatSync(parent).isDirectory()||relative(parent,realpathSync.native(parent)))throw Error('unsafe parent')
+      checked.add(parent)
+    }
+    const scope={...root,file,name:parts.join('/'),id:digest(JSON.stringify([root.identity,file]))}
+    if(checkFile)inspect(scope)
+    return scope
+  })
 }
 
 /** @param {T.FileScope} scope */

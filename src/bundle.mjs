@@ -2,7 +2,7 @@
 import {randomUUID} from 'node:crypto'
 import {dirname,resolve} from 'node:path'
 import {performance} from 'node:perf_hooks'
-import {scopeFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
+import {scopesFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
 import {observe,attribute} from './attribution.mjs'
 import {changeBytes,rankTrials,isProposal} from './candidates.mjs'
 import {createHints} from './hints.mjs'
@@ -24,7 +24,7 @@ export function bundlePolicy(dual){
  */
 export function bundleScope(ctx,agent,names,inspect=true){
   if(names.length!==3)throw Error('three files required')
-  const files=names.map(name=>scopeFor(ctx,agent,name,inspect))
+  const files=scopesFor(ctx,agent,names,inspect)
   const [ui]=files
   if(new Set(files.map(f=>f.file.toLowerCase())).size!==3||
     files.some(f=>f.identity!==ui.identity||dirname(f.file)!==dirname(ui.file)))throw Error('invalid set')
