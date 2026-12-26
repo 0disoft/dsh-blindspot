@@ -1,5 +1,6 @@
 /** @import * as T from './contracts.js' */
 import {randomUUID} from 'node:crypto'
+import {isDeepStrictEqual} from 'node:util'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
 import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readFileSync,
@@ -89,7 +90,9 @@ export function openJournal(session){
   /** @param {T.Stop} incident */
   function restore(incident){
     const saved=projectStops(files[0].identity).find(r=>r.transform===incident.transform)
-    if(!saved||saved.scope!==scope||!equal(saved.hashes,incident.hashes))throw Error('stale stop')
+    if(!saved||saved.scope!==scope||!equal(saved.hashes,incident.hashes)||
+       !isDeepStrictEqual(saved.control,incident.control)||!isDeepStrictEqual(saved.failures,incident.failures))
+      throw Error('stale stop')
     unlinkSync(guardPath(incident.transform))
   }
   /** @param {string} id */

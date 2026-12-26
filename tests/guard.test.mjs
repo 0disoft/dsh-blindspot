@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs'
 import {scopeFor} from '../src/verify.mjs'
-import {openJournal} from '../src/journal.mjs'
+import {openJournal,projectStops} from '../src/journal.mjs'
 import {open,names,broken,fixed,bundle} from './journal-fixture.mjs'
 import {createMonitor,reproduce} from '../src/guard.mjs'
 import {corrected,createSession,digest} from '../src/verify.mjs'
@@ -204,4 +204,25 @@ test('guard recheck needs a fresh single-use approval and rechecks disk at confi
   t.after(restarted.close)
   restarted.approve()
   assert.deepEqual(JSON.parse(restarted.run('guard').text).blocked,[])
+})
+
+test('approval cannot release a replacement stop for the same file contents',t=>{
+  const {home}=setup(t)
+  writeFileSync(join(home,'label.js'),corrected)
+  const scope=scopeFor({workingDirectory:{get:()=>home,host:()=>undefined}},{session:{}},'label.js')
+  const journal=openJournal(createSession(scope,'repair'))
+  const initial={scope:scope.id,transform:spread,control:null,hashes:[digest(corrected)],failures:['slice-0']}
+  journal.stop(initial)
+  const host=open(home)
+  t.after(host.close)
+  host.approve()
+  const challenge=host.run('guard recheck '+spread).text.match(/approve [a-f0-9]{8}/)[0]
+  journal.stop({...initial,failures:['slice-1']})
+  assert.equal(host.run(challenge).kind,'error')
+  assert.deepEqual(JSON.parse(host.run('guard').text).blocked,[spread])
+  const [replacement]=projectStops(scope.identity)
+  assert.deepEqual(replacement.failures,['slice-1'])
+  journal.stop({...replacement,control:[1,0,1]})
+  assert.throws(()=>journal.restore(replacement),/stale stop/)
+  assert.deepEqual(projectStops(scope.identity)[0].control,[1,0,1])
 })
