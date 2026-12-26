@@ -56,6 +56,14 @@ export function rankTrials(trials){
     candidate:winner?.candidate??null,transform:winner?.transform??null}
 }
 
+/** @param {T.Decision} decision @param {number} [number] @returns {T.Trial|string|undefined} */
+export function patchChoice(decision,number){
+  if(decision.selection==='none')return
+  const trial=number?decision.trials[number-1]:decision.trials.find(t=>t.transform===decision.transform)
+  if(!number&&!trial)return '/blindspot patch 1\n/blindspot patch 2'
+  if(trial?.outcome==='passed'&&!trial.blocked)return trial
+}
+
 /** @param {Pick<T.Row,'trials'>} row @returns {T.Pair[]} */
 export function describe(row){
   if(!row.trials)throw Error('missing trials')

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compareCandidates,fromArray,spread} from '../src/candidates.mjs'
+import {compareCandidates,fromArray,spread,patchChoice,rankTrials} from '../src/candidates.mjs'
 import {original,comparisonPolicy} from '../src/verify.mjs'
 import {createHash} from 'node:crypto'
 
@@ -31,5 +31,22 @@ test('no verified candidate or unauthorized transforms cannot yield a winning pa
   for(const transforms of [[spread,fromArray,spread],['unlisted']]){
     assert.throws(()=>compareCandidates(original,form,{...comparisonPolicy,transforms},reject,hash),
       /candidate budget exceeded|unsupported transform/)
+  }
+})
+
+test('patch numbers keep their original positions after ranking and blocking',()=>{
+  const first={transform:spread,candidate:hash('a'),outcome:'passed',changeBytes:2}
+  const second={...first,transform:fromArray,candidate:hash('b')}
+  const tie=rankTrials([first,second])
+  assert.equal(patchChoice(tie),'/blindspot patch 1\n/blindspot patch 2')
+  assert.equal(patchChoice(tie,1),first)
+  assert.equal(patchChoice(tie,2),second)
+  assert.equal(patchChoice(tie,3),undefined)
+  for(const excluded of [{...first,blocked:true},{...first,outcome:'failed'}]){
+    const decision=rankTrials([excluded,second])
+    assert.equal(patchChoice(decision),second)
+    assert.equal(patchChoice(decision,1),undefined)
+    assert.equal(patchChoice(decision,2),second)
+    assert.equal(patchChoice(rankTrials([excluded])),undefined)
   }
 })

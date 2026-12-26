@@ -4,7 +4,7 @@ import {dirname,resolve} from 'node:path'
 import {performance} from 'node:perf_hooks'
 import {scopesFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
 import {observe,attribute} from './attribution.mjs'
-import {changeBytes,rankTrials,isProposal,matchesTargets} from './candidates.mjs'
+import {changeBytes,rankTrials,isProposal,matchesTargets,patchChoice} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {modules,identify,exercise,repairFlow,transforms} from './flow.mjs'
 
@@ -231,12 +231,8 @@ export function createBundle(scope,mode,dual=false,cost){
     try{
       const after=read()
       if(after.id!==proposal.after)throw Error('changed')
-      const safe=guarded(proposal)
-      if(safe.selection==='none')return
-      const trial=number?safe.trials[number-1]:safe.trials.find(t=>t.transform===safe.transform)
-      if(trial?.blocked)return
-      if(!trial&&!number)return '/blindspot patch 1\n/blindspot patch 2'
-      if(trial?.outcome!=='passed')return
+      const trial=patchChoice(guarded(proposal),number)
+      if(!trial||typeof trial==='string')return trial
       const variant=config.transforms.indexOf(trial.transform)+1
       const sources=after.sources
       if(!sources.every(s=>s!==null))throw Error('incomplete bundle')

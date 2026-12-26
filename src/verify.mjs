@@ -4,7 +4,7 @@ import {digest} from './fingerprint.mjs'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
 import {lstatSync,realpathSync} from 'node:fs'
 import {readChecked} from './file-read.mjs'
-import {spread,fromArray,spreadBody,replacement,compareCandidates,isProposal,matchesTargets} from './candidates.mjs'
+import {spread,fromArray,spreadBody,replacement,compareCandidates,isProposal,matchesTargets,patchChoice} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {createReuse} from './reuse.mjs'
 import {attribute,observe} from './attribution.mjs'
@@ -349,17 +349,14 @@ export function createSession(scope,mode,dual=false,cost){
   /** @param {number} [number] */
   function patch(number){
     if(!isProposal(proposal))return
-    const safe=guarded(proposal)
-    if(safe.selection==='none')return
-    const trial=number?safe.trials[number-1]:safe.trials.find(t=>t.transform===safe.transform)
-    if(trial?.blocked)return
-    if(number&&trial?.outcome!=='passed')return
+    const trial=patchChoice(guarded(proposal),number)
+    if(!trial)return
     try{
       const {source,hash}=snapshot(scope)
       if(hash===proposal.after&&source!==null){
         const lines=source.split('\n')
         const from=formOf(source)
-        if(!trial)return '/blindspot patch 1\n/blindspot patch 2'
+        if(typeof trial==='string')return trial
         if(!from)throw Error('unsupported form')
         const body=replacement(from,trial.transform)
         if(digest(source.replace(from,body))!==trial.candidate)throw Error('candidate changed')
