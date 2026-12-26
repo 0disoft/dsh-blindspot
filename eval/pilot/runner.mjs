@@ -4,9 +4,10 @@ import {resolve,join,relative,isAbsolute,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {trial,plan,rules,language} from './plan.mjs'
 import {fingerprint} from '../plan.mjs'
+import {writeExclusive} from '../../src/journal-store.mjs'
 import {render} from '../../src/render.mjs'
 
-const write=(path,data)=>writeFileSync(path,JSON.stringify(data,null,2)+'\n',{flag:'wx'})
+const write=(path,data)=>writeExclusive(path,JSON.stringify(data,null,2)+'\n')
 export const read=path=>JSON.parse(readFileSync(path,'utf8'))
 
 function validateBudget(budget){
