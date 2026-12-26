@@ -39,6 +39,15 @@ function summarize(rows){
   return {tasks:rows.length,successes,total,perSuccess:successes&&total!==null?total/successes:null}
 }
 
+// Compare totals per success before rounding either average. 85% = 17/20.
+/** @param {ReturnType<typeof summarize>} base @param {number|null} total @param {number} successes */
+function compareCost(base,total,successes){
+  if(!base.total||!base.successes||!total||!successes)return {saving:null,qualifies:false}
+  const reference=BigInt(base.total)*BigInt(successes)
+  const actual=BigInt(total)*BigInt(base.successes)
+  return {saving:Number(reference-actual)/Number(reference),qualifies:20n*actual<=17n*reference}
+}
+
 // Invalid runs retire the entire preceding window. Never drop only the expensive arm.
 /** @param {CostRow[]} history @param {string|undefined} key */
 export function assess(history,key){
@@ -63,11 +72,11 @@ export function assess(history,key){
     }
   }
   const base=summarize(fixed),test=summarize(trial)
-  const saving=base.perSuccess&&test.perSuccess?1-test.perSuccess/base.perSuccess:null
+  const {saving,qualifies}=compareCost(base,test.total,test.successes)
   if(pending)reason='unpaired'
   else if(fixed.length>=3){
     if(test.successes<base.successes||fixed.some((f,i)=>f.success&&!trial[i].success))reason='completion'
-    else if(saving===null||test.perSuccess===null||base.perSuccess===null||test.perSuccess>base.perSuccess*0.85)reason='cost'
+    else if(!qualifies)reason='cost'
     else reason='qualified'
   }
   return {policy:reason==='qualified'?'lean':'fixed',reason,pairs:fixed.length,
@@ -222,7 +231,7 @@ export function createCost(version){
       calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
       omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,reason:t.invalid}
     const prior=assess(history,t.key)
-    if(t.arm==='auto'&&(!success||!row.valid||(total??0)>(prior.fixed.perSuccess??0)*0.85)){
+    if(t.arm==='auto'&&(!success||!row.valid||!compareCost(prior.fixed,total,1).qualifies)){
       row.reason??='degraded'
       row.valid=false
     }

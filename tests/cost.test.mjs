@@ -44,6 +44,39 @@ test('matched 15% threshold, failure costs, completion and critical regression g
   assert.equal(report(pairs(3).map(row=>({...row,success:false}))).policy,'fixed')
 })
 
+test('the exact 15% boundary is independent of fractional averages and task counts',()=>{
+  const rows=pairs(3,62333)
+  rows[0].tokens=73334
+  rows[2].tokens=rows[4].tokens=73333
+  rows[5].tokens=62334
+  assert.equal(assess(rows,'same').saving,0.15)
+  assert.equal(assess(rows,'same').policy,'lean')
+  rows[5].tokens++
+  assert.equal(assess(rows,'same').reason,'cost')
+  rows[5].tokens-=2
+  assert.equal(assess(rows,'same').policy,'lean')
+  // Failed runs count towards totals. Each arm has its own success denominator.
+  const uneven=pairs(3,85)
+  uneven[0].success=false
+  uneven[1].tokens=212
+  assert.equal(assess(uneven,'same').policy,'lean')
+  uneven[1].tokens++
+  assert.equal(assess(uneven,'same').reason,'cost')
+})
+
+test('auto retires a run just above the exact limit even when rounded averages tie',async t=>{
+  const h=setup(t)
+  for(const n of [3002399751580265,3002399751580264,3002399751580264]){
+    await h.job('fixed',n)
+    await h.job('trial',100)
+  }
+  assert.equal(h.report().evidence.policy,'lean')
+  const row=await h.job('start',2552039788843225)
+  assert.equal(row.arm,'auto')
+  assert.equal(row.reason,'degraded')
+  assert.equal(h.report().evidence.policy,'fixed')
+})
+
 function setup(t,model=official,version='0.4.0-alpha.1'){
   const root=mkdtempSync(join(tmpdir(),'blindspot-cost-')),file=join(root,'label.js')
   const events=new Map(),agent={session:{},model:{current:()=>model}}
