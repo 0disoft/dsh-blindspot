@@ -4,6 +4,7 @@ import {mkdtempSync,rmSync,writeFileSync,existsSync} from 'node:fs'
 import {dirname,join,relative} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mount} from '../src/host/dsh.mjs'
+import {modules} from '../src/flow.mjs'
 import {corrected,original} from '../src/verify.mjs'
 
 function workspace(t){
@@ -67,6 +68,46 @@ test('serial default, lowest limit, rollback and independent reverse completion'
   b.write(original);b.end(pending)
   assert.equal(b.last().reason,'policy-change')
   assert.doesNotMatch(b.run('patch').text,/@@/)
+})
+
+for(const bundle of [false,true])test((bundle?'bundle':'single')+' timeout releases the serial slot and late results cannot complete a replacement',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {peer}=workspace(t)
+  const names=['ui.mjs','store.mjs','state.mjs']
+  const owner=bundle?peer(names[0],'--bundle '+names.join(' ')):peer('label.js')
+  const other=peer('other.js')
+  const content=bundle?modules(names.map(name=>({name}))).map(group=>group[1]):[corrected]
+  for(let i=1;i<content.length;i++)writeFileSync(join(dirname(owner.file),names[i]),content[i])
+  const timeout=JSON.parse(owner.run('results').text).policy.maxMs
+  assert.equal(timeout,250)
+  const controller=new AbortController()
+  const delayed=await owner.begin(content[0],{signal:controller.signal})
+  owner.write(content[0])
+  t.mock.timers.tick(timeout-1)
+  assert.deepEqual(owner.rows(),[])
+  const blocked=await other.begin()
+  other.end(blocked)
+  assert.equal(other.last().reason,'parallel-limit')
+  t.mock.timers.tick(1)
+  const expired=owner.rows()
+  assert.deepEqual(expired.map(r=>[r.status,r.reason]),[['held','timeout']])
+  const independent=await other.begin()
+  other.write(corrected)
+  other.end(independent)
+  assert.equal(other.last().status,'passed')
+  const replacement=await owner.begin(content[0]+'\n')
+  owner.write(content[0]+'\n')
+  controller.abort()
+  owner.end(delayed)
+  assert.deepEqual(owner.rows(),expired)
+  owner.end(replacement)
+  const complete=owner.rows()
+  assert.deepEqual(complete.map(r=>r.status),['held','passed'])
+  assert.equal(complete[1].execution.attempt,2)
+  t.mock.timers.tick(timeout)
+  owner.end(delayed)
+  assert.deepEqual(owner.rows(),complete)
+  assert.doesNotMatch(owner.run('patch').text,/@@/)
 })
 
 test('one shared member blocks two bundles or a single file even on different targets',async t=>{
