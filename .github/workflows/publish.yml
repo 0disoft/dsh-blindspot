@@ -1,0 +1,88 @@
+name: Publish Blindspot to npm
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      integrity: ${{ steps.package.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- client/index.js
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx --no-install playwright-core install --with-deps chromium --only-shell
+      - run: npm run test:ui
+      - run: npm run release
+      - id: package
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const {name, version} = require('./package.json')
+          if (name !== 'dsh-blindspot' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Unexpected release package')
+          if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v' + version) throw Error('Tag does not match package version')
+          const data = fs.readFileSync('dist/' + name + '-' + version + '.tgz')
+          const integrity = 'sha512-' + require('node:crypto').createHash('sha512').update(data).digest('base64')
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\nintegrity=' + integrity + '\n')
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: release
+          path: dist/dsh-blindspot-${{ steps.package.outputs.version }}.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: check
+    if: github.repository == '0disoft/dsh-blindspot' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      INTEGRITY: ${{ needs.check.outputs.integrity }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - name: Publish the verified archive with npm trusted publishing
+        run: |
+          archive="./dsh-blindspot-$VERSION.tgz"
+          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$INTEGRITY"
+          npm publish "$archive" --ignore-scripts --access public --tag latest --provenance
+      - name: Verify npm latest and published bytes
+        run: |
+          for i in {1..12}; do
+            if [ "$(npm view dsh-blindspot@latest dist.integrity --prefer-online)" = "$INTEGRITY" ] &&
+               [ "$(npm view dsh-blindspot@latest version --prefer-online)" = "$VERSION" ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
