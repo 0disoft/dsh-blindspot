@@ -2,7 +2,8 @@
 import {randomUUID} from 'node:crypto'
 import {digest} from './fingerprint.mjs'
 import {isAbsolute,resolve,relative,parse} from 'node:path'
-import {lstatSync,realpathSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs'
+import {lstatSync,realpathSync} from 'node:fs'
+import {readChecked} from './file-read.mjs'
 import {spread,fromArray,spreadBody,replacement,compareCandidates,isProposal,matchesTargets} from './candidates.mjs'
 import {createHints} from './hints.mjs'
 import {createReuse} from './reuse.mjs'
@@ -82,16 +83,8 @@ function inspect(scope){
 export function snapshot(scope){
   const stat=inspect(scope)
   if(!stat)return {hash:'absent',source:null}
-  const fd=openSync(scope.file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
-  try{
-    const opened=fstatSync(fd)
-    if(!opened.isFile()||opened.nlink!==1||opened.ino!==stat.ino||opened.dev!==stat.dev||
-        opened.size!==stat.size)throw Error('changed')
-    const bytes=Buffer.alloc(stat.size+1)
-    if(readSync(fd,bytes,0,bytes.length,0)!==stat.size)throw Error('changed')
-    const data=bytes.subarray(0,stat.size)
-    return {hash:digest(data),source:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data)}
-  }finally{closeSync(fd)}
+  const data=readChecked(scope.file,stat,'changed')
+  return {hash:digest(data),source:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data)}
 }
 
 /** @param {T.Exec} exec @param {string|null} source */

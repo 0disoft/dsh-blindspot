@@ -3,8 +3,8 @@ import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
-import {closeSync,constants,fstatSync,lstatSync,mkdirSync,openSync,readSync,
-  readdirSync,realpathSync,unlinkSync} from 'node:fs'
+import {lstatSync,mkdirSync,readdirSync,realpathSync,unlinkSync} from 'node:fs'
+import {readChecked} from './file-read.mjs'
 import {publish,publishStop} from './journal-store.mjs'
 import {describe,spread,fromArray} from './candidates.mjs'
 import {transforms as bundleTransforms} from './flow.mjs'
@@ -48,15 +48,8 @@ function location(){
 function readRecord(file,kind){
   const stat=lstatSync(file)
   if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid '+kind)
-  const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
-  try{
-    const opened=fstatSync(fd)
-    if(!opened.isFile()||opened.nlink!==1||opened.dev!==stat.dev||opened.ino!==stat.ino||opened.size!==stat.size)
-      throw Error('changed '+kind)
-    const bytes=Buffer.alloc(stat.size+1)
-    if(readSync(fd,bytes,0,bytes.length,0)!==stat.size)throw Error('changed '+kind)
-    return JSON.parse(bytes.toString('utf8',0,stat.size))
-  }finally{closeSync(fd)}
+  const bytes=readChecked(file,stat,'changed '+kind)
+  return JSON.parse(bytes.toString('utf8'))
 }
 
 // Read previously consented stop markers without enabling or creating a journal.
