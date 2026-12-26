@@ -83,6 +83,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const metered=new WeakMap()
   /** @param {T.Agent} agent */
   function activeSession(agent){
+    syncSession(agent)
     const session=sessions.get(agent)
     if(!session||closed)return
     try{
@@ -119,6 +120,20 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const overrides=new WeakMap()
   /** @type {WeakMap<T.Agent,Set<string>>} */
   const exclusions=new WeakMap()
+  /** @type {WeakMap<T.Agent,object>} */
+  const sessionOwners=new WeakMap()
+  /** @param {T.Agent} agent */
+  function syncSession(agent){
+    if(sessionOwners.get(agent)===agent.session)return
+    if(sessionOwners.has(agent)){
+      overrides.delete(agent)
+      exclusions.delete(agent)
+      automatic.delete(agent)
+      last.delete(agent)
+      approvals.delete(agent)
+    }
+    sessionOwners.set(agent,agent.session)
+  }
   /** @param {T.Agent} agent */
   const language=agent=>overrides.get(agent)??matchLocale(settings().language)??defaults
   /** @param {T.Agent} agent */
@@ -182,6 +197,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
 
   /** @param {T.Command} input */
   function command({agent,rawInput=''}) {
+    syncSession(agent)
     const t=translate(language(agent))
     try {
       const parsed=/^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')

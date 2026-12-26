@@ -218,3 +218,27 @@ test('rejected settings do not invalidate usage, but an accepted change still do
     assert.equal(JSON.parse(p.run('cost finish').text).tokens,null)
   }
 })
+
+test('automatic reminders do not inherit another session’s language, exclusions or preview',t=>{
+  const {peer,emit}=workspace(t)
+  for(const first of ['command','claim']){
+    const p=peer(first+'.js')
+    p.run('auto')
+    const initial=p.run('lang').text
+    const other=initial.endsWith('fr')?'en':'fr'
+    const claim=text=>emit('agent/inbox/claimed',{agent:p.agent,turn:1,
+      message:{source:{kind:'user'},content:[{type:'text',text}]}})
+    p.run('lang '+other)
+    p.run('hint exclude missing')
+    claim('Truncate a Unicode filename')
+    assert.match(p.run('preview').text,/Intl\.Segmenter/)
+    assert.match(p.run('preview Scan and delete files').text,/missing \[session\]/)
+    p.agent.session={}
+    if(first==='claim')claim('Scan and delete files')
+    else assert.doesNotMatch(p.run('preview').text,/Intl\.Segmenter/)
+    assert.equal(p.run('lang').text,initial)
+    const preview=p.run(first==='claim'?'preview':'preview Scan and delete files').text
+    assert.match(preview,/missing —/)
+    assert.doesNotMatch(preview,/missing \[session\]/)
+  }
+})
