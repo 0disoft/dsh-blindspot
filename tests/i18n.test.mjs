@@ -77,3 +77,16 @@ for(const lang of languages) test(lang+' README, CLI, matching, exclusions and b
     if(a.id!==b.id) assert([...render([a,b],lang)].length<=MAX_CHARS,a.id+' '+b.id)
   }
 })
+
+test('locale plugin name and id share the same list item configuration',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'blindspot-profile-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  for(const id of ['locale','client-language']){
+    const yaml=['- id: '+id,'  name: "@deepseek-ai/dsh-client-locale"',
+      '  config:','    preference: ko-KR'].join('\r\n')
+    writeFileSync(join(dir,'cordis.patch.yml'),yaml)
+    assert.equal(resolveLocale(null,{DSH_PROFILE_DIR:dir,LANG:'fr_FR'}),'ko')
+    assert.equal(preference(yaml.replace('  config:', '- id: theme\n  config:')),undefined)
+  }
+  assert.equal(preference('  - name: locale\n    id: locale\n    config:\n      preference: hi'),'hi')
+})
