@@ -1,5 +1,5 @@
 import {join} from 'node:path'
-import {existsSync,readdirSync} from 'node:fs'
+import {readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {compare} from '../compare.mjs'
 import {fingerprint} from '../plan.mjs'
@@ -20,11 +20,20 @@ function observed(p,r,trial){
 
 export function summarize(dir,grade=false){
   const {budget,trial}=batch(dir)
-  const observations=[],sessions=new Set(),submissions={}
+  const observations=[],sessions=new Set(),submissions={},invalidRecords=[]
   const attempts=readdirSync(join(dir,'attempts'))
   for(const p of plan){
     const file=folder=>join(dir,folder,p.id+'.json')
-    const load=folder=>existsSync(file(folder))?read(file(folder)):null
+    // A hard stop can leave a truncated slot. Keep its reservation and never echo raw JSON.
+    const load=folder=>{
+      try{return read(file(folder))}
+      catch(error){
+        if(error.code==='ENOENT')return null
+        if(!(error instanceof SyntaxError))throw error
+        invalidRecords.push({folder,id:p.id})
+        return null
+      }
+    }
     const r=load('observations')
     const valid=observed(p,r,trial)&&!sessions.has(r.session)
     if(valid)sessions.add(r.session)
@@ -44,7 +53,7 @@ export function summarize(dir,grade=false){
       unverified:plan.length-sessions.size,abstention:1-sessions.size/plan.length},
     environment:trial.environment,experiment:trial.experiment,plugin:trial.plugin,language,
     planned:plan.length,observed:sessions.size,matched:observations.filter(o=>o.match).length,
-    attempts:attempts.length,budget,observations}
+    attempts:attempts.length,budget,observations,...(invalidRecords.length?{invalidRecords}:{})}
   if(!grade)return report
   assert(attempts.length<=budget.calls&&attempts.length*budget.perCallMicros<=budget.maxMicros)
   const result=compare(submissions,{plan,rules,suite,environment:trial.settings})
