@@ -21,11 +21,18 @@ export function inspectSource(code){
   try{
     const ast=parse(code,{ecmaVersion:'latest',sourceType:'module'})
     let direct=false,reference=false,uncertain=false
+    /** @type {WeakSet<import('acorn').Node>} */
+    const staticBindings=new WeakSet()
+    ancestor(ast,{
+      VariableDeclarator(node,_,parents){
+        if(node.id.type!=='Identifier'||node.id.name!=='Intl')return
+        const block=parents.findLast(p=>p.type==='StaticBlock')
+        if(block)staticBindings.add(block)
+        else uncertain=true
+      }
+    })
     ancestor(ast,{
       ImportDeclaration(){uncertain=true},
-      VariableDeclarator(node){
-        if(node.id.type==='Identifier'&&node.id.name==='Intl')uncertain=true
-      },
       Function(node){
         if(node.params.some(p=>p.type==='Identifier'&&p.name==='Intl'))uncertain=true
       },
@@ -36,6 +43,7 @@ export function inspectSource(code){
       MemberExpression(node,_,parents){
         if(!segmenter(node))return
         reference=true
+        if(parents.some(p=>staticBindings.has(p)))return
         const parent=parents.at(-2)
         if(parent?.type!=='NewExpression'||parent.callee!==node)uncertain=true
         else if(parents.some(p=>['TryStatement','IfStatement','ConditionalExpression','LogicalExpression'].includes(p.type)))uncertain=true
