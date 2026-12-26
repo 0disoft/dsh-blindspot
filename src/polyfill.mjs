@@ -48,6 +48,25 @@ function segmenter(node){
       property.type==='Identifier'&&property.name==='Segmenter')
 }
 
+// Which arm executes when the native constructor is absent?
+/** @param {AnyNode} test @returns {boolean|undefined} */
+function whenMissing(test){
+  if(segmenter(test))return false
+  if(test.type==='UnaryExpression'&&test.operator==='!'){
+    const value=whenMissing(test.argument)
+    return value===undefined?undefined:!value
+  }
+  if(test.type!=='BinaryExpression')return
+  const {operator,left,right}=test
+  if(operator==='in'&&left.type==='Literal'&&left.value==='Segmenter'&&
+     right.type==='Identifier'&&right.name==='Intl')return false
+  if(!['===','==','!==','!='].includes(operator))return
+  const [expr,literal]=left.type==='Literal'?[right,left]:[left,right]
+  if(expr.type==='UnaryExpression'&&expr.operator==='typeof'&&segmenter(expr.argument)&&
+     literal.type==='Literal'&&(literal.value==='undefined'||literal.value==='function'))
+    return (literal.value==='undefined')===(operator==='==='||operator==='==')
+}
+
 /** @param {Pattern|null|undefined} p @returns {boolean} */
 function bindsIntl(p){
   switch(p?.type){
@@ -100,14 +119,13 @@ function scan(code,block,lang,add){
       if(fn(p))break
       if((p.type==='IfStatement'||p.type==='ConditionalExpression')&&p.test===path[i+1]){
         checks.add(p)
-        if(p.type==='IfStatement'&&!p.alternate){
-          const body=p.consequent.type==='BlockStatement'?p.consequent.body:[p.consequent]
-          const absent=p.test.type==='UnaryExpression'&&p.test.operator==='!'||
-            p.test.type==='BinaryExpression'&&p.test.right.type==='Literal'&&(
-              ['===','=='].includes(p.test.operator)&&p.test.right.value==='undefined'||
-              ['!==','!='].includes(p.test.operator)&&p.test.right.value==='function')
+        if(p.type==='IfStatement'){
+          const absent=whenMissing(p.test)
+          const branch=absent===false?p.alternate:p.consequent
+          if(!branch)continue
+          const body=branch.type==='BlockStatement'?branch.body:[branch]
           if(body.some(s=>s.type==='ReturnStatement'||s.type==='ThrowStatement'||
-            absent&&s.type==='ExpressionStatement'&&
+            absent!==undefined&&s.type==='ExpressionStatement'&&
             (s.expression.type==='CallExpression'||s.expression.type==='AssignmentExpression'&&segmenter(s.expression.left))))
             initialize(path.slice(0,i+1))
         }

@@ -45,3 +45,24 @@ test('alternate initialization paths never certify a fallback or mask a sibling 
     assert.equal(inspectSource('async function local(){'+init+'} new Intl.Segmenter()'),'missing-fallback',init)
   }
 })
+
+test('only an exit on the missing API path protects a later constructor',()=>{
+  for(const [condition,missing] of [
+    ['Intl.Segmenter',false],['!Intl.Segmenter',true],
+    ['typeof Intl.Segmenter==="function"',false],
+    ['typeof Intl["Segmenter"]!=="function"',true],
+    ['"undefined"===typeof Intl.Segmenter',true],
+    ['"Segmenter" in Intl',false]
+  ]){
+    for(const exitOnTrue of [true,false]){
+      const branch=exitOnTrue?'return []; else {}':'{} else {return []}'
+      const code='function split(){if('+condition+')'+branch+' return new Intl.Segmenter()}'
+      const expected=missing===exitOnTrue?'unverified':'missing-fallback'
+      assert.equal(inspectSource(code),expected,code)
+      assert.equal(inspectReply([block('~~~js\n'+code+'\n~~~')]),expected,code)
+    }
+  }
+  const exposed='function split(){if(Intl.Segmenter)return new Intl.Segmenter();return new Intl.Segmenter()}'
+  assert.equal(inspectSource(exposed),'missing-fallback')
+  assert.equal(inspectReply([block(exposed)]),'missing-fallback')
+})
