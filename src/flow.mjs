@@ -41,6 +41,13 @@ export function identify(templates,sources){
   return sources.map((source,i)=>source==null?-1:templates[i].indexOf(source.replaceAll('\r\n','\n').replace(/\n$/u,'')))
 }
 
+export const transforms=['flow/transaction@1','flow/guarded-transaction@1']
+
+/** @param {number[]} ids @param {number} variant */
+export function repairedIds(ids,variant){
+  return ids.map((id,i)=>id||(i===1?variant:1))
+}
+
 /**
  * @param {string[][]} templates
  * @param {string[]} sources
@@ -48,9 +55,10 @@ export function identify(templates,sources){
  * @param {number} variant
  */
 export function repairFlow(templates,sources,ids,variant){
+  const fixed=repairedIds(ids,variant)
   return sources.map((source,i)=>{
     if(ids[i]!==0)return source
-    const text=templates[i][i===1?variant:1]
+    const text=templates[i][fixed[i]]
     const newline=source.includes('\r\n')?'\r\n':'\n'
     return text.replaceAll('\n',newline)+(source.endsWith('\n')?newline:'')
   })

@@ -1,8 +1,7 @@
 /** @import * as T from './contracts.js' */
 import {projectStops} from './journal.mjs'
 import {describe,rankTrials,spread,fromArray} from './candidates.mjs'
-import {exercise,duplicateRetry,modules,identify} from './flow.mjs'
-import {transforms} from './bundle.mjs'
+import {exercise,duplicateRetry,modules,identify,transforms,repairedIds} from './flow.mjs'
 import {snapshot,textFailures,textVariant} from './verify.mjs'
 
 /** @param {unknown} a @param {unknown} b */
@@ -19,8 +18,7 @@ export function replay({transform,control},modified){
   const variant=transforms.indexOf(transform)+1
   if(!variant||!Array.isArray(control)||control.length!==3||
     !control.every((id,i)=>Number.isInteger(id)&&id>=0&&id<=(i===1?2:1)))return null
-  const fixed=control.map((id,i)=>id||(i===1?variant:1))
-  const ids=modified?fixed:control
+  const ids=modified?repairedIds(control,variant):control
   const failures=exercise(ids)
   if(!failures)return null
   if(!duplicateRetry(ids))failures.push('duplicate-retry')
@@ -79,7 +77,7 @@ export function createMonitor(run=replay){
         const variant=transforms.indexOf(pair.transform)+1
         if(files.length===1?textVariant(parts[0].source)!==pair.transform:
            !variant||!Array.isArray(pair.control)||pair.control.length!==3||
-           !same(identify(modules(files),parts.map(p=>p.source)),pair.control.map((id,i)=>id||(i===1?variant:1)))){
+           !same(identify(modules(files),parts.map(p=>p.source)),repairedIds(pair.control,variant))){
           last={state:'unknown',reason:'unmatched'}
           return
         }

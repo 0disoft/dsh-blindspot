@@ -6,9 +6,9 @@ import {scopesFor,snapshot,expectedHash,digest,policy} from './verify.mjs'
 import {observe,attribute} from './attribution.mjs'
 import {changeBytes,rankTrials,isProposal,matchesTargets} from './candidates.mjs'
 import {createHints} from './hints.mjs'
-import {modules,identify,exercise,repairFlow} from './flow.mjs'
+import {modules,identify,exercise,repairFlow,transforms} from './flow.mjs'
 
-export const transforms=['flow/transaction@1','flow/guarded-transaction@1']
+export {transforms}
 /** @param {boolean} dual */
 export function bundlePolicy(dual){
   return Object.freeze({...policy,checker:'flow/commit@1',transform:transforms[0],
