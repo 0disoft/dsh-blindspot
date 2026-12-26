@@ -196,3 +196,25 @@ test('only the meter owner can release a shared session on reapproval or disposa
   assert.equal(JSON.parse(owner.run('cost finish').text).tokens,7)
   assert.equal(next.run('cost fixed').kind,'success')
 })
+
+test('rejected settings do not invalidate usage, but an accepted change still does',t=>{
+  const {peer,emit}=workspace(t)
+  for(const p of [peer('single.js'),peer('ui.mjs','--bundle ui.mjs store.mjs state.mjs')]){
+    const options=['parallel 3','trim unknown','reuse unknown','attribution unknown']
+    if(p.file.endsWith('ui.mjs'))options.push('trim on','reuse on','attribution off')
+    const measure=()=>{
+      assert.equal(p.run('cost fixed').kind,'success')
+      emit('agent/inbox/claimed',{agent:p.agent,turn:1,message:{
+        source:{kind:'user'},content:[{type:'text',text:'Measure this task'}]}})
+      emit('session/event',p.agent.session,{type:'assistant/message',seq:1,data:{turn:1,
+        message:{source:p.agent.model.current()},usage:{inputTokens:6,outputTokens:3}}})
+      emit('session/event',p.agent.session,{type:'turn/end',seq:2,data:{turn:1,reason:{kind:'completed'}}})
+    }
+    measure()
+    for(const option of options)assert.equal(p.run(option).kind,'error')
+    assert.equal(JSON.parse(p.run('cost finish').text).tokens,9)
+    measure()
+    assert.equal(p.run('parallel 2').kind,'success')
+    assert.equal(JSON.parse(p.run('cost finish').text).tokens,null)
+  }
+})

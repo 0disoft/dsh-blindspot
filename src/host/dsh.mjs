@@ -295,7 +295,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         metered.set(agent.session,cost)
         return response(status+' · cost '+task)
       }
-      if(session&&['trim','reuse','attribution','parallel','exclude','include','reset'].includes(action))
+      if(session&&(change||action==='reset'))
         session.cost.invalidate('configuration')
       if(session&&!attempts.busy(session)&&['results','status','guard','patch'].includes(action))session.guard.inspect()
       if(action==='guard'){
@@ -336,17 +336,20 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       }
       if(action==='parallel'){
         if(!session||!['1','2','4'].includes(task))return response(hint(t),'error')
+        session.cost.invalidate('configuration')
         return response(status+' · parallel '+attempts.limit(session,Number(task)))
       }
       if(action==='trim'){
         if(session?.scope.files)return response(t.bundleAccess,'error')
         if(!session||!['observe','on','off'].includes(task))return response(hint(t),'error')
+        session.cost.invalidate('configuration')
         session.hints.setMode(task)
         return response(status+' · trim '+task)
       }
       if(action==='reuse'){
         if(session&&!('setReuse' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
+        session.cost.invalidate('configuration')
         session.hints.invalidate()
         if((session.reuse==='on')!==(task==='on'))attempts.revoke(session,'policy-change')
         session.setReuse(task==='on')
@@ -355,6 +358,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       if(action==='attribution'){
         if(session&&!('setAttribution' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
+        session.cost.invalidate('configuration')
         session.hints.invalidate()
         if(session.attribution!==task)attempts.revoke(session,'policy-change')
         session.setAttribution(task==='on')
