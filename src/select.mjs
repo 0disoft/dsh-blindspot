@@ -132,7 +132,8 @@ function actionContext(text,seen) {
 // described separately from its delayed response, as in the kiln contract.
 /** @param {string} task */
 function contexts(task) {
-  const chunks=proseOf(task).split(/[\r\n;。！？।]+|[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
+  // A punctuation run either ends a clause as a whole or stays in it. Never retry its suffixes.
+  const chunks=proseOf(task).split(/[\r\n;。！？।]+|(?<![.!?])[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
   const result=[]
   let previous='', asyncWindow=0
   for(const chunk of chunks){

@@ -38,6 +38,17 @@ test('path removal preserves punctuation separating independent requests',()=>{
   }
 })
 
+test('long progress runs split clauses only before whitespace or end of input',()=>{
+  for(const run of ['.'.repeat(16000),'!?..'.repeat(4000)]){
+    assert.deepEqual(ids('Scan'+run+'delete files'),['missing'])
+    assert.deepEqual(ids('Scan'+run+' delete files'),[])
+    assert.deepEqual(ids('Scan'+run+'\ndelete files'),[])
+    assert.deepEqual(ids('Scan'+run+' Then delete files'),['missing'])
+    assert.deepEqual(planRequest('Scan and delete files.\n[build] '+run+'done\nReclaim the worker job.'),
+      planRequest('Scan and delete files.\n[build] done\nReclaim the worker job.'))
+  }
+})
+
 test('only matching backtick runs close quoted code',()=>{
   for(const code of ['``scan and delete``','``scan `dir` and delete``','```js\nscan and delete\n```','```js\nscan and delete\n````','````\n```\nscan and delete\n```\n````']){
     assert.deepEqual(ids('Translate '+code),[],code)
