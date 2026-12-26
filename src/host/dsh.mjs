@@ -174,7 +174,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     const approved=sessions.get(agent)
     if(approved)attempts.revoke(approved,'off')
     approved?.hints.stop()
-    if(approved)metered.delete(approved.hostSession)
+    if(approved&&metered.get(approved.hostSession)===approved.cost)metered.delete(approved.hostSession)
     sessions.delete(agent)
     exclusions.delete(agent)
     last.delete(agent)
@@ -273,7 +273,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
           previous?.hints.stop()
           automatic.delete(agent)
           last.delete(agent)
-          if(previous)metered.delete(previous.hostSession)
+          if(previous&&metered.get(previous.hostSession)===previous.cost)metered.delete(previous.hostSession)
           sessions.set(agent,Object.assign(approved,{cost,guard,modelKey,hostSession:agent.session}))
         }catch{return response(t.unsafeScope,'error')}
       }
@@ -287,7 +287,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         if(task==='finish'&&cost.active){
           session.guard.inspect()
           session.refresh()
-          metered.delete(agent.session)
+          if(metered.get(agent.session)===cost)metered.delete(agent.session)
           return response(JSON.stringify(cost.finish(session,language(agent),agent.model.current())))
         }
         if(!['fixed','trial','start'].includes(task)||metered.has(agent.session)||!cost.start(task))

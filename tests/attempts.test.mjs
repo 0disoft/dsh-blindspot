@@ -175,3 +175,24 @@ test('relative writes are resolved from the writer, not the pending verification
   assert.equal(a.last().reason,'concurrent')
   assert.doesNotMatch(a.run('patch').text,/@@/)
 })
+
+test('only the meter owner can release a shared session on reapproval or disposal',t=>{
+  const {peer,emit}=workspace(t)
+  const owner=peer('owner.js'),other=peer('other.js'),next=peer('next.js')
+  const host=owner.agent.session
+  other.agent.session=next.agent.session=host
+  other.approve()
+  next.approve()
+  assert.equal(owner.run('cost fixed').kind,'success')
+  emit('agent/inbox/claimed',{agent:owner.agent,turn:1,message:{
+    source:{kind:'user'},content:[{type:'text',text:'Check a Unicode filename'}]}})
+  other.approve()
+  assert.equal(other.run('cost fixed').kind,'error')
+  emit('agent/disposed',{agent:other.agent})
+  assert.equal(next.run('cost fixed').kind,'error')
+  emit('session/event',host,{type:'assistant/message',seq:1,data:{turn:1,
+    message:{source:owner.agent.model.current()},usage:{inputTokens:5,outputTokens:2}}})
+  emit('session/event',host,{type:'turn/end',seq:2,data:{turn:1,reason:{kind:'completed'}}})
+  assert.equal(JSON.parse(owner.run('cost finish').text).tokens,7)
+  assert.equal(next.run('cost fixed').kind,'success')
+})
