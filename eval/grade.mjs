@@ -16,10 +16,17 @@ export function grade(key,source,{checks,exercise}=original) {
     const {solve}=await import('${url}')
     if(typeof solve!=='function') throw Error('missing export')
     const exercise=${exercise.toString()}
+    function finiteResult(key,value){
+      if(typeof value==='number'&&!Number.isFinite(value)) throw Error('non-finite result')
+      return value
+    }
     const results=${JSON.stringify(cases.map(c=>c.input))}.map(input=>{
-      try{return {value:exercise(solve,${JSON.stringify(key)},input)}}catch{return {}}
+      try{
+        const value=exercise(solve,${JSON.stringify(key)},input)
+        return JSON.stringify({value},finiteResult)
+      }catch{return '{}'}
     })
-    process.stdout.write(JSON.stringify(results))
+    process.stdout.write('['+results.join(',')+']')
   `
   const p=spawnSync(process.execPath,['--permission','--disallow-code-generation-from-strings',
     '--max-old-space-size=64','--input-type=module','-'],{

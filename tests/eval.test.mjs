@@ -185,3 +185,14 @@ test('a partial receipt write does not block the batch or discard other slots',t
   cli('record','02',file)
   assert.deepEqual(readdirSync(folder).sort(),['01.json','02.json'])
 })
+
+test('display accepts null but rejects non-finite balances only on the affected case',async()=>{
+  const suite=await import('../eval/pilot/checks.mjs')
+  for(const literal of ['NaN','Infinity','-Infinity','null']){
+    const answer='export const solve=a=>a.findLast(x=>Number.isInteger(x?.balance))?.balance??'+literal
+    const result=grade('display',answer,suite)
+    assert.equal(result.status,'graded')
+    assert.deepEqual(result.failed,literal==='null'?[]:['empty'])
+    assert.equal(result.functional,literal==='null')
+  }
+})
