@@ -9,7 +9,8 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {open,single,bundle,names,broken} from './journal-fixture.mjs'
 import {publish} from '../src/journal-store.mjs'
-import {original,corrected} from '../src/verify.mjs'
+import {openJournal,projectStops} from '../src/journal.mjs'
+import {original,corrected,scopeFor,createSession,digest} from '../src/verify.mjs'
 
 function setup(t){
   const home=mkdtempSync(join(tmpdir(),'blindspot-journal-'))
@@ -204,4 +205,34 @@ test('invalid journals and a foreign bundle change never produce a patch',async 
   assert(existsSync(file))
   assert.doesNotMatch(host.run('patch').text,/@@/)
   host.close()
+})
+
+test('journal and stop reads reject growth after descriptor validation',t=>{
+  const {root,dir}=setup(t)
+  const scope=scopeFor({workingDirectory:{get:()=>root,host:()=>undefined}},{session:{}},'label.js')
+  const journal=openJournal(createSession(scope,'repair'))
+  const hashes=[digest(corrected)]
+  const id=journal.start(['absent'],hashes)
+  journal.stop({scope:scope.id,transform:'text/array-slice@1',control:null,hashes,failures:['slice-0']})
+  const names=readdirSync(dir,{recursive:true})
+  const file=join(dir,names.find(n=>n.endsWith(id+'.json')))
+  const stop=join(dir,names.find(n=>n.endsWith('.stop')))
+  assert.equal(journal.list()[0].kind,'write')
+  assert.equal(projectStops(scope.identity).length,1)
+  const stat=fs.fstatSync
+  let target=file
+  t.mock.method(fs,'fstatSync',fd=>{
+    const info=stat(fd)
+    fs.appendFileSync(target,' '.repeat(4096))
+    return info
+  })
+  syncBuiltinESMExports()
+  try{
+    assert.equal(journal.list()[0].kind,'invalid')
+    target=stop
+    assert.throws(()=>projectStops(scope.identity),/changed stop/)
+  }finally{
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  }
 })

@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {homedir} from 'node:os'
 import {isAbsolute,join,relative} from 'node:path'
-import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readFileSync,
+import {closeSync,constants,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readSync,
   readdirSync,realpathSync,unlinkSync} from 'node:fs'
 import {publish,publishStop} from './journal-store.mjs'
 import {describe} from './candidates.mjs'
@@ -43,6 +43,21 @@ function location(){
   return {base,profile}
 }
 
+/** @param {string} file @param {'journal'|'stop'} kind @returns {unknown} */
+function readRecord(file,kind){
+  const stat=lstatSync(file)
+  if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid '+kind)
+  const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
+  try{
+    const opened=fstatSync(fd)
+    if(!opened.isFile()||opened.nlink!==1||opened.dev!==stat.dev||opened.ino!==stat.ino||opened.size!==stat.size)
+      throw Error('changed '+kind)
+    const bytes=Buffer.alloc(stat.size+1)
+    if(readSync(fd,bytes,0,bytes.length,0)!==stat.size)throw Error('changed '+kind)
+    return JSON.parse(bytes.toString('utf8',0,stat.size))
+  }finally{closeSync(fd)}
+}
+
 // Read previously consented stop markers without enabling or creating a journal.
 /** @param {string} identity @returns {T.Stop[]} */
 export function projectStops(identity){
@@ -57,10 +72,7 @@ export function projectStops(identity){
   for(const name of readdirSync(dir)){
     if(!name.endsWith('.stop'))continue
     const file=join(dir,name)
-    const stat=lstatSync(file)
-    if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid stop')
-    /** @type {unknown} */
-    const data=JSON.parse(readFileSync(file,'utf8'))
+    const data=readRecord(file,'stop')
     if(!isRecord(data)||data.schema!==1||data.saved!==true)throw Error('invalid stop')
     const {transform,scope,failures,hashes}=data
     if(typeof transform!=='string'||name!==digest(transform)+'.stop'||
@@ -103,24 +115,15 @@ export function openJournal(session){
   const ids=()=>readdirSync(dir()).filter(n=>n.endsWith('.json')&&validId.test(n.slice(0,-5))).map(n=>n.slice(0,-5))
   /** @param {string} id */
   function load(id){
-    const file=path(id)
-    const stat=lstatSync(file)
-    if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error('invalid journal')
-    const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW??0))
-    try{
-      const opened=fstatSync(fd)
-      if(opened.ino!==stat.ino||opened.dev!==stat.dev||opened.size!==stat.size)throw Error('changed journal')
-      /** @type {unknown} */
-      const data=JSON.parse(readFileSync(fd,'utf8'))
-      /** @param {unknown} a @returns {a is string[]} */
-      const vector=a=>Array.isArray(a)&&a.length===files.length&&a.every(x=>typeof x==='string'&&(x==='absent'||hash.test(x)))
-      if(!isRecord(data)||data.schema!==1||data.scope!==scope||data.id!==id)throw Error('invalid journal')
-      const {policy,kind,before,targets,audit,cap}=data
-      if(typeof policy!=='string'||!hash.test(policy)||(kind!=='write'&&kind!=='patch')||
-        !vector(before)||!Array.isArray(targets)||targets.length<1||targets.length>2||
-        !targets.every(vector))throw Error('invalid journal')
-      return {...data,policy,kind,before,targets,audit,cap}
-    }finally{closeSync(fd)}
+    const data=readRecord(path(id),'journal')
+    /** @param {unknown} a @returns {a is string[]} */
+    const vector=a=>Array.isArray(a)&&a.length===files.length&&a.every(x=>typeof x==='string'&&(x==='absent'||hash.test(x)))
+    if(!isRecord(data)||data.schema!==1||data.scope!==scope||data.id!==id)throw Error('invalid journal')
+    const {policy,kind,before,targets,audit,cap}=data
+    if(typeof policy!=='string'||!hash.test(policy)||(kind!=='write'&&kind!=='patch')||
+      !vector(before)||!Array.isArray(targets)||targets.length<1||targets.length>2||
+      !targets.every(vector))throw Error('invalid journal')
+    return {...data,policy,kind,before,targets,audit,cap}
   }
   /** @param {string[]} before @param {string[]} expected */
   function start(before,expected){
