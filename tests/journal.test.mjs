@@ -236,3 +236,46 @@ test('journal and stop reads reject growth after descriptor validation',t=>{
     syncBuiltinESMExports()
   }
 })
+
+test('a failed patch publication revokes the proposal but preserves the recoverable write',async t=>{
+  const {root}=setup(t)
+  const host=open(root)
+  t.after(host.close)
+  host.approve()
+  let written=false,failures=0
+  const rename=fs.renameSync
+  t.mock.method(fs,'renameSync',(from,to)=>{
+    if(written&&to.endsWith('.json')){
+      failures++
+      throw Object.assign(Error('publication failed'),{code:'EIO'})
+    }
+    return rename(from,to)
+  })
+  syncBuiltinESMExports()
+  try{
+    await host.write('label.js',original,phase=>{written=phase==='after'})
+  }finally{
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  }
+  assert.equal(failures,1)
+  const last=JSON.parse(host.run('results').text).records.at(-1)
+  assert.equal(last.status,'held')
+  assert.equal(last.reason,'journal-error')
+  assert.doesNotMatch(host.run('patch').text,/@@/)
+  assert.equal(readFileSync(join(root,'label.js'),'utf8'),original)
+  const entries=host.list()
+  assert.equal(entries.length,1)
+  assert.equal(entries[0].kind,'write')
+  assert.equal(entries[0].state,'applied')
+  const restarted=open(root)
+  t.after(restarted.close)
+  restarted.approve()
+  const recovered=restarted.resume(entries[0].id)
+  assert.equal(recovered.recovery.state,'applied')
+  assert.equal(recovered.status,'failed')
+  assert.doesNotMatch(restarted.run('patch').text,/@@/)
+  await restarted.write('label.js',corrected)
+  await restarted.write()
+  assert.match(restarted.run('patch').text,/@@/)
+})
