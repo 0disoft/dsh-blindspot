@@ -34,3 +34,14 @@ test('ignores comments, data, reasoning, non-JS code and unrelated APIs',()=>{
     assert.equal(inspectSource(code),undefined)
   assert.equal(inspectReply([{type:'reasoning',text:direct},block('~~~py\n'+direct+'\n~~~')]),undefined)
 })
+
+test('alternate initialization paths never certify a fallback or mask a sibling use',()=>{
+  for(const init of [
+    'if(typeof Intl.Segmenter!=="function"){Intl.Segmenter=Shim}',
+    'await import("./segmenter-polyfill.js");',
+    'require("./setup");'
+  ]){
+    assert.equal(inspectSource(init+' new Intl.Segmenter()'),'unverified',init)
+    assert.equal(inspectSource('async function local(){'+init+'} new Intl.Segmenter()'),'missing-fallback',init)
+  }
+})

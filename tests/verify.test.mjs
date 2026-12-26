@@ -150,7 +150,7 @@ test('aborted writes and failed tools cannot prime reuse',async t=>{
   assert.deepEqual(last().verification,{before:'full',after:'full'})
 })
 
-function setup(t){
+function setup(t,settings){
   const root=mkdtempSync(join(tmpdir(),'blindspot-check-')),file=join(root,'label.js')
   const events=new Map()
   let command,section
@@ -160,7 +160,7 @@ function setup(t){
     commands:{register(c){command=c.handler;return ()=>{}}},
     systemPrompt:{getSectionOrder:()=>0,section:s=>{section=s;return ()=>{}}},
     on:(event,cb)=>{events.set(event,cb);return ()=>events.delete(event)}
-  })
+  },settings)
   t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
   const run=(rawInput,a=agent)=>command({agent:a,rawInput})
   const approve=(mode='verify',path='label.js')=>{
@@ -559,4 +559,92 @@ test('polyfill review observes only successful whole writes to the approved JS p
   claim()
   await change('export const segmenter = Intl.Segmenter ?? Fallback')
   assert.equal(diagnostic(),'unverified')
+})
+
+test('a delayed write completion cannot diagnose the following task',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {claim,approve,call,begin,end,run,change}=setup(t)
+  approve()
+  const source='new Intl.Segmenter()'
+  claim()
+  const prior=call(source)
+  await begin(prior)
+  claim('Scan and delete files. Update two tables in SQLite. Truncate a Unicode filename.')
+  end(prior)
+  assert.equal(JSON.parse(run('results').text).polyfill,null)
+  await change(source)
+  assert.equal(JSON.parse(run('results').text).polyfill,'missing-fallback')
+})
+
+test('approved edits inspect the final source, reuse by content and expire on external changes',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {approve,claim,run,call,begin,end,file,change}=setup(t)
+  const report=()=>JSON.parse(run('results').text).polyfillReport
+  const code='const secretLabel=new Intl.Segmenter()'
+  const edit=async()=>{
+    const e=call()
+    e.name='edit'
+    e.arguments={file_path:'label.js',old_string:'Collator',new_string:'Segmenter'}
+    await begin(e)
+    writeFileSync(file,code)
+    end(e)
+  }
+  approve()
+  claim()
+  await change(code)
+  const write=report()
+  assert.equal(write.state,'missing-fallback')
+  assert.equal(write.method,'full')
+  await change(code.replace('Segmenter','Collator'))
+  assert.equal(report().state,'no-target')
+  await edit()
+  assert.deepEqual(report(),{...write,method:'reused',details:write.details.map(d=>({...d,source:'edit'}))})
+  assert.ok(!run('results').text.includes('secretLabel'))
+  writeFileSync(file,code.replace('Segmenter','Collator'))
+  assert.equal(report().state,'not-run')
+  await edit()
+  assert.equal(report().method,'full')
+  run('off')
+  approve()
+  claim()
+  await change(code.replace('Segmenter','Collator'))
+  await edit()
+  assert.equal(report().method,'full')
+})
+
+test('edit diagnostics fail closed for rejected, mismatched, late and ambiguous operations',async t=>{
+  const {approve,claim,run,call,begin,end,file,root,agent}=setup(t)
+  approve()
+  for(const fault of ['failed','wrong-result','outside','late','external','ambiguous','model']){
+    claim()
+    writeFileSync(file,fault==='ambiguous'?'X;X':'X')
+    const exec=call()
+    exec.name='edit'
+    const target=fault==='outside'?join(root,'other.js'):file
+    exec.arguments={file_path:target,old_string:'X',new_string:'new Intl.Segmenter()'}
+    await begin(exec)
+    writeFileSync(target,exec.arguments.new_string+(fault==='external'?';':''))
+    if(fault==='late')claim()
+    if(fault==='model')agent.model.current=()=>({provider:'other',model:'model'})
+    end(exec,{isError:fault==='failed',value:{path:fault==='wrong-result'?'other.js':target}})
+    assert.equal(JSON.parse(run('results').text).polyfill,null,fault)
+  }
+})
+
+test('extended checks can be disabled independently of approved write diagnostics',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const f=setup(t,()=>({autoHints:true,language:'en',rules:['text'],extendedChecks:false}))
+  f.approve()
+  f.claim()
+  const code='new Intl.Segmenter()'
+  await f.change('X')
+  const exec=f.call()
+  exec.name='edit'
+  exec.arguments={file_path:f.file,old_string:'X',new_string:code}
+  await f.begin(exec)
+  writeFileSync(f.file,code)
+  f.end(exec)
+  assert.equal(JSON.parse(f.run('results').text).polyfill,null)
+  await f.change(code+';')
+  assert.equal(JSON.parse(f.run('results').text).polyfill,'missing-fallback')
 })

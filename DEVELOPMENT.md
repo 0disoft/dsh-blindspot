@@ -1,6 +1,16 @@
 # 개발 및 평가 안내
 
-## v1.9.0 성공 작업당 비용과 실행 정책
+## v1.16.0 검수 및 패키징
+
+Node.js 22.18 이상에서 `npm ci` 후 `npm run build`, `npm run typecheck`, `npm test`, `npm run test:ui`, `npm run release` 순서로 확인한다. UI 테스트에는 Chromium이 필요하다. [세션 패널 검증](tests/host/panel.md)과 [공급자별 측정](eval/pilot/README.md)을 참조한다.
+
+- DSH는 설치 환경의 @deepseek-ai/schemastery를 프로필에 제공한다. 프로필에 중복 설치하지 않도록 패키지 관리자에서는 선택 피어로 선언한다. 런타임에서는 필수이며 DSH 외부에서 직접 모듈을 가져오는 경우 호환되는 버전을 별도 설치해야 한다. 개발 의존성 3.18.5와 DSH 0.4.0-alpha.1에 포함된 3.20.2-alpha.3을 검증했다.
+- 규칙 승인과 순서는 rules/core.json, 설정용 번역은 client/messages.json에서 관리한다. client/index.js의 자동 생성 구간은 직접 수정하지 않는다.
+- 요청별 진단은 src/reviews.mjs에서 관리한다. `polyfillReport.state`의 not-run과 no-target은 성공을 보증하지 않는다. 위치는 1부터 시작하며 블록을 나누기 전 입력 한도에 걸리면 block은 0이다. 행과 열을 결정할 수 없으면 null이다.
+- 확장 진단을 끄면 단일 편집·세 파일 persist 진단만 중단된다. 승인된 파일 검증과 기존 패치 미리보기는 유지된다. persist는 정해진 세 모듈의 참조 모형에만 적용한다.
+- Command Code는 관측 전용이다. 실제 호스트 버전, 서버 빌드, 추론 강도, 사용량 중 하나라도 확인되지 않으면 자동 비용 최적화를 선택하지 않는다. 실모델 비교에는 별도 예산 승인이 필요하다.
+
+## 성공 작업당 비용과 실행 정책
 
 별도 측정을 시작하지 않은 승인 세션에서는 기존 설정이 유지된다. 승인 후 /blindspot cost start로 다음 요청부터 작업을 측정하고 같은 구현을 위한 재요청과 교정을 모두 포함한다. 마지막 응답과 검증이 끝난 다음 /blindspot cost finish로 닫는다. /blindspot cost는 현재 작업, 동일 조건의 이력과 비교 결과를 표시한다. /blindspot cost fixed로 항상 고정 정책을 선택할 수 있다. 새 승인이나 off는 측정과 이력을 버린다.
 

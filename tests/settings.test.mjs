@@ -17,6 +17,7 @@ test('DSH settings register localized controls for every default rule',()=>{
     assert.equal(id,plugin.name)
     const ui=factory(name=>{assert.equal(name,'react');return React})
     ui.apply({
+      get sessions(){throw Error('missing optional injection')},
       effect:start=>start(),
       locale:{
         register:(ns,dict)=>{assert.equal(ns,id);copy=dict},
@@ -38,5 +39,24 @@ test('DSH settings register localized controls for every default rule',()=>{
     }
     const html=renderToStaticMarkup(React.createElement(component,{t:key=>labels[key]}))
     assert.ok(html.includes(labels.loading))
+  }
+})
+
+test('generated controls use approved priorities and reject incomplete translations',async()=>{
+  const {generate}=await import('../tools/client.mjs')
+  const {clientCatalog,validateCatalog}=await import('../tools/catalog.mjs')
+  const source=readFileSync(new URL('../client/index.js',import.meta.url),'utf8').replaceAll('\r\n','\n')
+  assert.equal(generate(source),source)
+  const core=JSON.parse(readFileSync(new URL('../rules/core.json',import.meta.url)))
+  assert.deepEqual(clientCatalog().rules,Array.from(plugin.Config({}).rules.get()))
+  core.rules.reverse()
+  core.rules.find(r=>r.id==='atomic').status='candidate'
+  const {rules,dictionaries}=clientCatalog(core)
+  assert.deepEqual(rules,['missing','stale','text','persist'])
+  for(const lang of languages){
+    assert.ok(!('atomic' in dictionaries[lang]||'atomicDesc' in dictionaries[lang]))
+    const copy=structuredClone(dictionaries)
+    delete copy[lang].textDesc
+    assert.throws(()=>validateCatalog(core,undefined,copy),/textDesc/)
   }
 })

@@ -149,6 +149,7 @@ export function createAttempts(workingDirectory){
     if(row?.status==='passed'||row?.status==='failed')session.guard?.inspect()
     session.guard?.track(row)
     session.hints.end(exec,row,session.reuse)
+    return row
   }
   /** @param {T.Approved} session @param {T.Exec} exec */
   function reject(session,exec){

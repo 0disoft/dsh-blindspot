@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([string] $Package, [string] $Previous, [switch] $WithNaturalKorean, [string] $ReportDir)
+param([string] $Package, [string] $Previous, [switch] $WithNaturalKorean, [switch] $WithPanel, [string] $ReportDir)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $pkg=Get-Content -Raw "$root/package.json" | ConvertFrom-Json
@@ -47,6 +47,9 @@ function Invoke-HostProbe([string] $Mode) {
         '  disabled: true'
         '- insert:'
     )
+    if ($WithPanel -and $Mode -eq 'install') {
+        $overlay+=@('    - id: panel-connection','      name: "@deepseek-ai/dsh-client-connection"','      config: {}')
+    }
     if ($Mode -eq 'duplicate') {
         $overlay+=@('    - id: duplicate-blindspot','      name: dsh-blindspot','      config: {}')
     }
@@ -62,6 +65,8 @@ function Invoke-HostProbe([string] $Mode) {
     $result=Get-Content -Raw $output
     if ($LASTEXITCODE -or $result -ne 'PASS') { throw "$Mode failed in $work ($result)" }
     if ($Mode -eq 'install') {
+        $checks[$Mode].panel=Get-Content -Raw "$work/panel.txt"
+        if ($WithPanel -and $checks[$Mode].panel -ne 'passed') { throw 'Panel route not tested' }
         $checks[$Mode].field=Get-Content -Raw "$work/field.json" | ConvertFrom-Json
     }
     $checks[$Mode].status='passed'

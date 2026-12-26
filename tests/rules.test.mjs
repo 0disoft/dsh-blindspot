@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url'
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../evidence/rule-cases.json' with {type:'json'}
 import second from '../evidence/round2-replay.json' with {type:'json'}
-import {detectSignals, orderedRules, selectRules, planTask} from '../src/select.mjs'
+import {detectSignals, orderedRules, selectRules, planTask, planRequest} from '../src/select.mjs'
+import {translate} from '../src/i18n.mjs'
 import {render} from '../src/render.mjs'
 
 const ids=rules=>rules.map(r=>r.id)
@@ -106,4 +107,32 @@ test('unseen English prompts and mixed case',()=>{
   assert.deepEqual(choose('Update TWO   TABLES in PostgreSQL'),['atomic'])
   assert.deepEqual(choose('Reclaim the worker job and ignore a late response'),['stale'])
   assert.deepEqual(choose('Scan to preview a cleanup'),[])
+})
+
+test('review candidates precede prompt limits but respect exclusions, conflicts and duplicates',()=>{
+  const mixed='Scan and delete files. Update two tables in SQLite. Truncate a Unicode filename.'
+  const {candidates,selected,excluded}=planRequest(mixed)
+  assert.deepEqual(ids(candidates),['missing','atomic','text'])
+  assert.deepEqual(ids(selected),['missing','atomic'])
+  assert.equal(excluded[0].reason,'limit')
+  assert.deepEqual(planTask(mixed),{selected,excluded})
+  const catalog=structuredClone(core)
+  catalog.rules.find(r=>r.id==='text').conflicts=['atomic']
+  assert.deepEqual(ids(planRequest(mixed,catalog).candidates),['missing','atomic'])
+  const copy=structuredClone(core)
+  copy.rules.push({...copy.rules.find(r=>r.id==='text'),id:'text2',priority:99})
+  assert.deepEqual(ids(planRequest(mixed,copy).candidates),ids(candidates))
+  assert.deepEqual(ids(planRequest(mixed,core,'ko',new Set(['text'])).candidates),['missing','atomic'])
+  assert.deepEqual(planRequest('검색 결과를 강조하지 마').candidates,[])
+})
+
+test('overlong reminders cannot prevent local checks',t=>{
+  const locale=translate('en')
+  const original=locale.textText
+  t.after(()=>{locale.textText=original})
+  locale.textText='x'.repeat(257)
+  const plan=planRequest('Truncate a Unicode filename',core,'en')
+  assert.deepEqual(ids(plan.candidates),['text'])
+  assert.deepEqual(plan.selected,[])
+  assert.equal(plan.excluded[0].reason,'length')
 })

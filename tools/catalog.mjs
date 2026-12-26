@@ -2,10 +2,31 @@ import assert from 'node:assert/strict'
 import {languages,translate} from '../src/i18n.mjs'
 import core from '../rules/core.json' with {type:'json'}
 
+import {orderedRules} from '../src/select.mjs'
+import settings from '../client/messages.json' with {type:'json'}
+
+const controls='automatic intro language auto checks checksNote pausedNote scope edit extendedChecks extendedNote persistPassed persistFailed persistUnknown persistAction refused exception retrySave duplicate afterCommit panelScope loading unavailable readonly saving saved failed retry check basis next reply write location action unguarded guarded local-binding external-shim initialization indirect parse-error unsupported-syntax input-limit incomplete-block analysis-error more'.split(' ')
+
+export function clientCatalog(catalog=core,copy=settings){
+  const rules=orderedRules(catalog).map(r=>r.id)
+  const fields=[...controls,...rules.flatMap(id=>[id,id+'Desc'])]
+  strings(fields,'client keys')
+  const dictionaries={}
+  for(const lang of languages){
+    const entries=copy[lang]
+    dictionaries[lang]={}
+    for(const key of fields){
+      assert(Object.hasOwn(entries,key)&&typeof entries[key]==='string'&&entries[key].trim(),lang+'.'+key)
+      dictionaries[lang][key]=entries[key]
+    }
+  }
+  return {rules,dictionaries}
+}
+
 const vocabulary=['write','writeWords','negativeKo','negativeEn','negativeHi',
   'negativeZh','negativeEs','negativeFr','metric','stateChange']
 const context=['effect','ordering','coupled','asyncState','irrelevant','independent','textSlice','uiEffect']
-const ui='description task rules evidence preview none excluded supported error skipped language title previewOnly noWrite negated metric conflict duplicate limit length unknown chars session sessionExcluded aliasOnly migrate hintOnly approval unsafeScope noWriteAccess compareAccess guardHeld guardApproval journalApproval bundleApproval bundleAccess noPatch textRemaining polyfillMissing polyfillUnknown'.split(' ')
+const ui='description task rules evidence preview none excluded supported error skipped language title previewOnly noWrite negated metric conflict duplicate limit length unknown chars session sessionExcluded panelUnavailable aliasOnly migrate hintOnly approval unsafeScope noWriteAccess compareAccess guardHeld guardApproval journalApproval bundleApproval bundleAccess noPatch textRemaining polyfillMissing polyfillUnknown'.split(' ')
 
 function strings(values,name){
   assert(Array.isArray(values)&&values.length,name)
@@ -13,8 +34,9 @@ function strings(values,name){
   assert.equal(new Set(values).size,values.length,name)
 }
 
-export function validateCatalog(catalog=core,messages=translate){
+export function validateCatalog(catalog=core,messages=translate,copy=settings){
   assert.equal(catalog.version,2)
+  clientCatalog(catalog,copy)
   const {signals,rules}=catalog
   assert.deepEqual(Object.keys(catalog.vocabulary).sort(),[...vocabulary].sort())
   for(const group of [signals,catalog.vocabulary])

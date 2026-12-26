@@ -127,3 +127,46 @@ export function exercise([ui,store,state]){
   if(send('c')!==true||!consistent('a,b,c'))failures.push('reconcile')
   return failures
 }
+
+// Interpret only the closed submit/save/apply templates. Each visible redemption
+// costs three units. Faults happen before commit, never in a user's database.
+/** @param {number[]} ids */
+export function persistDiagnostic(ids){
+  const checker='persist/redemption@1'
+  const [ui,store,state]=ids
+  const submit=screens(stores[store],states[state])[ui]
+  if(ids.length!==3||!stores[store]||!states[state]||!submit)
+    return {checker,outcome:'unverified',failures:null}
+  const failures=[]
+  for(const fault of ['refused','exception']){
+    /** @type {string[]} */
+    const visible=[]
+    const error=new Error('fixture failure')
+    let locked=false,committed=false,alerts=0,failing=true
+    /** @type {Database} */
+    const db={
+      has:()=>locked,lock:()=>{locked=true},
+      receipt(){if(failing)throw error;committed=true},
+      transaction(run){
+        if(failing&&fault==='refused')return false
+        const before=locked
+        try{return run(db)}catch(e){locked=before;throw e}
+      }
+    }
+    // Nontransactional saves have no refusal result. Model a refused save
+    // at the submit boundary, and test their partial writes on exceptions.
+    const send=()=>submit(db,visible,'voucher',()=>{alerts++})
+    const balance=()=>10-visible.length*3
+    let rejected=false
+    try{
+      rejected=fault==='refused'&&store===0?
+        screens(()=>false,states[state])[ui](db,visible,'voucher',()=>{alerts++})===false:send()===false
+    }catch(e){if(e!==error)throw e;rejected=fault==='exception'}
+    if(!rejected||balance()!==10||alerts!==0||committed||locked)failures.push(fault)
+    failing=false
+    if(!send()||!committed||balance()!==7||alerts!==1)failures.push(fault+'-retry')
+    if(send()!==false||balance()!==7||alerts!==1)failures.push(fault+'-duplicate')
+  }
+  if(!duplicateRetry(ids))failures.push('duplicate-retry')
+  return {checker,outcome:failures.length?'failed':'passed',failures}
+}

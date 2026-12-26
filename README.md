@@ -1,4 +1,4 @@
-# Blindspot · v1.11.2
+# Blindspot · v1.16.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -6,7 +6,17 @@ Blindspot automatically adds short coding reminders in DeepSeek Harness, regardl
 
 The `text` reminder checks character boundaries in search highlights and suffixes on length-limited names. For user-visible length limits, test joined emoji and Indic conjuncts such as `क्ष` (Unicode GB9c) with and without `Intl.Segmenter`. Use a grapheme polyfill when needed. The optional code point check cannot verify this.
 
+From 1.12, the two-reminder and 256-character limits only affect the prompt. A relevant `text` check still runs when its reminder does not fit. Turning the rule off also disables the check.
+
 For `text` tasks Blindspot automatically inspects JavaScript replies and approved whole-file JS writes without running code. `/blindspot status` shows the warning for this request. In `/blindspot results`, `polyfill` is `missing-fallback` for an apparent unguarded `new Intl.Segmenter()`, `unverified` for uncertainty or `null` for no finding. The check is limited to 65,536 UTF-16 units per input. Test with the API disabled to verify actual behavior.
+
+In 1.13, `polyfillReport.state` distinguishes `not-run` from `no-target`. Up to 32 entries in `details` record the reason, input source and 1-based block, line and column without source text. `omitted` counts additional entries. Parsing failures, unsupported TS/JSX, oversized input and possible external shims remain unverified.
+
+Extended diagnostics checks the final JS file after an approved single edit only when the tool succeeds and the hashes match. For approved three-file flows, `persist` models refusal, exceptions and retries without running project code or selecting a patch. Disable `extendedChecks` to keep the original checks only.
+
+Cost observations separate the official account and Command Code. Missing host, build, reasoning effort or token usage keeps the fixed policy. Offline routing does not measure code quality or token savings.
+
+Open the Session panel to see fallback evidence and next steps without a command. If the host cannot identify the live session, use `/blindspot results`.
 
 `persist` checks that failed local writes leave no false success message or incorrect balance.
 
@@ -14,7 +24,9 @@ Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance
 
 ## Install
 
-**npm · 1.11.2**  ·  **Automatic reminders and settings**
+**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **Automatic reminders and settings**
+
+Use the local archive below for 1.16.0. The npm command installs 1.11.2 without the new diagnostics.
 
 From 1.11.2, Blindspot checks the DSH APIs it needs at startup. Newer hosts can load it if those APIs remain compatible.
 
@@ -29,7 +41,7 @@ For offline installation, keep the archive in a stable folder and open PowerShel
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,7 +54,7 @@ Restart DSH. Reminders are enabled automatically for all models. Open **Settings
 /blindspot preview Save orders and payments together in two tables in PostgreSQL
 ```
 
-Use `/blindspot off` to pause this session and `/blindspot auto` to return to profile settings. File verification and patch suggestions require separate approval. Switching models or providers clears file access. The cost experiment remains specific to DeepSeek Flash 1214.
+Use `/blindspot off` to pause this session and `/blindspot auto` to return to profile settings. File verification and patch suggestions require separate approval. Switching models or providers clears file access. Automatic cost policy only · DeepSeek Flash 1214.
 
 `/blindspot on` grants no access. Choose one mode below and check the exact path. Only for a trusted file whose limit counts Unicode code points, run the displayed `/blindspot approve <code>` within 60 seconds.
 
@@ -73,7 +85,7 @@ export function truncateLabel(value, limit) { return value.slice(0, limit); }
 
 ## Session rules
 
-Prefix the old `exclude`, `include` and `reset` actions with `hint`. They only control reminders. Approved checks still run.
+Prefix the old `exclude`, `include` and `reset` actions with `hint`. Rule switches control reminders and related diagnostics. Approved verification and patch previews run separately.
 
 Use `/blindspot hint exclude atomic` to skip a duplicate rule, `/blindspot hint include atomic` to restore it, and `/blindspot hint reset` to clear all exclusions. Check `/blindspot status` for IDs. Turning the plugin off clears exclusions.
 
@@ -92,7 +104,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

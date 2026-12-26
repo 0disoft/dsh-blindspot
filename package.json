@@ -1,11 +1,19 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.11.2",
+  "version": "1.16.0",
   "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
-  "repository": { "type": "git", "url": "git+https://github.com/0disoft/dsh-blindspot.git" },
-  "keywords": ["dsh-plugin", "deepseek-flash", "coding", "blindspot"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0disoft/dsh-blindspot.git"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-flash",
+    "coding",
+    "blindspot"
+  ],
   "exports": {
     ".": "./src/index.mjs",
     "./client": "./client/index.js",
@@ -14,12 +22,51 @@
     "./locale/*.json": "./locale/*.json"
   },
   "main": "./src/index.mjs",
-  "files": ["icon.svg", "client/index.js", "src/index.mjs", "src/host/dsh.mjs", "src/polyfill.mjs", "src/host/locale.mjs", "src/i18n.mjs", "src/verify.mjs", "src/fingerprint.mjs", "src/cost.mjs", "src/guard.mjs", "src/journal.mjs", "src/journal-store.mjs", "src/attempts.mjs", "src/bundle.mjs", "src/flow.mjs", "src/candidates.mjs", "src/hints.mjs", "src/reuse.mjs", "src/attribution.mjs", "src/select.mjs", "src/render.mjs", "rules/core.json", "rules/manifest.json", "cordis.patch.yml", "locale/*.json", "README.*.md"],
+  "files": [
+    "icon.svg",
+    "client/index.js",
+    "src/index.mjs",
+    "src/host/dsh.mjs",
+    "src/polyfill.mjs",
+    "src/reviews.mjs",
+    "src/host/locale.mjs",
+    "src/i18n.mjs",
+    "src/verify.mjs",
+    "src/fingerprint.mjs",
+    "src/cost.mjs",
+    "src/guard.mjs",
+    "src/journal.mjs",
+    "src/journal-store.mjs",
+    "src/attempts.mjs",
+    "src/bundle.mjs",
+    "src/flow.mjs",
+    "src/candidates.mjs",
+    "src/hints.mjs",
+    "src/reuse.mjs",
+    "src/attribution.mjs",
+    "src/select.mjs",
+    "src/render.mjs",
+    "rules/core.json",
+    "rules/manifest.json",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.*.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
-    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-settings"] }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
   },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -28,24 +75,40 @@
     "collect": "node tools/collect.mjs",
     "verify": "node tools/collect.mjs --check",
     "typecheck": "tsc -p tsconfig.json",
+    "test:ui": "node --test tests/settings.browser.mjs",
     "test": "node --test tests/*.test.mjs",
     "report": "node tools/report.mjs",
     "rules": "node tools/rules.mjs",
     "field": "node eval/field/rehearse.mjs",
     "pilot": "node eval/pilot/cli.mjs",
     "eval": "node eval/cli.mjs",
+    "bench:diagnostics": "node --expose-gc bench/diagnostics.mjs",
     "bench:scale": "node bench/scale.mjs",
     "bench:reuse": "node bench/reuse.mjs",
     "bench": "node bench/select.mjs",
+    "build": "node tools/client.mjs",
     "release": "node tools/release.mjs"
   },
-  "dependencies": {"acorn":"8.19.2","acorn-walk":"8.3.5"},
-  "bundleDependencies": ["acorn", "acorn-walk"],
-  "peerDependencies": { "@deepseek-ai/schemastery": "^3.18.5" },
+  "dependencies": {
+    "acorn": "8.19.2",
+    "acorn-walk": "8.3.5"
+  },
+  "bundleDependencies": [
+    "acorn",
+    "acorn-walk"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.5 || 3.20.2-alpha.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
   "devDependencies": {
     "@deepseek-ai/schemastery": "3.18.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "7.1.2"

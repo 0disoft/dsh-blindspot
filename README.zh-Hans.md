@@ -1,4 +1,4 @@
-# Blindspot · v1.11.2
+# Blindspot · v1.16.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -6,7 +6,17 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 `text` 提醒你检查搜索高亮的字符边界，以及限制名称长度时是否保留唯一后缀。 请在有和没有 `Intl.Segmenter` 的环境中测试组合表情符号和 `क्ष` 等印度文字辅音连写（Unicode GB9c）。必要时使用字素簇兼容实现。码点检查无法验证这些边界。
 
+从 1.12 起，两条提示和 256 个字符的上限只影响模型提示。即使相关的 `text` 提示因超限而省略，仍会执行检查。关闭规则也会关闭检查。
+
 启用 `text` 规则时，自动静态检查 JavaScript 回复和经批准的 JS 整文件写入，不执行代码。查看 `/blindspot status` 或 `/blindspot results` 中的 `polyfill`。`missing-fallback` 表示可能缺少备用实现，`unverified` 表示无法确认，`null` 表示无诊断。每次输入限 65,536 个 UTF-16 码元。请禁用 API 测试实际行为。
+
+从 1.13 起，`polyfillReport.state` 区分未运行（`not-run`）与无目标（`no-target`）。`details` 最多记录 32 条原因、输入来源及从 1 开始的代码块号、行号和列号，不保存原文。`omitted` 表示省略条数。解析失败、不支持的 TS/JSX、输入过长或可能存在外部补丁时均无法确认。
+
+扩展诊断仅在已批准的单次编辑成功且哈希匹配时检查最终 JS 文件。对于已批准的三个文件，`persist` 模拟拒绝、异常与重试，不运行项目代码或选择补丁。关闭 `extendedChecks` 可仅保留原有检查。
+
+官方账户与 Command Code 的成本分开记录。主机、构建、推理强度或用量不明时保持固定策略。离线提示选择不能证明代码质量或令牌节省。
+
+打开会话面板即可查看回退诊断依据和后续操作。若主机无法识别当前会话，请使用 `/blindspot results`。
 
 `persist` 检查本地存储失败后是否仍显示成功或错误余额。
 
@@ -14,7 +24,9 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 ## 安装
 
-**npm · 1.11.2**  ·  **自动提示和设置**
+**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **自动提示和设置**
+
+请使用以下本地压缩包安装 1.16.0。npm 命令安装的是不含新诊断功能的 1.11.2。
 
 从 1.11.2 起，Blindspot 在启动时检查所需的 DSH API。只要这些 API 保持兼容，更新 DSH 后仍可继续使用。
 
@@ -29,7 +41,7 @@ dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,7 +54,7 @@ dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 /blindspot preview 在 PostgreSQL 的两张表中同时保存订单和付款记录
 ```
 
-使用 `/blindspot off` 暂停当前会话，使用 `/blindspot auto` 恢复配置。文件检查和补丁建议需要单独授权。切换模型或提供商会撤销文件授权。仅成本实验限定为 DeepSeek Flash 1214。
+使用 `/blindspot off` 暂停当前会话，使用 `/blindspot auto` 恢复配置。文件检查和补丁建议需要单独授权。切换模型或提供商会撤销文件授权。 仅限自动成本优化 · DeepSeek Flash 1214.
 
 `/blindspot on` 不再授权。请选择以下一种模式并核对路径。仅当文件可信且按 Unicode 码点计数时，才在 60 秒内执行显示的 `/blindspot approve <代码>`。
 
@@ -73,7 +85,7 @@ export function truncateLabel(value, limit) { return value.slice(0, limit); }
 
 ## 会话规则
 
-旧的 `exclude`、`include`、`reset` 前需加 `hint`。这仅控制提示，不会跳过已授权检查。
+旧的 `exclude`、`include`、`reset` 前需加 `hint`。 关闭规则将停用相关提示和诊断。已批准的文件验证和补丁预览仍可使用。
 
 用 `/blindspot hint exclude atomic` 排除重复规则，用 `/blindspot hint include atomic` 恢复。用 `/blindspot status` 查看 ID。执行 `/blindspot hint reset` 或关闭插件会清空排除列表。
 
@@ -92,7 +104,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

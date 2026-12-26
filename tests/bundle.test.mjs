@@ -15,7 +15,7 @@ const sources=(ids=[0,0,0])=>ids.map((id,i)=>templates[i][id]+'\n')
 const good=sources([1,1,1]),broken=sources()
 const request='on repair --bundle '+names.join(' ')+' --compare'
 
-function setup(t){
+function setup(t,settings){
   const root=mkdtempSync(join(tmpdir(),'blindspot-group-'))
   const paths=names.map(n=>join(root,n))
   const events=new Map()
@@ -26,7 +26,7 @@ function setup(t){
     commands:{register(c){command=c.handler;return ()=>{}}},
     systemPrompt:{getSectionOrder:()=>0,section:()=>()=>{}},
     on:(name,fn)=>{events.set(name,fn);return ()=>events.delete(name)}
-  })
+  },settings)
   t.after(()=>{close();rmSync(root,{recursive:true,force:true})})
   const run=rawInput=>command({agent,rawInput})
   const approve=(input=request)=>{
@@ -200,4 +200,52 @@ for(const variant of [1,2])test('SQLite last-write rollback and exact-once retry
   assert.deepEqual(result,{functional:true,rollback:true,retry:true})
   assert.deepEqual(state,['a','b'])
   assert.deepEqual(alerts,['a','b'])
+})
+
+test('persist diagnostics remain separate from repair eligibility and expire with the generation',async t=>{
+  const {approve,write,run,paths}=setup(t)
+  const result=()=>JSON.parse(run('results').text).persist
+  approve()
+  await write(0,broken[0])
+  assert.equal(result().outcome,'unverified')
+  await write(1,broken[1])
+  const proposed=await write(2,broken[2])
+  assert.equal(proposed.status,'proposed')
+  assert.equal(result().outcome,'failed')
+  for(const name of ['refused','exception','exception-retry','refused-duplicate'])
+    assert.ok(result().failures.includes(name),name)
+  await write(0,good[0])
+  await write(2,good[2])
+  const row=await write(1,sources([1,2,1])[1])
+  assert.equal(row.status,'passed')
+  assert.deepEqual(result().failures,['duplicate-retry'])
+  assert.doesNotMatch(run('patch').text,/@@/)
+  await write(1,good[1])
+  assert.deepEqual(result(),{checker:'persist/redemption@1',outcome:'passed',failures:[]})
+  await write(1,good[1]+'throw Error("never run")')
+  assert.equal(result().outcome,'unverified')
+  writeFileSync(paths[0],'external')
+  assert.equal(result(),null)
+})
+
+test('disabling extended checks preserves normal bundle repair and patch preview',async t=>{
+  const f=setup(t,()=>({autoHints:true,language:'en',rules:['persist'],extendedChecks:false}))
+  f.approve()
+  for(const [i,s] of broken.entries())await f.write(i,s)
+  assert.equal(JSON.parse(f.run('results').text).persist,null)
+  assert.equal(f.last().status,'proposed')
+  assert.match(f.run('patch').text,/@@/)
+})
+
+test('a bundle completion after turn end cannot publish a persist verdict',async t=>{
+  const f=setup(t)
+  f.approve()
+  f.seed(good)
+  f.events.get('agent/inbox/claimed')({agent:f.agent,turn:2,message:{
+    source:{kind:'user'},content:[{type:'text',text:'Check local storage success.'}]}})
+  const exec=await f.begin(0,broken[0])
+  f.events.get('session/event')(f.agent.session,{type:'turn/end',data:{turn:2}})
+  writeFileSync(f.paths[0],broken[0])
+  f.end(exec)
+  assert.equal(JSON.parse(f.run('results').text).persist,null)
 })

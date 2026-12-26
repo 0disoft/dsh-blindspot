@@ -50,3 +50,21 @@ pwsh -NoProfile -File eval/pilot/host.ps1 -Batch $liveBatch -Live -BudgetHash $a
 - outcomes는 동일 과제·반복의 C를 A 및 B와 각각 비교한 전체 통과 기준 승·무·패·미판정과 신규 실패를 표시한다. byRule은 표적 회귀의 방향성만 본다.
 - arms는 기능·회귀·완전 통과, 입력 및 출력 토큰과 소요 시간의 중앙값을 제공한다. 입력은 미캐시·캐시 읽기·쓰기의 합계다. 지침만의 실제 토큰이 제공되지 않으면 null을 유지한다. 지침이 비어 있는 경우만 0이다.
 - 완전한 30쌍에서 C의 표적 실패가 A보다 적고 B 대비 기능 손실 및 신규 실패가 없어야 한다. B보다 표적 실패가 적거나 실제 지침 토큰이 25% 이상 줄어야 한다. 관측 누락, 실제 선택 불일치, 미채점, 시간 초과는 보류한다.
+
+## v1.16 공급자별 관측
+
+기존 `observed.json`은 DSH 0.3.0-rc.4에서 수집한 과거 표본이다. 새 호스트에서는 다음처럼 공급자별로 빈 경로를 사용한다. 기본 호출 한도는 0이다. Command Code는 오프라인 관측 전용이다.
+
+```powershell
+npm run release
+foreach ($provider in 'deepseek-account','commandcode') {
+  $batch = Join-Path $env:TEMP ("pilot-$provider-" + [guid]::NewGuid())
+  node eval/pilot/cli.mjs prepare $batch --host (dsh --version) $provider medium
+  pwsh -NoProfile -File eval/pilot/host.ps1 -Batch $batch
+  node eval/pilot/cli.mjs compare $batch
+}
+```
+
+호스트·공급자·모델·요청 추론 강도·언어·플러그인·규칙 버전이 배치에 고정된다. 오프라인 관측은 요청 설정을 사용하지만 서버의 모델 빌드를 확인하지 않으므로 build는 null이다. task당 세 번씩 순서를 바꿔 A(무지침), B(정적), C(동적)를 같은 프롬프트로 비교한다. routing의 오탐률은 C의 유효한 대조 과제 중 지침이 주입된 비율이다. 관측 보류율과 모델 코드의 판정 보류율은 별개다.
+
+metrics의 성공률은 시도 전체를 분모로 사용한다. 중단·오류·시간 초과도 시도이며, 사용량 미확인 시 전체 토큰과 성공당 비용은 null이다. knownTokens는 확인한 부분합이고 reservedMicros는 시도별 예산 예약액이다. 실제 요금으로 해석하지 않는다. decision은 코드 판정기 결과이고 releaseDecision은 빌드·사용량·모든 조건의 완료까지 확인한다.

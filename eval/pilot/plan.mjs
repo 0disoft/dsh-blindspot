@@ -31,8 +31,20 @@ export const plan=schedule()
 export const trial={
   experiment:'flash-pilot-v2',settings,language,plugin:manifest.plugin,rules:manifest.rules,
   build:manifest.target.build,maxTokens:2048,approvedIds:rules.map(r=>r.id),
-  sourceHashes:Object.fromEntries(['checks.mjs','../grade.mjs','../compare.mjs','probe.cjs','runner.mjs','report.mjs','host.ps1',
-    '../../rules/core.json','../../src/select.mjs','../../src/host/dsh.mjs','../../src/polyfill.mjs','../../src/verify.mjs','../../src/fingerprint.mjs','../../src/cost.mjs','../../src/guard.mjs','../../src/journal.mjs','../../src/journal-store.mjs','../../src/attempts.mjs','../../src/bundle.mjs','../../src/flow.mjs','../../src/candidates.mjs','../../src/hints.mjs','../../src/reuse.mjs','../../src/attribution.mjs','../../src/render.mjs','../../src/i18n.mjs','../../locale/ko.json']
+  sourceHashes:Object.fromEntries(['plan.mjs','../plan.mjs','../../rules/manifest.json','checks.mjs','../grade.mjs','../compare.mjs','probe.cjs','runner.mjs','report.mjs','host.ps1',
+    '../../rules/core.json','../../src/select.mjs','../../src/host/dsh.mjs','../../src/polyfill.mjs','../../src/reviews.mjs','../../src/verify.mjs','../../src/fingerprint.mjs','../../src/cost.mjs','../../src/guard.mjs','../../src/journal.mjs','../../src/journal-store.mjs','../../src/attempts.mjs','../../src/bundle.mjs','../../src/flow.mjs','../../src/candidates.mjs','../../src/hints.mjs','../../src/reuse.mjs','../../src/attribution.mjs','../../src/render.mjs','../../src/i18n.mjs','../../locale/ko.json']
     .map(path=>[path,fingerprint(readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n'))])),
   slots:plan.map(({prompt,guidance,...slot})=>slot)
+}
+
+export function forBatch(options){
+  if(!options)return trial
+  const {host,provider,reasoningEffort=null}=options
+  assert(typeof host==='string'&&/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(host),'Invalid DSH version')
+  assert(Object.hasOwn(manifest.observations,provider),'Unsupported provider')
+  assert(reasoningEffort===null||['low','medium','high'].includes(reasoningEffort))
+  const model=manifest.observations[provider]
+  const environment={host,provider,model,reasoningEffort,build:null,language,plugin:manifest.plugin,rules:manifest.rules}
+  return {...trial,experiment:'flash-pilot-v3',build:null,environment,
+    settings:{...settings,dsh:host,model:provider+'/'+model}}
 }

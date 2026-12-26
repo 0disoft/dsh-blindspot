@@ -1,6 +1,6 @@
 /** @import * as T from '../contracts.js' */
-import {inspectReply,inspectSource} from '../polyfill.mjs'
-import {resolve} from 'node:path'
+import {summary} from '../polyfill.mjs'
+import {createReviews} from '../reviews.mjs'
 import {randomUUID} from 'node:crypto'
 import {createCost} from '../cost.mjs'
 import {createMonitor} from '../guard.mjs'
@@ -8,7 +8,7 @@ import {openJournal} from '../journal.mjs'
 import {createAttempts} from '../attempts.mjs'
 import {bundleScope,bundlePolicy,createBundle} from '../bundle.mjs'
 import {scopeFor,createSession,policy,comparisonPolicy} from '../verify.mjs'
-import { orderedRules, planTask } from '../select.mjs'
+import { orderedRules, planRequest } from '../select.mjs'
 import { explain, render } from '../render.mjs'
 import {languages,matchLocale,translate} from '../i18n.mjs'
 import {resolveLocale} from './locale.mjs'
@@ -63,7 +63,7 @@ function access(session,t){
 
 /**
  * @param {T.Host} ctx
- * @param {()=>{autoHints:boolean,language:string,rules:string[]}} settings
+ * @param {()=>{autoHints:boolean,extendedChecks?:boolean,language:string,rules:string[]}} settings
  */
 export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ruleIds})) {
   if (!compatible() || active.has(ctx)) return () => {}
@@ -92,25 +92,10 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     }catch{}
     disable(agent)
   }
-  /** @type {WeakMap<T.Agent,ReturnType<typeof planTask>>} */
+  /** @type {WeakMap<T.Agent,ReturnType<typeof planRequest>>} */
   const last = new WeakMap()
   /** @type {WeakMap<T.Agent,object>} */
   const automatic=new WeakMap()
-  /** @typedef {{agent:T.Agent,turn:number,model:string|undefined,open:boolean,finding?:import('../polyfill.mjs').Finding}} Review */
-  /** @type {WeakMap<object,Review>} */
-  const reviews=new WeakMap()
-  /** @param {T.Agent} agent */
-  function reviewFor(agent){
-    const review=reviews.get(agent.session)
-    if(review?.agent===agent&&review.model===identity(agent.model.current())&&
-       (sessions.has(agent)||autoEnabled(agent))&&!excludedIds(agent).has('text'))return review
-  }
-  /** @param {Review} review @param {import('../polyfill.mjs').Finding|undefined} finding */
-  function report(review,finding){
-    if(!finding||review.finding==='missing-fallback')return
-    review.finding=finding
-    if(finding==='missing-fallback')console.warn('Blindspot · '+translate(language(review.agent)).polyfillMissing)
-  }
   /** @type {WeakSet<object>} */
   const paused=new WeakSet()
   /** @param {T.Agent} agent */
@@ -144,15 +129,21 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     return ids
   }
   /** @param {T.Agent} agent @param {string} text */
-  const planFor=(agent,text)=>planTask(text,core,language(agent),excludedIds(agent))
+  const planFor=(agent,text)=>planRequest(text,core,language(agent),excludedIds(agent))
   const ui=translate(defaults)
+  const reviews=createReviews(
+    agent=>identity(agent.model.current()),
+    agent=>(sessions.has(agent)||autoEnabled(agent))&&!excludedIds(agent).has('text'),
+    agent=>console.warn('Blindspot · '+translate(language(agent)).polyfillMissing),
+    activeSession,()=>settings().extendedChecks!==false,agent=>!excludedIds(agent).has('persist')
+  )
 
   /** @param {T.Claim} input */
   function claim({agent,message,turn}) {
     const session=activeSession(agent)
     try {
       if (message?.source?.kind !== 'user') return session?.hints.block()
-      reviews.delete(agent.session)
+      reviews.claim(agent,turn)
       automatic.delete(agent)
       last.delete(agent)
       if(session){
@@ -163,9 +154,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
         .map(b=>b.text).join('\n')
       const decision=planFor(agent,text)
-      if(decision.selected.some(rule=>rule.id==='text')){
-        reviews.set(agent.session,{agent,turn,model:identity(agent.model.current()),open:true})
-      }
+      if(decision.candidates.some(rule=>rule.id==='text'))reviews.start(agent,turn)
       if(!session){
         last.set(agent,decision)
         automatic.set(agent,agent.session)
@@ -183,7 +172,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
 
   /** @param {T.Agent} agent */
   function disable(agent) {
-    reviews.delete(agent.session)
+    reviews.clear(agent)
     automatic.delete(agent)
     approvals.delete(agent)
     const approved=sessions.get(agent)
@@ -277,7 +266,11 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
             attempts.revoke(current,'policy-change')
             return response('Blindspot ON · '+current.mode+' · '+request.incident.transform)
           }
-          const cost=createCost()
+          // Some Cordis hosts throw on undeclared service reads. Unknown version
+          // disables cost experiments without affecting approval.
+          let version
+          try{if(Object.hasOwn(ctx,'version'))version=ctx.version}catch{version=undefined}
+          const cost=createCost(version)
           const approved=scope.files?createBundle(scope,request.mode,request.dual,cost)
             :createSession(scope,request.mode,request.dual,cost)
           if(request.journal)approved.journal=openJournal(approved)
@@ -287,6 +280,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
           const previous=sessions.get(agent)
           if(previous)attempts.revoke(previous,'replaced')
           previous?.hints.stop()
+          reviews.clear(agent)
           automatic.delete(agent)
           last.delete(agent)
           if(previous&&metered.get(previous.hostSession)===previous.cost)metered.delete(previous.hostSession)
@@ -381,8 +375,10 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
-      const finding=(action==='status'||action==='results')?reviewFor(agent)?.finding:undefined
-      if(action==='results')return response(JSON.stringify({polyfill:finding??null,policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      const polyfillReport=(action==='status'||action==='results')?reviews.result(agent):undefined
+      const persist=session&&polyfillReport?reviews.persist(agent.session):null
+      const finding=polyfillReport&&summary(polyfillReport)
+      if(action==='results')return response(JSON.stringify({polyfill:finding??null,polyfillReport,persist,policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>excludedIds(agent).has(id)).join(', ')||'—')
@@ -394,12 +390,14 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         if(ids.size) exclusions.set(agent,ids)
         else exclusions.delete(agent)
         sessions.get(agent)?.hints.stop()
-        reviews.delete(agent.session)
+        reviews.clear(agent)
         last.delete(agent)
         return response(status+' · '+excluded())
       }
       if (action==='status') return response(status+' · v'+manifest.plugin+
+        (persist?'\npersist · '+persist.outcome+' · '+(persist.failures??[]).join(', '):'')+
         (finding?'\n'+(finding==='missing-fallback'?t.polyfillMissing:t.polyfillUnknown):'')+
+        (polyfillReport?.details.slice().sort((a,b)=>Number(b.reason==='unguarded')-Number(a.reason==='unguarded')).slice(0,5).map(d=>'\n'+d.source+' #'+d.input+' · '+d.reason+' · '+[d.block||'—',d.line,d.column].filter(v=>v!==null).join(':')).join('')??'')+
         '\n'+t.aliasOnly+' · '+manifest.target.build+
         '\n'+t.rules+' '+manifest.rules+' · '+t.evidence+' '+manifest.evidence+' · '+language(agent)+
         '\n'+t.rules+' · '+ruleIds.join(', ')+'\n'+excluded()+
@@ -435,19 +433,37 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
 
   active.add(ctx)
   try {
+    // Exact Connection routes are owner-only. Never activate or reopen a session.
+    function attachPanel(){
+      return ctx.inject?.(['connection','sessions'],scope=>{
+        const method='blindspot/diagnostics'
+        scope.connection.fetch.register({
+          path:'/api/'+method,methods:['POST'],requestBody:'buffered',
+          async fetch(request){
+            const body=await request.json().catch(()=>null)
+            const id=body?.payload?.args?.sessionId
+            if(body?.type!=='client-request'||body.method!==method||typeof body.rpcId!=='string'||
+               typeof id!=='string'||!id||id.length>512)return new Response(null,{status:400})
+            const session=scope.sessions.get(id)
+            const report=!closed&&session?.id===id?reviews.panel(session):null
+            const persist=!closed&&session?.id===id?reviews.persist(session):null
+            return Response.json({type:'server-response',rpcId:body.rpcId,
+              result:{ok:true,value:{sessionId:id,report,persist}}},{headers:{'cache-control':'no-store'}})
+          }
+        })
+      })
+    }
+    try{
+      const panel=attachPanel()
+      if(panel)dispose.push(()=>panel.dispose())
+    }catch{
+      // Optional in older hosts. Command registration must still proceed.
+      console.warn('Blindspot · '+ui.panelUnavailable)
+    }
     dispose.push(ctx.on('agent/inbox/claimed',claim))
     dispose.push(ctx.on('session/event',(host,event)=>{
       if(closed)return
-      const review=reviews.get(host)
-      if(review?.open&&event.data?.turn===review.turn){
-        if(event.type==='turn/end')review.open=false
-        if(event.type==='assistant/message'&&Array.isArray(event.data.message?.content)){
-          try{
-            if(review.agent.session===host&&reviewFor(review.agent)===review)
-              report(review,inspectReply(event.data.message.content))
-          }catch{review.finding??='unverified'}
-        }
-      }
+      reviews.observe(host,event)
       const cost=metered.get(host)
       if(!cost)return
       try{cost.event(event)}catch{cost.invalidate('usage')}
@@ -462,7 +478,11 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
           session.record('unverified','observer')
         }
       }
+      if(session&&['write','edit'].includes(exec.name)){
+        try{reviews.begin(exec)}catch{ /* Diagnostics never block tool execution. */ }
+      }
       try{return await next()}catch(error){
+        reviews.reject(exec)
         if(session)attempts.reject(session,exec)
         throw error
       }
@@ -470,23 +490,17 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     dispose.push(ctx.on('tools/result',(exec,result)=>{
       const session=activeSession(exec.agent)
       if(session){
+        let row
         try{
-          const review=reviewFor(exec.agent)
-          const {file_path,content}=exec.arguments??{}
-          if(review?.open&&!result.isError&&exec.name==='write'&&typeof content==='string'&&
-             typeof file_path==='string'&&/\.[cm]?js$/i.test(file_path)&&
-             resolve(session.scope.root,file_path)===session.scope.file)report(review,inspectSource(content))
-        }catch{ /* Optional diagnostics must not interfere with approved checks. */ }
-        try{
-          attempts.end(session,exec,result)
+          row=attempts.end(session,exec,result)
         }catch{session.hints.block();session.record('unverified','observer')}
+        try{reviews.end(exec,result,session,row)}catch{ /* Diagnostics never change verification. */ }
       }
     }))
     dispose.push(ctx.on('agent/status',({agent,status})=>{
       if(status==='idle'){
         automatic.delete(agent)
-        const review=reviews.get(agent.session)
-        if(review?.agent===agent)review.open=false
+        reviews.finish(agent)
         sessions.get(agent)?.hints.stop()
         const session=activeSession(agent)
         if(session&&!attempts.busy(session))session.guard.inspect()

@@ -7,18 +7,18 @@ const median=values=>{
   return (sorted[Math.floor((values.length-1)/2)]+sorted[Math.floor(values.length/2)])/2
 }
 
-export function evaluate(plan,submission,suite){
+export function evaluate(plan,submission,suite,environment=settings){
   const {id,key,arm,repeat,target,rule}=plan
   const slot={id,key,arm,repeat,target,rule}
   if(!submission) return {...slot,status:'absent'}
   const {promptHash,model,dsh,session,seconds,inputTokens,outputTokens,instructionTokens,ids,source,status}=submission
-  if(promptHash!==plan.promptHash || model!==settings.model || dsh!==settings.dsh ||
+  if(promptHash!==plan.promptHash || model!==environment.model || dsh!==environment.dsh ||
      typeof session!=='string'||!session.trim()) throw Error('Invalid run identity '+id)
   if(!Number.isFinite(seconds)||seconds<0) throw Error('Invalid duration '+id)
   for(const n of [inputTokens,outputTokens,instructionTokens])
     if(n!=null&&(!Number.isSafeInteger(n)||n<0)) throw Error('Invalid tokens '+id)
   if(status!=='ok' && !['aborted','error','timeout'].includes(status)) throw Error('Invalid status '+id)
-  if(status!=='ok'||seconds>settings.maxSeconds) return {...slot,status:seconds>settings.maxSeconds?'timeout':status}
+  if(status!=='ok'||seconds>environment.maxSeconds) return {...slot,status:seconds>environment.maxSeconds?'timeout':status}
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||
      ids.some(id=>!approvedIds.includes(id))||
      (arm!=='C'&&JSON.stringify(ids)!==JSON.stringify(plan.ids)))
@@ -28,13 +28,13 @@ export function evaluate(plan,submission,suite){
     seconds,inputTokens,outputTokens,instructionTokens}
 }
 
-export function compare(submissions,{plan=schedule(),rules=pilotRules,suite}={}){
+export function compare(submissions,{plan=schedule(),rules=pilotRules,suite,environment=settings}={}){
   const sessions=new Set()
   for(const [id,s] of Object.entries(submissions)){
     if(!plan.some(p=>p.id===id)||!s||sessions.has(s.session)) throw Error('Unknown slot or reused session: '+id)
     sessions.add(s.session)
   }
-  const rows=plan.map(p=>evaluate(p,submissions[p.id],suite))
+  const rows=plan.map(p=>evaluate(p,submissions[p.id],suite,environment))
   const pass=r=>r.status==='graded'&&r.functional&&!r.regression
   const arms={}
   for(const arm of ['A','B','C']){

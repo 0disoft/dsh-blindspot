@@ -8,6 +8,7 @@ export const name = 'dsh-blindspot'
 export const inject = ['systemPrompt','commands','workingDirectory','tools']
 const ids=orderedRules().map(rule=>rule.id)
 export const Config=Schema.object({
+  extendedChecks:Schema.boolean().default(true).volatile(),
   autoHints:Schema.boolean().default(true).volatile(),
   language:Schema.union(['auto',...languages].map(id=>Schema.const(id))).default('auto').volatile(),
   rules:Schema.array(Schema.union(ids.map(id=>Schema.const(id)))).default(ids).volatile()
@@ -17,7 +18,7 @@ export const Config=Schema.object({
 export function apply(ctx,config=Config({})) {
   if(typeof ctx.effect!=='function')return
   ctx.effect(()=>mount(ctx,()=>({
-    autoHints:config.autoHints.get(),language:config.language.get(),rules:Array.from(config.rules.get())
+    extendedChecks:config.extendedChecks.get(),autoHints:config.autoHints.get(),language:config.language.get(),rules:Array.from(config.rules.get())
   })),name)
 }
 export default {name, inject, Config, apply}

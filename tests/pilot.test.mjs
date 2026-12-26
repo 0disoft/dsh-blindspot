@@ -137,3 +137,51 @@ test('full synthetic pilot reports paired results, missing tokens and observed h
   writeFileSync(path,'{}')
   assert.equal(summarize(dir).matched,89)
 })
+
+test('provider-specific batches retain failed costs and never promote incomplete runs',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'blindspot-116-'))
+  const prior=process.env.BLINDSPOT_BUDGET
+  t.after(()=>{
+    rmSync(root,{recursive:true,force:true})
+    if(prior==null)delete process.env.BLINDSPOT_BUDGET
+    else process.env.BLINDSPOT_BUDGET=prior
+  })
+  const options={host:'0.4.0-alpha.1',provider:'deepseek-account',reasoningEffort:'medium'}
+  const a=join(root,'account'),b=join(root,'commandcode')
+  const limit={...budget,calls:2}
+  process.env.BLINDSPOT_BUDGET=prepare(a,limit,options)
+  prepare(b,limit,{...options,provider:'commandcode'})
+  await run(a,'observe',observe)
+  await run(b,'observe',observe)
+  await assert.rejects(run(b,'live',observe,async()=>assert.fail()))
+  const send=async()=>({status:'timeout',inputTokens:20,outputTokens:8})
+  await assert.rejects(run(a,'live',observe,send),/unsuccessful/)
+  await assert.rejects(run(a,'live',observe,async()=>{throw Error('lost')}),/lost/)
+  const report=summarize(a,true)
+  const first=report.metrics[plan[0].arm],second=report.metrics[plan[1].arm]
+  assert.equal(first.totalTokens,28)
+  assert.equal(first.successRate,0)
+  assert.equal(first.incomplete,1)
+  assert.equal(second.totalTokens,null)
+  assert.equal(second.unknownUsage,1)
+  assert.equal(report.reservedMicros,2000)
+  assert.equal(report.releaseDecision,'hold')
+  assert.equal(report.environment.build,null)
+  const saved=readFileSync(join(a,'observations','01.json'))
+  writeFileSync(join(b,'observations','01.json'),saved)
+  assert.equal(summarize(b).matched,89)
+  assert.equal(summarize(b).routing.unverified,1)
+})
+
+test('stream metadata is observed, contradictory token totals are not cost evidence',async()=>{
+  const {forBatch}=await import('../eval/pilot/plan.mjs')
+  const run=forBatch({host:'0.4.0-alpha.1',provider:'deepseek-account',reasoningEffort:'medium'})
+  const ctx={llm:{async *stream(){
+    yield {type:'usage',source:{build:'4.1 Flash 1214'},usage:{inputTokens:4,outputTokens:5,totalTokens:4}}
+    yield {type:'finish',reason:{kind:'stop'}}
+  }}}
+  const result=await probe.request(ctx,plan[0],{session:'mock'},run)
+  assert.equal(result.observedBuild,'4.1 Flash 1214')
+  assert.equal(result.inputTokens,null)
+  assert.equal(result.outputTokens,null)
+})

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync,readFileSync,existsSync,readdirSync} from 'node:fs'
 import {resolve,join,relative,isAbsolute,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {trial,plan,rules,language} from './plan.mjs'
+import {forBatch,plan,rules,language} from './plan.mjs'
 import {fingerprint} from '../plan.mjs'
 import {writeExclusive} from '../../src/journal-store.mjs'
 import {render} from '../../src/render.mjs'
@@ -15,7 +15,8 @@ function validateBudget(budget){
   assert(budget.calls<=plan.length&&(!budget.calls||budget.perCallMicros>0),'A positive per-call reserve is required')
 }
 
-export function prepare(dir,budget){
+export function prepare(dir,budget,options){
+  const trial=forBatch(options)
   const root=fileURLToPath(new URL('../../',import.meta.url))
   const rel=relative(root,resolve(dir))
   assert(isAbsolute(rel)||rel.startsWith('..'+sep),'Use a new directory outside the repository')
@@ -31,12 +32,14 @@ export function prepare(dir,budget){
   write(join(dir,'manifest.json'),{...trial,budget})
   return fingerprint(JSON.stringify({dir:resolve(dir),...trial,budget}))
 }
-export function verify(dir){
+export function batch(dir){
   const {budget,...frozen}=read(join(dir,'manifest.json'))
+  const trial=forBatch(frozen.environment)
   assert.deepEqual(frozen,trial,'Batch manifest differs from this pilot')
   validateBudget(budget)
-  return budget
+  return {budget,trial}
 }
+export const verify=dir=>batch(dir).budget
 export function identify(text){
   if(text==='')return []
   const lines=text.trimEnd().split('\n').slice(2)
@@ -46,14 +49,17 @@ export function identify(text){
 }
 export async function run(dir,mode,observe,request){
   assert(['observe','live'].includes(mode))
-  const budget=verify(dir)
+  const {budget,trial}=batch(dir)
   const live=mode==='live'
   if(live){
+    assert.notEqual(trial.environment?.provider,'commandcode','Command Code is observation only')
     assert.equal(process.env.BLINDSPOT_BUDGET,fingerprint(JSON.stringify({dir:resolve(dir),...trial,budget})))
     assert(budget.calls>0&&budget.perCallMicros>0)
     const sessions=new Set()
     for(const p of plan){
       const r=read(join(dir,'observations',p.id+'.json'))
+      assert.deepEqual(r.environment,trial.environment)
+      assert(r.model===trial.settings.model&&r.dsh===trial.settings.dsh)
       assert(r.session&&!sessions.has(r.session)&&r.promptHash===p.promptHash&&r.observedHash===p.guidanceHash,
         'Run a complete matching offline observation before live calls')
       sessions.add(r.session)
@@ -69,11 +75,11 @@ export async function run(dir,mode,observe,request){
     assert.deepEqual(readdirSync(cwd).sort(),slot.arm==='B'?['AGENTS.md','prompt.txt']:['prompt.txt'])
     assert.equal(fingerprint(readFileSync(join(cwd,'prompt.txt'),'utf8')),slot.promptHash)
     if(slot.arm==='B')assert.equal(fingerprint(readFileSync(join(cwd,'AGENTS.md'),'utf8')),slot.guidanceHash)
-    const obs=await observe(slot,cwd)
-    const row={session:obs.session,model:trial.settings.model,dsh:trial.settings.dsh,
+    const obs=await observe(slot,cwd,trial)
+    const row={environment:trial.environment,session:obs.session,model:trial.settings.model,dsh:trial.settings.dsh,
       promptHash:slot.promptHash,ids:identify(obs.guidance),observedHash:fingerprint(obs.guidance)}
     if(!live){write(output,row);continue}
-    if(slot.arm!=='C')assert.equal(row.observedHash,slot.guidanceHash)
+    assert.equal(row.observedHash,slot.guidanceHash)
     const reserved=readdirSync(join(dir,'attempts')).length
     if(reserved>=budget.calls||(reserved+1)*budget.perCallMicros>budget.maxMicros)break
     write(attempt,row)

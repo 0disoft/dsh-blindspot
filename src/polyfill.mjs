@@ -1,10 +1,45 @@
+/** @import * as T from './contracts.js' */
+/** @import {AnyNode,Pattern} from 'acorn' */
 import {parse} from 'acorn'
 import {ancestor} from 'acorn-walk'
 
-/** @typedef {'missing-fallback'|'unverified'} Finding */
+/** @typedef {T.PolyfillFinding} Finding */
 const limit=65536
+const maxDetails=32
 
-/** @param {import('acorn').AnyNode} node */
+/** @returns {T.PolyfillReport} */
+export function emptyReport(){
+  return {state:'not-run',inputs:0,details:[],omitted:0}
+}
+
+/** @param {T.PolyfillReport} report @returns {Finding|undefined} */
+export function summary({state}){
+  if(state==='missing-fallback'||state==='unverified')return state
+}
+
+/** @param {T.PolyfillReport} report @param {'reply'|'write'} source */
+function collector(report,source){
+  const input=++report.inputs
+  if(report.state==='not-run')report.state='no-target'
+  /** @param {T.PolyfillDetail} item */
+  return item=>{
+    const direct=item.reason==='unguarded'
+    if(direct)report.state='missing-fallback'
+    else if(report.state!=='missing-fallback')report.state='unverified'
+    const detail={...item,input,source}
+    if(report.details.length<maxDetails)report.details.push(detail)
+    else{
+      report.omitted++
+      // Keep a location for the highest severity even after the cap.
+      if(direct){
+        const i=report.details.findIndex(d=>d.reason!=='unguarded')
+        if(i>=0)report.details[i]=detail
+      }
+    }
+  }
+}
+
+/** @param {AnyNode} node */
 function segmenter(node){
   if(node.type!=='MemberExpression')return false
   const {object,property,computed}=node
@@ -13,76 +48,192 @@ function segmenter(node){
       property.type==='Identifier'&&property.name==='Segmenter')
 }
 
-// A guard, aliased constructor or external shim is not proof of correct segmentation.
-/** @param {string} code @returns {Finding|undefined} */
-export function inspectSource(code){
-  if(code.length>limit)return 'unverified'
-  if(!code.includes('Segmenter'))return
-  try{
-    const ast=parse(code,{ecmaVersion:'latest',sourceType:'module'})
-    let direct=false,reference=false,uncertain=false
-    /** @type {WeakSet<import('acorn').Node>} */
-    const staticBindings=new WeakSet()
-    ancestor(ast,{
-      VariableDeclarator(node,_,parents){
-        if(node.id.type!=='Identifier'||node.id.name!=='Intl')return
-        const block=parents.findLast(p=>p.type==='StaticBlock')
-        if(block)staticBindings.add(block)
-        else uncertain=true
-      }
-    })
-    ancestor(ast,{
-      ImportDeclaration(){uncertain=true},
-      Function(node){
-        if(node.params.some(p=>p.type==='Identifier'&&p.name==='Intl'))uncertain=true
-      },
-      Identifier(node,_,parents){
-        const parent=parents.at(-2)
-        if(node.name==='Intl'&&(!parent||!segmenter(parent)))uncertain=true
-      },
-      MemberExpression(node,_,parents){
-        if(!segmenter(node))return
-        reference=true
-        if(parents.some(p=>staticBindings.has(p)))return
-        const parent=parents.at(-2)
-        if(parent?.type!=='NewExpression'||parent.callee!==node)uncertain=true
-        else if(parents.some(p=>['TryStatement','IfStatement','ConditionalExpression','LogicalExpression'].includes(p.type)))uncertain=true
-        else direct=true
-      }
-    })
-    if(direct&&!uncertain)return 'missing-fallback'
-    if(reference)return 'unverified'
-  }catch{return 'unverified'}
+/** @param {Pattern|null|undefined} p @returns {boolean} */
+function bindsIntl(p){
+  switch(p?.type){
+    case 'Identifier':return p.name==='Intl'
+    case 'AssignmentPattern':return bindsIntl(p.left)
+    case 'RestElement':return bindsIntl(p.argument)
+    case 'ArrayPattern':return p.elements.some(bindsIntl)
+    case 'ObjectPattern':return p.properties.some(k=>bindsIntl(k.type==='RestElement'?k.argument:k.value))
+    default:return false
+  }
 }
 
-/** @param {{type:string;text?:string}[]} blocks @returns {Finding|undefined} */
-export function inspectReply(blocks){
-  let text=''
-  for(const block of blocks){
-    if(block.type!=='text'||!block.text)continue
-    if(text.length+block.text.length>limit)return 'unverified'
-    text+=block.text
+/** @param {AnyNode} n */
+const fn=n=>n.type==='FunctionDeclaration'||n.type==='FunctionExpression'||n.type==='ArrowFunctionExpression'
+/** @param {AnyNode} n */
+const scope=n=>fn(n)||n.type==='BlockStatement'||n.type==='Program'||n.type==='ForStatement'||
+  n.type==='ForOfStatement'||n.type==='ForInStatement'||n.type==='SwitchStatement'
+
+/** @param {string} code @param {number} block @param {string} lang @param {ReturnType<typeof collector>} add */
+function scan(code,block,lang,add){
+  if(!code.includes('Segmenter'))return
+  /** @type {import('acorn').Program} */
+  let tree
+  try{
+    tree=parse(code,{ecmaVersion:'latest',sourceType:'module',locations:true})
+  }catch{
+    add({block,line:null,column:null,reason:/^(ts|tsx|typescript|jsx)$/.test(lang)?'unsupported-syntax':'parse-error'})
+    return
   }
-  if(!text.includes('Segmenter'))return
-  if(!/^ *(?:```|~~~)/m.test(text))return inspectSource(text)
-  let fence='',start=-1,js=false
-  /** @type {Finding|undefined} */
-  let result
-  for(const line of text.matchAll(/^ *([~`]{3,})([^\n]*)$/gm)){
-    const [,marker,info]=line
-    if(!/^(`+|~+)$/.test(marker))continue
-    if(!fence){
-      fence=marker
-      start=line.index+line[0].length
-      js=/^(?:js|javascript|mjs|cjs|jsx|ts|typescript|tsx)?$/i.test(info.trim().split(/\s/)[0])
-    }else if(marker.startsWith(fence)&&!info.trim()){
-      if(js){
-        const finding=inspectSource(text.slice(start,line.index))
-        if(finding==='missing-fallback')return finding
-        result??=finding
+  /** @type {WeakSet<import('acorn').Node>} */
+  const local=new WeakSet()
+  /** @type {WeakMap<AnyNode,number>} */
+  const initialized=new WeakMap()
+  /** @type {WeakSet<AnyNode>} */
+  const checks=new WeakSet()
+  let shim=false
+  /** @param {AnyNode[]} path @param {boolean} [hoisted] */
+  function enclosing(path,hoisted=false){
+    return path.slice(0,-1).reverse().find(n=>n.type==='StaticBlock'||(hoisted?fn(n):scope(n)))??tree
+  }
+  /** @param {AnyNode[]} path */
+  function initialize(path){
+    const owner=enclosing(path)
+    initialized.set(owner,Math.min(initialized.get(owner)??Infinity,path[path.length-1].end))
+  }
+  /** @param {AnyNode[]} path */
+  function condition(path){
+    for(let i=path.length-2;i>=0;i--){
+      const p=path[i]
+      if(fn(p))break
+      if((p.type==='IfStatement'||p.type==='ConditionalExpression')&&p.test===path[i+1]){
+        checks.add(p)
+        if(p.type==='IfStatement'&&!p.alternate){
+          const body=p.consequent.type==='BlockStatement'?p.consequent.body:[p.consequent]
+          const absent=p.test.type==='UnaryExpression'&&p.test.operator==='!'||
+            p.test.type==='BinaryExpression'&&p.test.right.type==='Literal'&&(
+              ['===','=='].includes(p.test.operator)&&p.test.right.value==='undefined'||
+              ['!==','!='].includes(p.test.operator)&&p.test.right.value==='function')
+          if(body.some(s=>s.type==='ReturnStatement'||s.type==='ThrowStatement'||
+            absent&&s.type==='ExpressionStatement'&&
+            (s.expression.type==='CallExpression'||s.expression.type==='AssignmentExpression'&&segmenter(s.expression.left))))
+            initialize(path.slice(0,i+1))
+        }
       }
-      fence=''
+      if(p.type==='LogicalExpression'&&p.left===path[i+1])checks.add(p)
     }
   }
-  return fence&&js?'unverified':result
+  const shimName=/polyfill|segmenter|shim|core-js/i
+  // Collect lexical declarations first, including bindings declared after a use.
+  ancestor(tree,{
+    ImportDeclaration(n){
+      if(n.specifiers.some(s=>s.local.name==='Intl'))local.add(tree)
+      if(!n.specifiers.length||shimName.test(String(n.source.value)))shim=true
+    },
+    BinaryExpression(n,_,path){
+      if(n.operator==='in'&&n.left.type==='Literal'&&n.left.value==='Segmenter'&&
+         n.right.type==='Identifier'&&n.right.name==='Intl')condition(path)
+    },
+    CallExpression(n,_,path){
+      const [target,key]=n.arguments
+      const c=n.callee
+      if(c.type==='Identifier'&&c.name==='require'&&target?.type==='Literal'&&
+         (shimName.test(String(target.value))||path.at(-2)?.type==='ExpressionStatement'))
+        initialize(path)
+      if(c.type==='MemberExpression'&&c.object.type==='Identifier'&&c.object.name==='Object'&&
+         c.property.type==='Identifier'&&c.property.name==='defineProperty'&&target?.type==='Identifier'&&
+         target.name==='Intl'&&key?.type==='Literal'&&key.value==='Segmenter')initialize(path)
+    },
+    ImportExpression(n,_,path){
+      if(n.source.type==='Literal'&&shimName.test(String(n.source.value)))initialize(path)
+    },
+    VariableDeclaration(n,_,path){
+      if(n.declarations.some(d=>bindsIntl(d.id)))local.add(enclosing(path,n.kind==='var'))
+    },
+    Function(n,_,path){
+      if(n.params.some(bindsIntl))local.add(n)
+      if(n.id?.name==='Intl')local.add(n.type==='FunctionDeclaration'?enclosing(path):n)
+    },
+    ClassDeclaration(n,_,path){if(n.id?.name==='Intl')local.add(enclosing(path))},
+    ClassExpression(n){if(n.id?.name==='Intl')local.add(n)},
+    CatchClause(n){if(bindsIntl(n.param))local.add(n)},
+    MemberExpression(n,_,path){
+      if(!segmenter(n))return
+      const parent=path.at(-2)
+      if(parent?.type==='NewExpression'&&parent.callee===n)return
+      if(parent?.type==='AssignmentExpression'&&parent.left===n)initialize(path.slice(0,-1))
+      condition(path)
+    }
+  })
+  ancestor(tree,{
+    MemberExpression(n,_,path){
+      if(!segmenter(n))return
+      const parent=path.at(-2)
+      const direct=parent?.type==='NewExpression'&&parent.callee===n
+      const pos=(direct?parent:n).loc?.start
+      /** @type {T.PolyfillReason} */
+      let reason='unguarded'
+      if(path.some(p=>local.has(p)))reason='local-binding'
+      else if(shim)reason='external-shim'
+      else if(!direct)reason='indirect'
+      else if(path.some(p=>(initialized.get(p)??Infinity)<=n.start))reason='initialization'
+      else if(path.some((p,i)=>p.type==='TryStatement'?!!p.handler&&p.block===path[i+1]:
+        checks.has(p)&&(p.type==='LogicalExpression'?p.right===path[i+1]:
+          (p.type==='IfStatement'||p.type==='ConditionalExpression')&&p.test!==path[i+1])))reason='guarded'
+      add({block,line:pos?.line??null,column:pos?pos.column+1:null,reason})
+    }
+  })
+}
+
+/** @param {string} code @param {T.PolyfillReport} report */
+export function checkWrite(code,report){
+  const add=collector(report,'write')
+  if(code.length>limit)return add({block:1,reason:'input-limit',line:null,column:null})
+  try{scan(code,1,'js',add)}catch{add({block:1,reason:'analysis-error',line:null,column:null})}
+}
+
+/** @param {{type:string;text?:string}[]} blocks @param {T.PolyfillReport} report */
+export function checkReply(blocks,report){
+  const add=collector(report,'reply')
+  let text=''
+  for(const part of blocks){
+    if(part.type!=='text'||!part.text)continue
+    if(text.length+part.text.length>limit)return add({block:0,reason:'input-limit',line:null,column:null})
+    text+=part.text
+  }
+  if(!text.includes('Segmenter'))return
+  let fence='',start=0,block=0,lang='',js=false
+  try{
+    for(const line of text.matchAll(/^[ \t]*(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/gm)){
+      const [,marker,info]=line
+      if(!fence){
+        fence=marker
+        start=line.index+line[0].length
+        block++
+        lang=info.trim().toLowerCase().split(/\s/)[0]
+        js=/^(?:js|javascript|mjs|cjs|jsx|ts|typescript|tsx)?$/.test(lang)
+      }else if(marker.startsWith(fence)&&!info.trim()){
+        if(js)scan(text.slice(start,line.index),block,lang,add)
+        fence=''
+      }
+    }
+    if(!block)scan(text,1,'js',add)
+    if(fence&&js)add({block,reason:'incomplete-block',line:null,column:null})
+  }catch{add({block,reason:'analysis-error',line:null,column:null})}
+}
+
+/** @param {string} code */
+export function inspectSource(code){
+  const report=emptyReport()
+  checkWrite(code,report)
+  return summary(report)
+}
+
+/** @param {{type:string;text?:string}[]} blocks */
+export function inspectReply(blocks){
+  const report=emptyReport()
+  checkReply(blocks,report)
+  return summary(report)
+}
+
+/** @param {T.PolyfillReport} replies @param {T.PolyfillReport} file @returns {T.PolyfillReport} */
+export function combineReports(replies,file){
+  const states=[replies.state,file.state]
+  const details=[...replies.details,...file.details]
+  if(details.length>maxDetails)details.sort((a,b)=>Number(b.reason==='unguarded')-Number(a.reason==='unguarded'))
+  return {state:states.includes('missing-fallback')?'missing-fallback':states.includes('unverified')?'unverified':'no-target',
+    inputs:replies.inputs+file.inputs,method:file.method,details:details.slice(0,maxDetails),
+    omitted:replies.omitted+file.omitted+Math.max(0,details.length-maxDetails)}
 }

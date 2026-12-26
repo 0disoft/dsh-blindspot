@@ -161,6 +161,8 @@ function decide(groups,catalog,locale,excludedIds) {
   /** @type {Readonly<Partial<Record<string,Messages[keyof Messages]>>>} */
   const t=translate(locale)
   /** @type {Rule[]} */
+  const candidates=[]
+  /** @type {Rule[]} */
   const selected=[]
   const excluded=[]
   for(const rule of orderedRules(catalog)){
@@ -174,18 +176,28 @@ function decide(groups,catalog,locale,excludedIds) {
     if(!relevant) continue
     if(excludedIds?.has(rule.id)) reason='session'
     if(!reason){
-      if(selected.some(r=>r.instruction===rule.instruction||r.id===rule.id)) reason='duplicate'
-      else if(selected.some(r=>r.conflicts?.includes(rule.id)||rule.conflicts?.includes(r.id))) reason='conflict'
-      else if(selected.length>=2) reason='limit'
+      if(candidates.some(r=>r.instruction===rule.instruction||r.id===rule.id)) reason='duplicate'
+      else if(candidates.some(r=>r.conflicts?.includes(rule.id)||rule.conflicts?.includes(r.id))) reason='conflict'
+    }
+    // Only prompt rendering spends the two-rule and character budgets.
+    if(!reason){
+      candidates.push(rule)
+      if(selected.length>=2) reason='limit'
       else if([...render([...selected,rule],locale)].length>MAX_CHARS) reason='length'
     }
     if(reason) excluded.push({id:rule.id,reason,detail:t[reason==='preview'?'previewOnly':reason]??reason})
     else selected.push(rule)
   }
-  return {selected,excluded}
+  return {selected,excluded,candidates}
+}
+
+/** @param {string} task @param {ReadonlySet<string>} [excludedIds] */
+export function planRequest(task,catalog=core,locale='ko',excludedIds) {
+  return decide(contexts(task),catalog,locale,excludedIds)
 }
 
 /** @param {string} task @param {ReadonlySet<string>} [excludedIds] */
 export function planTask(task,catalog=core,locale='ko',excludedIds) {
-  return decide(contexts(task),catalog,locale,excludedIds)
+  const {selected,excluded}=planRequest(task,catalog,locale,excludedIds)
+  return {selected,excluded}
 }

@@ -102,6 +102,12 @@ module.exports = {
           a.session.append('turn/end',{turn:2,reason:{kind:'completed'}})
           const measured=JSON.parse(await run('cost finish'))
           assert.equal(measured.tokens,30)
+          if(current){
+            assert.equal(measured.environment.provider,target.provider)
+            assert.equal(measured.environment.model,target.model)
+            assert.equal(measured.environment.build,null)
+            assert.equal(measured.valid,false)
+          }
           assert.equal(measured.success,false)
           assert.match(await run('parallel 2'),/parallel 2/)
           assert.match(await run('parallel 1'),/parallel 1/)
@@ -196,8 +202,40 @@ module.exports = {
             turn:1,step:1,message:{id:crypto.randomUUID(),role:'assistant',source:selection,
               content:[{type:'text',text:'~~~js\nconst split = new Intl.Segmenter()\n~~~'}]}
           }})
+          const connection=ctx.get('connection')
+          if(connection){
+            const handler=connection.createSharedFetchHandler('/api')
+            const query=async sessionId=>{
+              const method='blindspot/diagnostics'
+              const request=new Request('http://localhost/api/'+method,{method:'POST',
+                headers:{'content-type':'application/json'},
+                body:JSON.stringify({type:'client-request',method,rpcId:crypto.randomUUID(),payload:{args:{sessionId}}})})
+              const res=await handler.fetch(request,connection.browserPeer)
+              assert.equal(res.status,200)
+              return (await res.json()).result.value.report
+            }
+            assert.equal((await query(review.session.id)).state,'missing-fallback')
+            assert.equal(await query((await create()).session.id),null)
+          }
+          fs.writeFileSync(path.join(process.env.DSH_HOME,'panel.txt'),connection?'passed':'no-connection')
           const diagnostics=await ctx.commands.execute(review,'/blindspot results',[],new AbortController().signal)
           assert.equal(JSON.parse(diagnostics.result.text).polyfill,'missing-fallback')
+          assert.deepEqual(JSON.parse(diagnostics.result.text).polyfillReport,{
+            state:'missing-fallback',inputs:1,omitted:0,
+            details:[{source:'reply',input:1,block:1,line:1,column:15,reason:'unguarded'}]
+          })
+          const mixedReview=await create()
+          mixedReview.ctx.emit('agent/inbox/claimed',{agent:mixedReview,turn:2,message:{
+            source:{kind:'user'},content:[{type:'text',text:'Scan and delete files. Update two tables in SQLite. Truncate a Unicode filename.'}]}})
+          const mixedHints=(await assemble(mixedReview))[0]
+          assert.equal(mixedHints.split('\n- ').length-1,2)
+          assert(!mixedHints.includes('Intl.Segmenter'))
+          mixedReview.ctx.emit('session/event',mixedReview.session,{type:'assistant/message',seq:2,data:{
+            turn:2,step:1,message:{id:crypto.randomUUID(),role:'assistant',source:selection,
+              content:[{type:'text',text:'new Intl.Segmenter()'}]}
+          }})
+          const mixedResult=await ctx.commands.execute(mixedReview,'/blindspot results',[],new AbortController().signal)
+          assert.equal(JSON.parse(mixedResult.result.text).polyfill,'missing-fallback')
           const check=await create()
           await enable(check,'verify',' trim.js')
           const trim=async input=>(await ctx.commands.execute(check,'/blindspot '+input,[],new AbortController().signal)).result.text
@@ -225,6 +263,14 @@ module.exports = {
           assert.match(shortened[0],/GB9c.*क्ष/u)
           assert.doesNotMatch(shortened[0],/Test Unicode slicing/)
           assert(JSON.parse(await trim('results')).trim.omittedBytes>0)
+          const edited=await ctx.tools.execute({agent:check,signal:AbortSignal.timeout(10000),calls:[
+            {type:'tool-call',name:'edit',id:crypto.randomUUID(),arguments:JSON.stringify({
+              file_path:filename,old_string:'[...value]',new_string:'new Intl.Segmenter().segment(value)'})}
+          ]})
+          assert.equal(edited.results[0].result.isError,false,JSON.stringify(edited.results[0].result.error))
+          const editedReport=JSON.parse(await trim('results')).polyfillReport
+          assert.equal(editedReport.state,'missing-fallback')
+          assert.equal(editedReport.details[0].source,'edit')
           fs.appendFileSync(filename,'\n')
           assert.deepEqual(await assemble(check),initialText)
           const server=await create()
@@ -288,6 +334,7 @@ module.exports = {
             assert.equal(row.reason,i<2?'partial':'verified-bundle',JSON.stringify(row))
             if(i<2)assert.doesNotMatch(await group('patch'),/@@/)
           }
+          assert.equal(JSON.parse(await group('results')).persist.outcome,'failed')
           const combinedPatch=await group('patch')
           for(const [name,content] of members){
             assert(combinedPatch.includes('+++ b/'+name))

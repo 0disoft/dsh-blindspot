@@ -162,7 +162,15 @@ interface Events {
   'tools/result': [Exec,Result]
 }
 export interface Command {agent:Agent;rawInput?:string}
+export interface PanelHost {
+  sessions:{get(id:string):{id:string}|undefined}
+  connection:{fetch:{register(route:{
+    path:string;methods:string[];requestBody:'buffered';fetch(request:Request):Promise<Response>
+  }):unknown}}
+}
 export interface Host {
+  version?:string
+  inject?(services:string[],setup:(scope:PanelHost)=>void):{dispose():void}
   workingDirectory:{get(session:object):string|undefined;host(session:object):unknown}
   on<K extends keyof Events>(event:K,handler:(...args:Events[K])=>unknown):()=>void
   effect(start:()=>()=>void,name:string):void
@@ -174,4 +182,22 @@ export interface Host {
     getSectionOrder(name:string):number
     section(section:{name:string;interpolate:boolean;order:number;text(context:{agent:Agent;modelSelection?:Model}):string}):()=>void
   }
+}
+
+export type PolyfillFinding = 'missing-fallback'|'unverified'
+export type PolyfillReason = 'unguarded'|'guarded'|'local-binding'|'external-shim'|'initialization'|
+  'indirect'|'parse-error'|'unsupported-syntax'|'input-limit'|'incomplete-block'|'analysis-error'
+export interface PolyfillDetail {
+  reason:PolyfillReason
+  block:number
+  line:number|null
+  column:number|null
+}
+export type PersistReport=ReturnType<typeof import('./flow.mjs').persistDiagnostic>
+export interface PolyfillReport {
+  method?:'full'|'reused'
+  state:'not-run'|'no-target'|PolyfillFinding
+  inputs:number
+  details:(PolyfillDetail & {source:'reply'|'write'|'edit';input:number;member?:number})[]
+  omitted:number
 }

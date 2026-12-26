@@ -120,7 +120,7 @@ function enable(f,a,mode='verify',name='label.js'){
   assert(info.includes('/blindspot approve '),info)
   return f.run(a,info.split('/blindspot ').at(-1))
 }
-function fixture(config=plugin.Config({autoHints:false})) {
+function fixture(config=plugin.Config({autoHints:false}),extensions={}) {
   const events=new Map(), commands=new Map(), sections=new Map()
   function install(map,key,value) {
     assert(!map.has(key))
@@ -130,6 +130,7 @@ function fixture(config=plugin.Config({autoHints:false})) {
   let unload
   const ctx={
     workingDirectory:{get:()=>process.cwd(),host:()=>undefined},
+    ...extensions,
     effect(start){unload=start()},
     on:(name,callback)=>install(events,name,callback),
     commands:{register:def=>install(commands,def.name,def)},
@@ -367,5 +368,108 @@ test('automatic polyfill report is isolated by request, session and user control
   assert.equal(result(a),null)
   assert.equal(warn.mock.callCount(),1)
   assert(!warn.mock.calls[0].arguments.join('').includes('privateName'))
+  f.unload()
+})
+
+test('an omitted reminder still triggers review only for its own session, model and turn',t=>{
+  t.mock.method(console,'warn',()=>{})
+  const f=fixture(plugin.Config({})),a=agent()
+  const mixed='Scan and delete files. Update two tables in SQLite. Truncate a Unicode filename.'
+  const claim=turn=>f.emit('inbox/claimed',{agent:a,turn,message:{source:{kind:'user'},content:[{type:'text',text:mixed}]}})
+  const event=(turn,host=a.session)=>f.events.get('session/event')(host,{type:'assistant/message',
+    data:{turn,message:{content:[{type:'text',text:'new Intl.Segmenter()'}]}}})
+  const result=()=>JSON.parse(f.run(a,'results')).polyfill
+  claim(1)
+  assert.equal(f.render(a).split('\n- ').length-1,2)
+  assert(!f.render(a).includes('Intl.Segmenter'))
+  assert.match(f.run(a,'preview'),/text \[limit\]/)
+  event(1)
+  assert.equal(result(),'missing-fallback')
+  claim(2)
+  event(1)
+  assert.equal(result(),null)
+  a.model.current=()=>other
+  event(2)
+  a.model.current=()=>flash
+  event(2)
+  assert.equal(result(),null)
+  const old=a.session
+  a.session={}
+  claim(3)
+  event(3,old)
+  assert.equal(result(),null)
+  f.run(a,'hint exclude text')
+  claim(4)
+  event(4)
+  assert.equal(result(),null)
+  f.unload()
+})
+
+test('the owner route only reads the exact live session without exposing inputs',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  let route,disposed=false
+  const a=agent(),b=agent()
+  const live=new Map([['A',a.session],['B',b.session]])
+  a.session.id='A'
+  b.session.id='B'
+  const f=fixture(plugin.Config({}),{
+    inject(services,start){
+      assert.deepEqual(services,['connection','sessions'])
+      start({sessions:live,connection:{fetch:{register(r){route=r}}}})
+      return {dispose(){disposed=true}}
+    }
+  })
+  const query=async sessionId=>{
+    const method='blindspot/diagnostics'
+    assert.equal(route.path,'/api/'+method)
+    const res=await route.fetch(new Request('http://localhost'+route.path,{method:'POST',
+      body:JSON.stringify({type:'client-request',method,rpcId:'1',payload:{args:{sessionId}}})}))
+    if(res.status!==200)return res.status
+    assert.equal(res.headers.get('cache-control'),'no-store')
+    const {result}=await res.json()
+    assert.equal(result.value.sessionId,sessionId)
+    assert.ok(!JSON.stringify(result).includes('privateName'))
+    return result.value.report
+  }
+  f.claim(a,'Truncate a Unicode filename')
+  f.events.get('session/event')(a.session,{type:'assistant/message',data:{message:{
+    content:[{type:'text',text:'const privateName = new Intl.Segmenter()'}]}}})
+  assert.equal((await query('A')).state,'missing-fallback')
+  assert.equal(await query('B'),null)
+  assert.equal(await query('unknown'),null)
+  assert.equal(await query({}),400)
+  live.set('A',{id:'A'})
+  assert.equal(await query('A'),null)
+  live.set('A',a.session)
+  f.claim(a,'unrelated')
+  assert.equal(await query('A'),null)
+  f.unload()
+  assert.ok(disposed)
+})
+
+test('a new agent claiming a non-text turn on the same session clears the previous review',t=>{
+  t.mock.method(console,'warn',()=>{})
+  const f=fixture(plugin.Config({})),a=agent(),b=agent()
+  b.session=a.session
+  f.claim(a,'Truncate a Unicode filename')
+  const event=()=>f.events.get('session/event')(a.session,{type:'assistant/message',data:{
+    message:{content:[{type:'text',text:'new Intl.Segmenter()'}]}}})
+  event()
+  assert.equal(JSON.parse(f.run(a,'results')).polyfill,'missing-fallback')
+  f.claim(b,'read the README')
+  event()
+  for(const owner of [a,b])assert.equal(JSON.parse(f.run(owner,'results')).polyfillReport.state,'not-run')
+})
+
+test('a host rejecting optional panel injection keeps commands and rejects foreign reply sources',t=>{
+  t.mock.method(console,'warn',()=>{})
+  const f=fixture(plugin.Config({}),{inject(){throw Error('unavailable')}}),a=agent()
+  f.claim(a,'Truncate a Unicode filename')
+  const send=source=>f.events.get('session/event')(a.session,{type:'assistant/message',data:{
+    message:{source,content:[{type:'text',text:'new Intl.Segmenter()'}]}}})
+  send({...flash,provider:'unrelated'})
+  assert.equal(JSON.parse(f.run(a,'results')).polyfillReport.state,'not-run')
+  send(flash)
+  assert.equal(JSON.parse(f.run(a,'results')).polyfill,'missing-fallback')
   f.unload()
 })

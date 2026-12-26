@@ -1,4 +1,4 @@
-# Blindspot · v1.11.2
+# Blindspot · v1.16.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -6,7 +6,17 @@ Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작�
 
 `text`는 검색 결과를 강조하거나 이름 길이를 제한할 때 문자 경계와 접미사가 유지되는지 확인하도록 안내합니다. 눈에 보이는 글자 수를 제한할 때는 `Intl.Segmenter`가 있는 환경과 없는 환경에서 복합 이모지와 `क्ष` 같은 인도계 문자 결합(유니코드 GB9c)을 테스트하세요. 미지원 환경에서는 글자 경계를 보존하는 폴리필을 사용하세요. 선택적 코드 포인트 검증은 이 경계까지 확인하지 않습니다.
 
-`text` 규칙이 선택되면 JavaScript 답변과 승인된 JS 파일 전체 쓰기를 자동으로 분석합니다. 코드를 실행하지 않습니다. 현재 요청의 경고는 `/blindspot status`에서 확인하세요. `/blindspot results`의 `polyfill` 값은 `new Intl.Segmenter()`의 대체 구현 누락이 의심되면 `missing-fallback`, 판단이 어려우면 `unverified`, 진단이 없으면 `null`입니다. 검사 한도는 입력당 UTF-16 코드 단위 65,536개입니다. 실제 동작은 API를 끈 상태에서 별도로 테스트하세요.
+1.12부터 지침 2개·256자 제한은 프롬프트에만 적용됩니다. 한도 때문에 `text` 지침이 빠져도 관련 폴리필 검사는 계속됩니다. 규칙을 끄면 검사도 꺼집니다.
+
+`text` 규칙이 적용되면 JavaScript 답변과 승인된 JS 파일 전체 쓰기를 자동으로 분석합니다. 코드를 실행하지 않습니다. 현재 요청의 경고는 `/blindspot status`에서 확인하세요. `/blindspot results`의 `polyfill` 값은 `new Intl.Segmenter()`의 대체 구현 누락이 의심되면 `missing-fallback`, 판단이 어려우면 `unverified`, 진단이 없으면 `null`입니다. 검사 한도는 입력당 UTF-16 코드 단위 65,536개입니다. 실제 동작은 API를 끈 상태에서 별도로 테스트하세요.
+
+1.13부터 `polyfillReport.state`로 미실행(`not-run`)과 대상 없음(`no-target`)을 구분합니다. `details`에 원문 없이 사유, 입력 출처, 1부터 시작하는 블록·행·열을 최대 32건 기록하고 초과 건수는 `omitted`에 표시합니다. 파싱 실패, 미지원 TS/JSX, 용량 초과, 외부 폴리필 가능성은 판정을 보류합니다.
+
+확장 진단은 승인된 단일 편집이 성공하고 해시가 일치할 때만 최종 JS 파일을 검사합니다. 승인된 세 파일의 저장 흐름은 `persist` 참조 모형으로 거부·예외·재시도를 점검합니다. 프로젝트 코드를 실행하거나 패치를 선택하지 않습니다. `extendedChecks`를 끄면 기존 검사만 유지됩니다.
+
+공식 계정과 Command Code의 비용 기록을 분리합니다. 호스트·빌드·추론 강도·사용량이 불명확하면 고정 정책을 유지합니다. 오프라인 지침 선택 결과로 코드 품질이나 토큰 절감 효과를 판단할 수 없습니다.
+
+세션 패널에서 명령어 없이 대체 구현 진단 근거와 다음 조치를 확인할 수 있습니다. 현재 세션을 식별할 수 없는 호스트에서는 `/blindspot results`를 사용하세요.
 
 `persist`는 로컬 저장 실패 후 성공 표시나 잔액 변경이 남는지 점검합니다.
 
@@ -14,7 +24,9 @@ Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작�
 
 ## 설치
 
-**npm · 1.11.2**  ·  **자동 지침 및 설정 화면**
+**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **자동 지침 및 설정 화면**
+
+1.16.0을 사용하려면 아래 로컬 압축 파일을 설치하세요. npm 명령은 새 진단 기능이 없는 1.11.2를 설치합니다.
 
 1.11.2부터 시작할 때 필요한 DSH 기능을 확인합니다. 하네스 업데이트 후에도 해당 API가 호환되면 계속 사용할 수 있습니다.
 
@@ -29,7 +41,7 @@ dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,7 +54,7 @@ DSH를 재시작하면 모든 모델에서 지침이 자동으로 적용됩니�
 /blindspot preview PostgreSQL의 두 테이블에 주문과 결제를 함께 저장해
 ```
 
-현재 세션에서 잠시 끄려면 `/blindspot off`, 프로필 설정으로 돌아가려면 `/blindspot auto`를 사용하세요. 파일 검증과 교정안 제시에는 별도 승인이 필요합니다. 모델이나 제공자를 바꾸면 파일 승인이 해제됩니다. 비용 실험만 DeepSeek Flash 1214 전용입니다.
+현재 세션에서 잠시 끄려면 `/blindspot off`, 프로필 설정으로 돌아가려면 `/blindspot auto`를 사용하세요. 파일 검증과 교정안 제시에는 별도 승인이 필요합니다. 모델이나 제공자를 바꾸면 파일 승인이 해제됩니다. 비용 자동 최적화 대상 · DeepSeek Flash 1214.
 
 `/blindspot on`은 권한을 부여하지 않습니다. 아래 두 모드 중 하나를 선택하고 파일 경로를 확인하세요. 신뢰하는 파일에서 `limit`이 유니코드 코드 포인트 수일 때만 60초 안에 표시된 `/blindspot approve <코드>`를 실행하세요.
 
@@ -73,7 +85,7 @@ export function truncateLabel(value, limit) { return value.slice(0, limit); }
 
 ## 세션별 규칙 설정
 
-구형 `exclude`, `include`, `reset` 앞에 `hint`를 붙이세요. 이 명령은 지침만 제어하며 승인한 검사에는 영향을 주지 않습니다.
+구형 `exclude`, `include`, `reset` 앞에 `hint`를 붙이세요. 규칙을 끄면 해당 지침과 연동 진단이 중단됩니다. 승인한 파일 검증과 패치 미리보기는 별도로 유지됩니다.
 
 `/blindspot hint exclude atomic`으로 중복 규칙을 끄고 `/blindspot hint include atomic`으로 복구하세요. `/blindspot status`에서 ID를 확인할 수 있습니다. `/blindspot hint reset`은 제외 목록만 비우고, `/blindspot off`는 목록을 비우면서 플러그인을 끕니다.
 
@@ -92,7 +104,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

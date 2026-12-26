@@ -1,4 +1,4 @@
-# Blindspot · v1.11.2
+# Blindspot · v1.16.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -6,7 +6,17 @@ Blindspot ajoute automatiquement des rappels dans DeepSeek Harness pour tous les
 
 `text` invite à vérifier les limites du surlignage des résultats et les suffixes des noms de longueur limitée. Testez les émojis composés et les consonnes conjointes comme `क्ष` (Unicode GB9c) avec et sans `Intl.Segmenter`. Utilisez un polyfill pour les graphèmes si nécessaire. Le contrôle des points de code ne vérifie pas ces limites.
 
+Depuis la version 1.12, les limites de deux rappels et de 256 caractères concernent uniquement le message du modèle. Le contrôle `text` reste actif si le rappel manque de place. Désactiver la règle désactive aussi le contrôle.
+
 Pour `text`, les réponses JavaScript et les écritures complètes JS autorisées sont analysées automatiquement sans exécution. Consultez `/blindspot status` ou `polyfill` dans `/blindspot results`. `missing-fallback` indique un repli apparemment absent, `unverified` une incertitude et `null` aucun diagnostic. Limite de 65 536 unités UTF-16 par entrée. Testez sans API.
+
+Depuis 1.13, `polyfillReport.state` distingue `not-run` de `no-target`. `details` conserve 32 motifs au plus avec origine, bloc, ligne et colonne à partir de 1, sans texte source. `omitted` compte les autres. Erreurs d’analyse, TS/JSX non pris en charge, dépassement de taille et éventuels polyfills externes restent non vérifiés.
+
+Le diagnostic étendu vérifie le JS final après une modification unitaire autorisée et réussie si les empreintes concordent. Pour trois fichiers autorisés, `persist` simule refus, exceptions et nouvelles tentatives sans exécuter le code du projet ni choisir de correctif. Désactivez `extendedChecks` pour garder les contrôles initiaux.
+
+Les mesures du compte officiel et de Command Code sont séparées. Sans version de l’hôte, build, effort de raisonnement ou consommation, la politique reste fixe. La sélection hors ligne ne mesure ni la qualité du code ni les économies de jetons.
+
+Ouvrez le panneau de session pour consulter les indices et la suite sans commande. Si l’hôte ne reconnaît pas la session active, utilisez `/blindspot results`.
 
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
 
@@ -14,7 +24,9 @@ L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs 
 
 ## Installation
 
-**npm · 1.11.2**  ·  **Rappels automatiques et paramètres**
+**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **Rappels automatiques et paramètres**
+
+Utilisez l’archive locale pour installer 1.16.0. La commande npm installe 1.11.2 sans les nouveaux diagnostics.
 
 Depuis la version 1.11.2, Blindspot vérifie les API de DSH au démarrage. Les versions plus récentes de DSH peuvent le charger si ces API restent compatibles.
 
@@ -29,7 +41,7 @@ Pour une installation hors ligne, conservez l’archive dans un dossier permanen
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.2.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -42,7 +54,7 @@ Redémarrez DSH. Les rappels sont actifs par défaut pour tous les modèles. Dan
 /blindspot preview Enregistre les commandes et les paiements dans deux tables PostgreSQL
 ```
 
-Utilisez `/blindspot off` pour suspendre les rappels et `/blindspot auto` pour rétablir les paramètres du profil. La vérification des fichiers et les propositions de correctifs nécessitent une autorisation distincte, révoquée lors du changement de modèle ou de fournisseur. Seule l’expérience de coût reste réservée à DeepSeek Flash 1214.
+Utilisez `/blindspot off` pour suspendre les rappels et `/blindspot auto` pour rétablir les paramètres du profil. La vérification des fichiers et les propositions de correctifs nécessitent une autorisation distincte, révoquée lors du changement de modèle ou de fournisseur. Optimisation automatique du coût uniquement · DeepSeek Flash 1214.
 
 `/blindspot on` ne donne plus accès. Choisissez un mode et vérifiez le chemin. Si le fichier est fiable et que la limite compte des points de code Unicode, lancez la commande `/blindspot approve <code>` affichée sous 60 secondes.
 
@@ -73,7 +85,7 @@ export function truncateLabel(value, limit) { return value.slice(0, limit); }
 
 ## Règles de session
 
-Ajoutez `hint` devant `exclude`, `include` et `reset`. Seuls les rappels sont concernés, les contrôles autorisés restent actifs.
+Ajoutez `hint` devant `exclude`, `include` et `reset`. Désactiver une règle coupe ses rappels et diagnostics. La vérification et l’aperçu des correctifs autorisés restent disponibles.
 
 Utilisez `/blindspot hint exclude atomic` pour écarter une règle en double et `/blindspot hint include atomic` pour la rétablir. Consultez les identifiants avec `/blindspot status`. Lancez `/blindspot hint reset` ou désactivez le module pour effacer les exclusions.
 
@@ -92,7 +104,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.11.1.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

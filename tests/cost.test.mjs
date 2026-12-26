@@ -9,7 +9,8 @@ import {tokens,assess,createCost} from '../src/cost.mjs'
 import {corrected,original,digest} from '../src/verify.mjs'
 import {mount} from '../src/host/dsh.mjs'
 
-const model={provider:'deepseek-account',model:'deepseek-flash'}
+const official={provider:'deepseek-account',model:'deepseek-flash',build:'4.1 Flash 1214',reasoningEffort:'medium'}
+const model=official
 const prompt='Truncate Unicode string with truncateLabel in label.js.'
 const sample=(arm,tokens,success=true)=>({arm,key:'same',tokens,success,valid:true,critical:false})
 const pairs=(n,price=85)=>Array.from({length:n},()=>[sample('fixed',100),sample('trial',price)]).flat()
@@ -43,11 +44,11 @@ test('matched 15% threshold, failure costs, completion and critical regression g
   assert.equal(report(pairs(3).map(row=>({...row,success:false}))).policy,'fixed')
 })
 
-function setup(t){
+function setup(t,model=official,version='0.4.0-alpha.1'){
   const root=mkdtempSync(join(tmpdir(),'blindspot-cost-')),file=join(root,'label.js')
   const events=new Map(),agent={session:{},model:{current:()=>model}}
   let command,section,seq=0,turn=0
-  const close=mount({workingDirectory:{get:()=>root,host:()=>undefined},
+  const close=mount({get version(){if(version==='unavailable')throw Error('unavailable');return version},workingDirectory:{get:()=>root,host:()=>undefined},
     commands:{register(c){command=c.handler;return ()=>{}}},
     systemPrompt:{getSectionOrder:()=>0,section:s=>{section=s;return ()=>{}}},
     on:(name,handler)=>{events.set(name,handler);return ()=>events.delete(name)}
@@ -230,7 +231,7 @@ test('prior and other-session stops never count as this task’s new regression'
   const file=join(root,'label.js')
   writeFileSync(file,corrected)
   const monitor=createMonitor((_,modified)=>modified?['slice-0']:[])
-  const cost=createCost()
+  const cost=createCost('0.4.0-alpha.1')
   const session={scope:{id:'local',identity:'project',file},config:{maxAttempts:1,transforms:[spread]},
     mode:'repair',records:[],reuse:'on',attribution:'on',hints:{stats:{omittedBytes:0,mode:'observe'}}}
   session.guard=monitor(session)
@@ -263,4 +264,37 @@ test('prior and other-session stops never count as this task’s new regression'
   assert.equal(ok.critical,false)
   assert.equal(ok.success,true)
   assert.equal(ok.tokens,11)
+})
+
+test('unknown execution metadata cannot promote a policy, and provider rows are isolated',async t=>{
+  for(const [selection,host] of [[{...model,build:undefined}],[{...model,reasoningEffort:undefined}],[model,null],[model,'unavailable']]){
+    const h=setup(t,selection,host)
+    const row=await h.job('fixed',100)
+    assert.equal(row.valid,false)
+    assert.equal(row.reason,'unverified-environment')
+    assert.equal(row.tokens,100)
+    assert.equal((await h.job('trial',80)).arm,'fixed')
+  }
+  const cc={...model,provider:'commandcode',model:'deepseek/deepseek-v4.1-flash'}
+  const h=setup(t,cc)
+  const row=await h.job('fixed',100)
+  assert.equal(row.environment.provider,'commandcode')
+  assert.equal(row.environment.host,'0.4.0-alpha.1')
+  assert.equal(row.environment.language,'en')
+  assert.equal(row.environment.build,cc.build)
+  assert.equal(row.environment.reasoningEffort,'medium')
+  assert.equal((await h.job('trial',70)).arm,'fixed')
+  const {providers}=h.report()
+  assert.equal(providers.commandcode.total,170)
+  assert.equal(providers['deepseek-account'].tasks,0)
+})
+
+test('a conflicting explicit effort cannot be hidden by adapter defaults',t=>{
+  const h=setup(t)
+  h.start('fixed')
+  h.emit('request/header',{header:{config:{...model,reasoningEffort:'high'},adapterDefaults:{reasoningEffort:'medium'}}})
+  h.message(100)
+  h.end()
+  assert.equal(h.finish().reason,'model')
+  assert.equal(h.report().evidence.policy,'fixed')
 })
