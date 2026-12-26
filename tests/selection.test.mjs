@@ -3,7 +3,7 @@ import {translate} from '../src/i18n.mjs'
 import assert from 'node:assert/strict'
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../bench/scenarios.json' with {type:'json'}
-import {MAX_CHARS,planTask} from '../src/select.mjs'
+import {MAX_CHARS,detectSignals,planTask,planRequest} from '../src/select.mjs'
 import {render} from '../src/render.mjs'
 
 const ids=t=>planTask(t).selected.map(r=>r.id)
@@ -44,6 +44,23 @@ test('only matching backtick runs close quoted code',()=>{
     assert.deepEqual(ids('Translate '+code+'. Update two tables in SQLite.'),['atomic'],code)
   }
   assert.deepEqual(ids('Scan `a` and delete `b`'),['missing'])
+})
+
+test('tilde examples cannot consume a reminder or trigger a diagnostic',()=>{
+  const task='Update two tables in SQLite. Reclaim the worker job.'
+  for(const code of [
+    '~~~js\n// Scan and delete files\n~~~',
+    '  ~~~~js\r\n~~~\r\nScan and delete files\r\n  ~~~~~  ',
+    '~~~js\n```\nScan and delete files\n```\n~~~',
+    '```js\n~~~\nScan and delete files\n```',
+    '~~~js\nTruncate a Unicode filename.\n~~~'
+  ]){
+    assert.deepEqual(detectSignals(code),[])
+    assert.deepEqual(planRequest(code+'\n'+task),planRequest(task))
+    assert.deepEqual(ids(code+'\n'+task),['atomic','stale'])
+  }
+  assert.deepEqual(ids(task+'\n~~~js\nScan and delete files'),['atomic','stale'])
+  assert.deepEqual(ids('Keep ~~~ inline. Scan and delete files.'),['missing'])
 })
 
 const intents={

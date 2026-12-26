@@ -24,10 +24,32 @@ function compile(key,terms){
 /** @type {[string,RegExp][]} */
 const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,terms)])
 
+// Keep fenced examples out of both signal detection and the per-clause budget.
+/** @param {string} task */
+function withoutFences(task){
+  if(!task.includes('~~~'))return task
+  let fence='',start=0
+  const prose=[]
+  for(const match of task.matchAll(/^ {0,3}(~{3,}|`{3,})([^\r\n]*)/gm)){
+    const [,marker,tail]=match
+    if(fence){
+      if(marker.startsWith(fence)&&!tail.trim()){
+        start=match.index+match[0].length
+        fence=''
+      }
+    }else if(marker[0]==='~'||!tail.includes('`')){
+      prose.push(task.slice(start,match.index))
+      fence=marker
+    }
+  }
+  if(!fence)prose.push(task.slice(start))
+  return prose.join(' ')
+}
+
 /** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
-  const text=task.replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
+  const text=withoutFences(task).replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
   if(!/[\\/]/u.test(text)) return text
   // Start only at token boundaries so path prefixes cannot leak into the prose.
   return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''))
