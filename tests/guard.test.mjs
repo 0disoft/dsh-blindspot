@@ -206,6 +206,43 @@ test('guard recheck needs a fresh single-use approval and rechecks disk at confi
   assert.deepEqual(JSON.parse(restarted.run('guard').text).blocked,[])
 })
 
+test('stop approval expires at 60 seconds without clearing the persisted block',t=>{
+  const {home}=setup(t)
+  writeFileSync(join(home,'label.js'),corrected)
+  const scope=scopeFor({workingDirectory:{get:()=>home,host:()=>undefined}},{session:{}},'label.js')
+  const journal=openJournal(createSession(scope,'repair'))
+  journal.stop({scope:scope.id,transform:spread,control:null,hashes:[digest(corrected)],failures:['slice-0']})
+  const initial=projectStops(scope.identity)
+  assert.equal(initial.length,1)
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  function start(){
+    const host=open(home)
+    t.after(host.close)
+    host.approve()
+    return host
+  }
+  const challenge=host=>host.run('guard recheck '+spread).text.match(/approve [a-f0-9]{8}/)[0]
+  const blocked=host=>JSON.parse(host.run('guard').text).blocked
+  const first=start()
+  const expired=challenge(first)
+  now+=60_000
+  assert.equal(first.run(expired).kind,'error')
+  assert.deepEqual(blocked(first),[spread])
+  assert.deepEqual(projectStops(scope.identity),initial)
+  first.close()
+
+  const next=start()
+  assert.deepEqual(blocked(next),[spread])
+  const fresh=challenge(next)
+  now+=59_999
+  assert.equal(next.run(fresh).kind,'success')
+  assert.deepEqual(blocked(next),[])
+  assert.deepEqual(projectStops(scope.identity),[])
+  next.close()
+  assert.deepEqual(blocked(start()),[])
+})
+
 test('approval cannot release a replacement stop for the same file contents',t=>{
   const {home}=setup(t)
   writeFileSync(join(home,'label.js'),corrected)
