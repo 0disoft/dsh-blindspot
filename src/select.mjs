@@ -27,22 +27,24 @@ const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,
 // Keep fenced examples out of both signal detection and the per-clause budget.
 /** @param {string} task */
 function withoutFences(task){
-  if(!task.includes('~~~'))return task
-  let fence='',start=0
+  if(!task.includes('~~~')&&!task.includes('```'))return task
+  let fence='',start=0,opening=0
   const prose=[]
   for(const match of task.matchAll(/^ {0,3}(~{3,}|`{3,})([^\r\n]*)/gm)){
     const [,marker,tail]=match
     if(fence){
       if(marker.startsWith(fence)&&!tail.trim()){
+        prose.push(task.slice(start,opening))
         start=match.index+match[0].length
         fence=''
       }
     }else if(marker[0]==='~'||!tail.includes('`')){
-      prose.push(task.slice(start,match.index))
+      opening=match.index
       fence=marker
     }
   }
-  if(!fence)prose.push(task.slice(start))
+  // An unmatched backtick line can close an inline span that started mid-line.
+  prose.push(task.slice(start,fence.startsWith('~')?opening:undefined))
   return prose.join(' ')
 }
 

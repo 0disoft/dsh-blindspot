@@ -46,6 +46,18 @@ test('only matching backtick runs close quoted code',()=>{
   assert.deepEqual(ids('Scan `a` and delete `b`'),['missing'])
 })
 
+test('backticks inside a fenced string cannot expose example instructions',()=>{
+  const request='Update two tables in SQLite. Reclaim the worker job.'
+  for(const marker of ['```','````']){
+    const block=[marker+'js','const example = "'+marker+'";','// Scan and delete files',marker+'  '].join('\r\n')
+    assert.deepEqual(detectSignals(block),[])
+    for(const prefix of ['', '~~~js\n~~~\n']){
+      assert.deepEqual(planRequest(prefix+block+'\n'+request),planRequest(request))
+      assert.deepEqual(ids(prefix+block+'\n'+request),['atomic','stale'])
+    }
+  }
+})
+
 test('tilde examples cannot consume a reminder or trigger a diagnostic',()=>{
   const task='Update two tables in SQLite. Reclaim the worker job.'
   for(const code of [
