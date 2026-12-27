@@ -1,4 +1,4 @@
-# Blindspot · v1.16.0
+# Blindspot · v1.21.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -10,13 +10,19 @@ From 1.12, the two-reminder and 256-character limits only affect the prompt. A r
 
 For `text` tasks Blindspot automatically inspects JavaScript replies and approved whole-file JS writes without running code. `/blindspot status` shows the warning for this request. In `/blindspot results`, `polyfill` is `missing-fallback` for an apparent unguarded `new Intl.Segmenter()`, `unverified` for uncertainty or `null` for no finding. The check is limited to 65,536 UTF-16 units per input. Test with the API disabled to verify actual behavior.
 
+For a direct alias such as `const C = Intl.Segmenter; new C()`, the warning points to the constructor call in the same scope. Guards, fallbacks and uncertain references remain unverified.
+
 In 1.13, `polyfillReport.state` distinguishes `not-run` from `no-target`. Up to 32 entries in `details` record the reason, input source and 1-based block, line and column without source text. `omitted` counts additional entries. Parsing failures, unsupported TS/JSX, oversized input and possible external shims remain unverified.
 
-Extended diagnostics checks the final JS file after an approved single edit only when the tool succeeds and the hashes match. For approved three-file flows, `persist` models refusal, exceptions and retries without running project code or selecting a patch. Disable `extendedChecks` to keep the original checks only.
+Extended diagnostics check the final JS file after an approved single edit only when the tool succeeds and the hashes match. For approved three-file flows, `persist` models refusal, exceptions and retries without running project code or selecting a patch. Disable `extendedChecks` to keep the original checks only.
+
+Turn on **Late replies** (off by default) with extended checks and the `stale` rule enabled. For related replies and approved JS writes or edits, Blindspot checks one synchronous job update against eight combinations of `open`, `worker` and `round`. A late update shows one synthetic input in the panel and `/blindspot results`. Unrecognized paths remain unverified. No code runs or changes.
 
 Cost observations separate the official account and Command Code. Missing host, build, reasoning effort or token usage keeps the fixed policy. Offline routing does not measure code quality or token savings.
 
 Open the Session panel to see fallback evidence and next steps without a command. If the host cannot identify the live session, use `/blindspot results`.
+
+The panel stays empty when there are no findings or cost comparisons. If the request fails or takes more than five seconds, choose **Retry** to reload the current session’s diagnostics. This does not rerun the model.
 
 `persist` checks that failed local writes leave no false success message or incorrect balance.
 
@@ -24,9 +30,9 @@ Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance
 
 ## Install
 
-**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **Automatic reminders and settings**
+**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **Automatic reminders and settings**
 
-Use the local archive below for 1.16.0. The npm command installs 1.11.2 without the new diagnostics.
+Check the current npm version with `npm view dsh-blindspot@latest version`. The pinned command below installs 1.11.2 without the new diagnostics. For 1.21.0 use the local archive until npm lists that version.
 
 From 1.11.2, Blindspot checks the DSH APIs it needs at startup. Newer hosts can load it if those APIs remain compatible.
 
@@ -41,7 +47,7 @@ For offline installation, keep the archive in a stable folder and open PowerShel
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -104,7 +110,7 @@ node tools/rules.mjs --lang en --task "Save orders and payments together in two 
 Keep the previous archive. Install the new file in the same profile, restart and check the version. To roll back, run the first two commands below and restart. The last command removes the plugin.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -162,5 +168,7 @@ Recording is optional. Approve the same scope and options again after restart. R
 A confirmed, repeatable new failure pauses only the affected transform version in this project. Checks and reminders continue. Use `/blindspot guard` to inspect and `/blindspot guard recheck <transform>` to request fresh approval after a clean replay. With `--journal`, stop markers persist across restarts. Monitoring errors switch repair to verification only.
 
 ## `/blindspot cost`
+
+The session panel and `status` show fixed / trial tokens per verified success, valid pairs, follow-up requests for the current or last task and the decision reason. Omitted bytes and first-submission A/B/C experiments never qualify a session.
 
 After approval, run `/blindspot cost start` before a task and `/blindspot cost finish` after its final turn. Include follow-up requests in the same task. View `/blindspot cost` for totals. To compare, use `cost fixed` then `cost trial` on identical inputs, finishing each separately. Three matched pairs, at least 15% fewer tokens per verified success, no critical regression and preserved completion are required for automatic selection. Missing usage keeps the fixed policy. No additional model requests are made.

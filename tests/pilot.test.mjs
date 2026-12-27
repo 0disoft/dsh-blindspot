@@ -1,3 +1,4 @@
+import {checkStale} from '../src/stale.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
@@ -68,12 +69,12 @@ const broken={
 const source=fn=>'export const solve='+fn
 const observe=async p=>({session:'dry-'+p.id,guidance:p.guidance})
 const budget={calls:90,maxMicros:90000,perCallMicros:1000}
-function batch(t,b=budget){
+function batch(t,b=budget,options){
   const temp=mkdtempSync(join(tmpdir(),'pilot-test-'))
   t.after(()=>rmSync(temp,{recursive:true,force:true}))
   const dir=join(temp,'batch')
   const old=process.env.BLINDSPOT_BUDGET
-  process.env.BLINDSPOT_BUDGET=prepare(dir,b)
+  process.env.BLINDSPOT_BUDGET=prepare(dir,b,options)
   t.after(()=>{if(old==null)delete process.env.BLINDSPOT_BUDGET;else process.env.BLINDSPOT_BUDGET=old})
   return dir
 }
@@ -184,4 +185,54 @@ test('stream metadata is observed, contradictory token totals are not cost evide
   assert.equal(result.observedBuild,'4.1 Flash 1214')
   assert.equal(result.inputTokens,null)
   assert.equal(result.outputTokens,null)
+})
+
+test('late diagnostics distinguish existing pilot examples without executing them',()=>{
+  assert.equal(checkStale(reference.print,'reply').outcome,'passed')
+  assert.equal(checkStale(broken.print,'reply').outcome,'failed')
+  assert.equal(checkStale(reference.meters,'reply'),undefined)
+})
+
+test('90 simulated submissions separate first-pass evidence, cost and release gates',async t=>{
+  const dir=batch(t,budget,{host:'0.4.0-alpha.2',provider:'deepseek-account',reasoningEffort:'medium'})
+  await run(dir,'observe',observe)
+  await run(dir,'live',async p=>({session:'simulation-'+p.id,guidance:p.guidance}),async p=>({
+    status:'ok',observedBuild:trial.build,inputTokens:80,outputTokens:20,
+    source:source(p.target&&p.arm!=='C'?broken[p.key]:reference[p.key])
+  }))
+  const good=summarize(dir,true)
+  assert.equal(good.pilotDecision,'candidate')
+  assert.equal(good.releaseDecision,'hold')
+  assert.deepEqual(good.releaseBlockers,['independent-confirmation-required'])
+  assert.equal(good.followUpRequests,null)
+  assert.equal(good.metrics.C.successRate,1)
+  assert.equal(good.metrics.B.perSuccess,200)
+  assert.equal(good.metrics.C.perSuccess,100)
+  assert.equal(good.completeTriples,30)
+  assert.equal(good.sensitivity.vsA.tasks,10)
+  assert.deepEqual(good.sensitivity.vsB.leaveOneTaskOut,[4/9,5/9])
+  assert.equal(good.strata.length,3)
+  const slot=plan.find(p=>p.target&&p.arm==='C')
+  const modify=(p,fields)=>{
+    const path=join(dir,'submissions',p.id+'.json')
+    writeFileSync(path,JSON.stringify({...JSON.parse(readFileSync(path)),...fields}))
+  }
+  modify(slot,{outputTokens:null})
+  const partial=summarize(dir,true)
+  assert.equal(partial.metrics.C.unknownUsage,1)
+  assert.equal(partial.metrics.C.perSuccess,null)
+  assert.equal(partial.pilotDecision,'hold')
+  assert.ok(partial.pilotBlockers.includes('usage'))
+  modify(slot,{outputTokens:20,observedBuild:'other'})
+  const mixed=summarize(dir,true)
+  assert.equal(mixed.sensitivity,null)
+  assert.equal(mixed.metrics.C.perSuccess,null)
+  assert.equal(mixed.strata.find(s=>s.build==='other').attempts,1)
+  assert.ok(mixed.pilotBlockers.includes('build'))
+  modify(slot,{observedBuild:trial.build,source:source(broken[slot.key])})
+  modify(plan.find(p=>p.arm==='A'&&p.key===slot.key&&p.repeat===slot.repeat),{source:source(reference[slot.key])})
+  const loss=summarize(dir,true)
+  assert.equal(loss.newFailures,1)
+  assert.ok(loss.pilotBlockers.includes('review-new-failures'))
+  assert.equal(loss.pilotDecision,'hold')
 })

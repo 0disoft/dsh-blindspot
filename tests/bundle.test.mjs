@@ -249,3 +249,33 @@ test('a bundle completion after turn end cannot publish a persist verdict',async
   f.end(exec)
   assert.equal(JSON.parse(f.run('results').text).persist,null)
 })
+
+test('persist depends on approved bundle and current rule settings, not prompt selection',async t=>{
+  const settings={autoHints:false,language:'en',rules:['persist'],extendedChecks:true}
+  const f=setup(t,()=>settings)
+  f.seed(good)
+  const report=()=>JSON.parse(f.run('results').text).persist
+  const claim=turn=>f.events.get('agent/inbox/claimed')({agent:f.agent,turn,message:{
+    source:{kind:'user'},content:[{type:'text',text:'Truncate a Unicode filename.'}]}})
+  claim(1)
+  await f.write(0,broken[0])
+  assert.equal(report(),null)
+  f.approve()
+  claim(2)
+  await f.write(0,good[0])
+  assert.equal(report().outcome,'passed')
+  settings.extendedChecks=false
+  assert.equal(report(),null)
+  settings.extendedChecks=true
+  assert.equal(report(),null)
+  f.run('hint exclude persist')
+  claim(3)
+  await f.write(0,broken[0])
+  assert.equal(report(),null)
+  f.run('hint include persist')
+  claim(4)
+  await f.write(0,good[0])
+  assert.equal(report().outcome,'passed')
+  settings.rules=[]
+  assert.equal(report(),null)
+})

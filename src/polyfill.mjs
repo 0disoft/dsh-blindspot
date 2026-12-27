@@ -133,6 +133,20 @@ function scan(code,block,lang,add){
       if(p.type==='LogicalExpression'&&p.left===path[i+1])checks.add(p)
     }
   }
+  // Resolve declarations and guards before emitting findings, including those later in the file.
+  /** @typedef {{used:boolean,ambiguous:boolean}} Alias */
+  /** @type {Map<string,Map<AnyNode,Alias>>} */
+  const aliases=new Map()
+  /** @type {{node:AnyNode,path:AnyNode[],direct:boolean,alias?:Alias}[]} */
+  const targets=[]
+  /** @param {AnyNode[]} path */
+  function lexicalScope(path){
+    for(let i=path.length-2;i>=0;i--){
+      const n=path[i]
+      if(scope(n)||n.type==='StaticBlock'||n.type==='ClassExpression'||n.type==='ClassDeclaration')return n
+    }
+    return tree
+  }
   const shimName=/polyfill|segmenter|shim|core-js/i
   // Collect lexical declarations first, including bindings declared after a use.
   ancestor(tree,{
@@ -145,6 +159,8 @@ function scan(code,block,lang,add){
          n.right.type==='Identifier'&&n.right.name==='Intl')condition(path)
     },
     CallExpression(n,_,path){
+      // A call receiving Intl can install a constructor before the alias is captured.
+      if(n.arguments.some(arg=>arg.type==='Identifier'&&arg.name==='Intl'))initialize(path)
       const [target,key]=n.arguments
       const c=n.callee
       if(c.type==='Identifier'&&c.name==='require'&&target?.type==='Literal'&&
@@ -167,32 +183,68 @@ function scan(code,block,lang,add){
     ClassDeclaration(n,_,path){if(n.id?.name==='Intl')local.add(enclosing(path))},
     ClassExpression(n){if(n.id?.name==='Intl')local.add(n)},
     CatchClause(n){if(bindsIntl(n.param))local.add(n)},
+    AssignmentExpression(n,_,path){
+      if(n.left.type!=='Identifier')return
+      const alias=aliases.get(n.left.name)?.get(lexicalScope(path))
+      if(alias)alias.ambiguous=true
+    },
+    Identifier(n,_,path){
+      const bindings=aliases.get(n.name)
+      if(!bindings)return
+      const alias=bindings.get(lexicalScope(path))
+      if(!alias)return
+      const parent=path.at(-2)
+      if(parent?.type!=='NewExpression'||parent.callee!==n){
+        // A guard, fallback or transfer through another expression needs data-flow analysis.
+        alias.ambiguous=true
+        return
+      }
+      alias.used=true
+      targets.push({node:parent,path:path.slice(),direct:true,alias})
+    },
     MemberExpression(n,_,path){
       if(!segmenter(n))return
       const parent=path.at(-2)
-      if(parent?.type==='NewExpression'&&parent.callee===n)return
+      if(parent?.type==='NewExpression'&&parent.callee===n){
+        targets.push({node:parent,path:path.slice(),direct:true})
+        return
+      }
+      const declaration=path.at(-3)
+      let alias
+      if(parent?.type==='VariableDeclarator'&&parent.init===n&&parent.id.type==='Identifier'&&
+         declaration?.type==='VariableDeclaration'&&declaration.kind==='const'&&!n.optional){
+        const owner=lexicalScope(path)
+        if(owner.type!=='SwitchStatement'){
+          const name=parent.id.name
+          const bindings=aliases.get(name)??new Map()
+          alias={used:false,ambiguous:false}
+          bindings.set(owner,alias)
+          aliases.set(name,bindings)
+        }
+      }
+      targets.push({node:n,path:path.slice(),direct:false,alias})
       if(parent?.type==='AssignmentExpression'&&parent.left===n)initialize(path.slice(0,-1))
-      condition(path)
+      if(!alias)condition(path)
     }
   })
-  ancestor(tree,{
-    MemberExpression(n,_,path){
-      if(!segmenter(n))return
-      const parent=path.at(-2)
-      const direct=parent?.type==='NewExpression'&&parent.callee===n
-      const pos=(direct?parent:n).loc?.start
-      /** @type {T.PolyfillReason} */
-      let reason='unguarded'
-      if(path.some(p=>local.has(p)))reason='local-binding'
-      else if(shim)reason='external-shim'
-      else if(!direct)reason='indirect'
-      else if(path.some(p=>(initialized.get(p)??Infinity)<=n.start))reason='initialization'
-      else if(path.some((p,i)=>p.type==='TryStatement'?!!p.handler&&p.block===path[i+1]:
-        checks.has(p)&&(p.type==='LogicalExpression'?p.right===path[i+1]:
-          (p.type==='IfStatement'||p.type==='ConditionalExpression')&&p.test!==path[i+1])))reason='guarded'
-      add({block,line:pos?.line??null,column:pos?pos.column+1:null,reason})
+  for(const {node:n,path,direct,alias} of targets){
+    if(alias){
+      const resolved=alias.used&&!alias.ambiguous
+      // Emit the constructor uses or the uncertain reference, never both.
+      if(direct!==resolved)continue
     }
-  })
+    const pos=n.loc?.start
+    /** @type {T.PolyfillReason} */
+    let reason='unguarded'
+    if(path.some(p=>local.has(p)))reason='local-binding'
+    else if(shim)reason='external-shim'
+    else if(!direct)reason='indirect'
+    else if(path.some(p=>(initialized.get(p)??Infinity)<=n.start))reason='initialization'
+    else if(path.some((p,i)=>p.type==='TryStatement'?!!p.handler&&p.block===path[i+1]:
+      checks.has(p)&&(p.type==='LogicalExpression'?p.right===path[i+1]:
+        (p.type==='IfStatement'||p.type==='ConditionalExpression')&&p.test!==path[i+1])))reason='guarded'
+    add({block,line:pos?.line??null,column:pos?pos.column+1:null,reason})
+  }
 }
 
 /** @param {string} code @param {T.PolyfillReport} report */

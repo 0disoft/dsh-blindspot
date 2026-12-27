@@ -9,8 +9,13 @@ The generated block in `client/index.js` is part of the web entry point.
 
 Install Chromium with `npx playwright-core install chromium`, then run
 `npm run test:ui`. This uses real React and Chromium at 320 CSS pixels
-with simulated slot, session, form and RPC services. It does not connect
+with simulated slot, session, form and RPC services. It also checks the five
+rule rows at 800 CSS pixels for a shared description column and vertically
+centered labels. The narrow layout stacks the description under the rule.
+Job and reply fields and the fixed and trial values are asserted by column. It does not connect
 to an account. The test switches sessions while a reply is pending.
+It also exercises rejected and unsuccessful RPCs, wrong session IDs, malformed reports, late-update examples, cost comparisons, a
+five-second deadline, retry, late replies, and empty responses in six languages.
 
 ## Host
 
@@ -18,7 +23,7 @@ With both local archives in dist, run from the repository root:
 
 ```powershell
 npm run release
-pwsh -NoProfile -File tests/host/smoke.ps1 -WithPanel -Previous dist/dsh-blindspot-1.15.0.tgz -ReportDir dist/host
+pwsh -NoProfile -File tests/host/smoke.ps1 -WithPanel -Previous dist/dsh-blindspot-1.20.0.tgz -ReportDir dist/host
 ```
 
 The isolated install probe loads the bundled DSH Connection service and

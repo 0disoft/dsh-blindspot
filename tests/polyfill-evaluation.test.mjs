@@ -71,8 +71,8 @@ test('polyfill alert precision, recall and abstention on labeled replies',t=>{
   const held=results.filter(r=>r==='unverified').length
   t.diagnostic(JSON.stringify({total:samples.length,tp,fp:alerts-tp,fn:exposed.length-tp,
     precision:tp/alerts,recall:tp/exposed.length,held,abstention:held/samples.length}))
-  assert.ok(tp/alerts>=0.95)
-  assert.ok(tp>=30)
+  assert.equal(alerts,tp)
+  assert.equal(tp,exposed.length)
   for(const r of results.slice(-unknown.length))assert.equal(r,'unverified')
 })
 

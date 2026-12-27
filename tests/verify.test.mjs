@@ -648,3 +648,103 @@ test('extended checks can be disabled independently of approved write diagnostic
   await f.change(code+';')
   assert.equal(JSON.parse(f.run('results').text).polyfill,'missing-fallback')
 })
+
+test('approved alias diagnostics keep the use site across edits and never reuse a changed binding',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {approve,claim,run,change,call,begin,end,file}=setup(t)
+  const report=()=>JSON.parse(run('results').text).polyfillReport
+  const source='const PrivateAlias = Intl.Segmenter;\n  new PrivateAlias()'
+  approve()
+  claim()
+  await change(source)
+  const direct=report()
+  assert.equal(direct.method,'full')
+  assert.equal(direct.state,'missing-fallback')
+  assert.equal(direct.details.length,1)
+  assert.deepEqual([direct.details[0].line,direct.details[0].column],[2,3])
+  await change(source.replace('Intl.Segmenter','Intl.Segmenter ?? Fallback'))
+  assert.equal(report().state,'unverified')
+  const exec=call()
+  exec.name='edit'
+  exec.arguments={file_path:'label.js',old_string:' ?? Fallback',new_string:''}
+  await begin(exec)
+  writeFileSync(file,source)
+  end(exec)
+  assert.deepEqual(report(),{...direct,method:'reused',details:[{...direct.details[0],source:'edit'}]})
+  assert.ok(!run('results').text.includes('PrivateAlias'))
+})
+
+const lateTask='Reclaim the worker job and ignore a late response.'
+const lateCode='const privateMarker=(j,r)=>j.open&&j.worker===r.worker?{...j,open:false,pages:r.pages}:j'
+const sendReply=(f,text)=>f.events.get('session/event')(f.agent.session,
+  {type:'assistant/message',data:{message:{content:[{type:'text',text}]}}})
+const lateReport=f=>JSON.parse(f.run('results').text).stale
+
+test('late replies require opt-in, eligible task and open turn even when other hints win',t=>{
+  const config={language:'en',autoHints:true,rules:['missing','atomic','stale','text']}
+  const f=setup(t,()=>config)
+  f.claim(lateTask)
+  sendReply(f,lateCode)
+  assert.equal(lateReport(f),undefined)
+  config.staleChecks=true
+  f.claim()
+  sendReply(f,lateCode)
+  assert.equal(lateReport(f),undefined)
+  f.claim('Scan and delete files. Update two tables in SQLite. '+lateTask+' Truncate a Unicode filename.')
+  sendReply(f,lateCode)
+  assert.deepEqual(lateReport(f).violations,['round'])
+  assert.doesNotMatch(f.run('results').text,/privateMarker/)
+  f.events.get('session/event')(f.agent.session,{type:'turn/end',data:{}})
+  sendReply(f,'function bad(open')
+  assert.equal(lateReport(f).outcome,'failed')
+  config.extendedChecks=false
+  assert.equal(lateReport(f),undefined)
+  config.extendedChecks=true
+  f.run('hint exclude stale')
+  f.claim(lateTask)
+  sendReply(f,lateCode)
+  assert.equal(lateReport(f),undefined)
+})
+test('late write evidence follows file approval and cannot cross requests',async t=>{
+  const config={language:'en',autoHints:true,rules:['stale'],staleChecks:true}
+  const f=setup(t,()=>config)
+  f.claim(lateTask)
+  await f.change(lateCode)
+  assert.equal(lateReport(f),undefined)
+  f.approve()
+  f.claim(lateTask)
+  await f.change(lateCode+'\n')
+  assert.equal(lateReport(f).source,'write')
+  assert.equal(JSON.parse(f.run('results').text).polyfillReport.state,'not-run')
+  const edit=f.call()
+  edit.name='edit'
+  edit.arguments={file_path:'label.js',old_string:'j.open',new_string:'j.open&&j.round===r.round'}
+  await f.begin(edit)
+  writeFileSync(f.file,lateCode.replace('j.open',edit.arguments.new_string)+'\n')
+  f.end(edit)
+  assert.deepEqual(lateReport(f),{source:'edit',outcome:'passed'})
+  writeFileSync(f.file,'// unrelated')
+  assert.equal(lateReport(f),undefined)
+  f.claim(lateTask)
+  const exec=f.call(lateCode)
+  await f.begin(exec)
+  f.claim(lateTask)
+  writeFileSync(f.file,lateCode)
+  f.end(exec)
+  assert.equal(lateReport(f),undefined)
+})
+
+test('late diagnostics survive a text-only closing message but not a build change',t=>{
+  const f=setup(t,()=>({language:'en',autoHints:true,rules:['stale'],staleChecks:true}))
+  const model={...f.agent.model.current(),build:'first'}
+  f.agent.model.current=()=>model
+  f.claim(lateTask)
+  sendReply(f,lateCode)
+  sendReply(f,'Done.')
+  assert.deepEqual(lateReport(f).violations,['round'])
+  model.build='next'
+  assert.equal(lateReport(f),undefined)
+  f.claim(lateTask)
+  sendReply(f,lateCode)
+  assert.deepEqual(lateReport(f).violations,['round'])
+})

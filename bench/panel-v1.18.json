@@ -1,0 +1,35 @@
+{
+  "node": "v26.15.1",
+  "platform": "win32",
+  "baselineHash": "2f4264dff310d3e6867bdcd6cde4d76947d0c94a64d2501286c4d32a1e17a9e3",
+  "results": {
+    "panel": [
+      {
+        "version": "1.17.0",
+        "reads": 6,
+        "samples": 200,
+        "p95ms": 7.393699999999853
+      },
+      {
+        "version": "1.18.0",
+        "reads": 3,
+        "samples": 200,
+        "p95ms": 4.224300000000085
+      }
+    ],
+    "results": [
+      {
+        "version": "1.17.0",
+        "reads": 9,
+        "samples": 200,
+        "p95ms": 9.572400000000016
+      },
+      {
+        "version": "1.18.0",
+        "reads": 3,
+        "samples": 200,
+        "p95ms": 4.06079999999929
+      }
+    ]
+  }
+}

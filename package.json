@@ -1,6 +1,6 @@
 {
   "name": "dsh-blindspot",
-  "version": "1.16.0",
+  "version": "1.21.0",
   "description": "Adds coding reminders for all DSH models and checks approved JavaScript edits.",
   "icon": "./icon.svg",
   "homepage": "https://github.com/0disoft/dsh-blindspot#readme",
@@ -29,6 +29,7 @@
     "src/host/dsh.mjs",
     "src/polyfill.mjs",
     "src/reviews.mjs",
+    "src/stale.mjs",
     "src/host/locale.mjs",
     "src/i18n.mjs",
     "src/verify.mjs",
@@ -83,6 +84,7 @@
     "field": "node eval/field/rehearse.mjs",
     "pilot": "node eval/pilot/cli.mjs",
     "eval": "node eval/cli.mjs",
+    "bench:panel": "node bench/panel.mjs",
     "bench:diagnostics": "node --expose-gc bench/diagnostics.mjs",
     "bench:scale": "node bench/scale.mjs",
     "bench:reuse": "node bench/reuse.mjs",

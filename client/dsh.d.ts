@@ -3,14 +3,14 @@ interface FormState {
   status:'loading'|'unavailable'|'ready'
   revision?:string|number
   writable:boolean
-  value?:{extendedChecks?:boolean;autoHints?:boolean; language?:string; rules?:string[]}
+  value?:{staleChecks?:boolean;extendedChecks?:boolean;autoHints?:boolean; language?:string; rules?:string[]}
 }
 interface SettingsForm {
   getSnapshot():FormState
   subscribe(listener:()=>void):()=>void
   mutate(ops:{op:'set';path:string[];value:boolean|string|string[]}[],revision?:string|number):Promise<boolean>
 }
-type PanelData={report?:PanelReport|null;persist?:import('../src/contracts.js').PersistReport|null}
+type PanelData={comparison?:ReturnType<import('../src/contracts.js').Cost['comparison']>;stale?:import('../src/contracts.js').StaleReport;report?:PanelReport|null;persist?:import('../src/contracts.js').PersistReport|null}
 type PanelReport=import('../src/contracts.js').PolyfillReport
 interface SessionBindings {binding(id:string):{sessionId:string;session:object;eventSource:{subscribe(fn:()=>void):()=>void}}|undefined}
 interface ClientContext {

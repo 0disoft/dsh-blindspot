@@ -71,18 +71,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: release
-      - name: Publish the verified archive with npm trusted publishing
-        run: |
-          archive="./dsh-blindspot-$VERSION.tgz"
-          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$INTEGRITY"
-          npm publish "$archive" --ignore-scripts --access public --tag latest --provenance
-      - name: Verify npm latest and published bytes
-        run: |
-          for i in {1..12}; do
-            if [ "$(npm view dsh-blindspot@latest dist.integrity --prefer-online)" = "$INTEGRITY" ] &&
-               [ "$(npm view dsh-blindspot@latest version --prefer-online)" = "$VERSION" ]; then
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
+      - uses: actions/checkout@v6
+        with:
+          path: source
+          persist-credentials: false
+          sparse-checkout: tools/publish.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check registry, publish once and verify npm latest
+        run: node source/tools/publish.mjs

@@ -10,6 +10,9 @@ import {languages} from '../src/i18n.mjs'
 test('DSH settings register localized controls for every default rule',()=>{
   const defaults=plugin.Config({})
   assert.equal(defaults.autoHints.get(),true)
+  assert.equal(defaults.extendedChecks.get(),true)
+  assert.equal(defaults.staleChecks.get(),false)
+  assert.equal(plugin.Config({staleChecks:true}).staleChecks.get(),true)
   assert.equal(defaults.language.get(),'auto')
   assert.equal(plugin.Config({rules:[]}).rules.get().length,0)
   let component,copy,slot

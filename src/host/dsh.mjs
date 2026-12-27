@@ -63,7 +63,7 @@ function access(session,t){
 
 /**
  * @param {T.Host} ctx
- * @param {()=>{autoHints:boolean,extendedChecks?:boolean,language:string,rules:string[]}} settings
+ * @param {()=>{autoHints:boolean,staleChecks?:boolean,extendedChecks?:boolean,language:string,rules:string[]}} settings
  */
 export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ruleIds})) {
   if (!compatible() || active.has(ctx)) return () => {}
@@ -81,6 +81,8 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   const approvals=new WeakMap()
   /** @type {WeakMap<object,T.Cost>} */
   const metered=new WeakMap()
+  /** @type {WeakMap<object,T.Agent>} */
+  const costOwners=new WeakMap()
   /** @param {T.Agent} agent */
   function activeSession(agent){
     syncSession(agent)
@@ -133,14 +135,19 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     for(const id of ruleIds)if(!enabled.includes(id))ids.add(id)
     return ids
   }
+  /** @param {T.Agent} agent */
+  const exclusionKey=agent=>[...excludedIds(agent)].sort().join(',')
   /** @param {T.Agent} agent @param {string} text */
   const planFor=(agent,text)=>planRequest(text,core,language(agent),excludedIds(agent))
   const ui=translate(defaults)
   const reviews=createReviews(
-    agent=>identity(agent.model.current()),
-    agent=>(sessions.has(agent)||autoEnabled(agent))&&!excludedIds(agent).has('text'),
+    agent=>{
+      const model=agent.model.current()
+      return supports(model)?JSON.stringify([model.provider,model.model,model.build??null]):undefined
+    },
+    (agent,id)=>(sessions.has(agent)||autoEnabled(agent))&&!excludedIds(agent).has(id),
     agent=>console.warn('Blindspot · '+translate(language(agent)).polyfillMissing),
-    activeSession,()=>settings().extendedChecks!==false,agent=>!excludedIds(agent).has('persist')
+    activeSession,()=>settings().extendedChecks!==false,()=>settings().staleChecks===true
   )
 
   /** @param {T.Claim} input */
@@ -154,6 +161,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       const text=blocks?.map(b=>b.text).join('\n')
       const textOnly=blocks!==undefined&&blocks.length===message.content.length
       if(text&&textOnly&&session?.cost.repeatsClaim(turn,text))return
+      if(costOwners.get(agent.session)!==agent)costOwners.delete(agent.session)
       reviews.claim(agent,turn)
       automatic.delete(agent)
       last.delete(agent)
@@ -164,15 +172,14 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       }else if(!autoEnabled(agent))return
       if(text===undefined)return
       const decision=planFor(agent,text)
-      if(decision.candidates.some(rule=>rule.id==='text'))reviews.start(agent,turn)
+      reviews.start(agent,turn,decision.candidates)
       if(!session){
         last.set(agent,decision)
         automatic.set(agent,agent.session)
         return
       }
       try{
-        const excluded=[...excludedIds(agent)].sort().join(',')
-        session.cost.claim(session,language(agent),agent.model.current(),text,turn,excluded,textOnly)
+        session.cost.claim(session,language(agent),agent.model.current(),text,turn,exclusionKey(agent),textOnly)
       }
       catch{session.cost.invalidate('snapshot')}
       session.hints.start(decision.selected,text)
@@ -314,10 +321,11 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
           session.guard.inspect()
           session.refresh()
           if(metered.get(agent.session)===cost)metered.delete(agent.session)
-          return response(JSON.stringify(cost.finish(session,language(agent),agent.model.current())))
+          return response(JSON.stringify(cost.finish(session,language(agent),agent.model.current(),exclusionKey(agent))))
         }
         if(!['fixed','trial','start'].includes(task)||metered.has(agent.session)||!cost.start(task))
           return response(hint(t),'error')
+        costOwners.set(agent.session,agent)
         metered.set(agent.session,cost)
         return response(status+' · cost '+task)
       }
@@ -391,11 +399,13 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         }
         return response(status+' · attribution '+session.attribution)
       }
-      if(action==='status'||action==='results')session?.refresh()
-      const polyfillReport=(action==='status'||action==='results')?reviews.result(agent):undefined
-      const persist=session&&polyfillReport?reviews.persist(agent.session):null
+      const diagnostics=(action==='status'||action==='results')?reviews.results(agent,session):undefined
+      const polyfillReport=diagnostics?.report
+      const comparison=diagnostics?session?.cost.comparison():undefined
+      const stale=diagnostics?.stale
+      const persist=diagnostics?.persist??null
       const finding=polyfillReport&&summary(polyfillReport)
-      if(action==='results')return response(JSON.stringify({polyfill:finding??null,polyfillReport,persist,policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
+      if(action==='results')return response(JSON.stringify({polyfill:finding??null,polyfillReport,persist,stale,comparison,policy:session?.config??policy,cost:session?.cost.report().active??null,guard:session?.guard.status()??null,journal:!!session?.journal,parallel:session?attempts.limit(session):null,trim:session?.hints.stats??null,reuse:session?.reuse??null,attribution:session?.attribution??null,records:session?.records??[]}))
       if(action==='patch')return response(session?.patch(task?Number(task):undefined)??t.noPatch)
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>excludedIds(agent).has(id)).join(', ')||'—')
@@ -410,12 +420,16 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         const after=excludedIds(agent)
         if(before.size===after.size&&[...before].every(id=>after.has(id)))return response(status+' · '+excluded())
         session?.cost.invalidate('configuration')
+        if(session?.cost.active)session.cost.inspect(session,exclusionKey(agent))
         sessions.get(agent)?.hints.stop()
         reviews.clear(agent)
         last.delete(agent)
         return response(status+' · '+excluded())
       }
       if (action==='status') return response(status+' · v'+manifest.plugin+
+        (comparison?'\ncost · '+comparison.policy+' · fixed / trial · '+comparison.pairs+' pairs · '+comparison.reason+
+          '\n'+comparison.unit+' · '+(comparison.fixed??'—')+' / '+(comparison.trial??'—')+' · follow-ups '+comparison.followUpRequests:'')+
+        (stale?'\nstale · '+stale.source+' · '+stale.outcome+(stale.outcome==='failed'?' · '+stale.violations.join(', ')+' · '+JSON.stringify(stale.example):''):'')+
         (persist?'\npersist · '+persist.outcome+' · '+(persist.failures??[]).join(', '):'')+
         (finding?'\n'+(finding==='missing-fallback'?t.polyfillMissing:t.polyfillUnknown):'')+
         (polyfillReport?.details.slice().sort((a,b)=>Number(b.reason==='unguarded')-Number(a.reason==='unguarded')).slice(0,5).map(d=>'\n'+d.source+' #'+d.input+' · '+d.reason+' · '+[d.block||'—',d.line,d.column].filter(v=>v!==null).join(':')).join('')??'')+
@@ -466,10 +480,11 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
             if(body?.type!=='client-request'||body.method!==method||typeof body.rpcId!=='string'||
                typeof id!=='string'||!id||id.length>512)return new Response(null,{status:400})
             const session=scope.sessions.get(id)
-            const report=!closed&&session?.id===id?reviews.panel(session):null
-            const persist=!closed&&session?.id===id?reviews.persist(session):null
+            const owner=!closed&&session?.id===id?costOwners.get(session):undefined
+            const comparison=owner&&owner.session===session?activeSession(owner)?.cost.comparison():undefined
+            const {report,persist,stale}=!closed&&session?.id===id?reviews.panel(session):{report:null,persist:null}
             return Response.json({type:'server-response',rpcId:body.rpcId,
-              result:{ok:true,value:{sessionId:id,report,persist}}},{headers:{'cache-control':'no-store'}})
+              result:{ok:true,value:{sessionId:id,report,persist,stale,comparison}}},{headers:{'cache-control':'no-store'}})
           }
         })
       })
@@ -556,7 +571,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
             const plan=last.get(agent)
             return plan?render(plan.selected,language(agent)):''
           }
-          session.cost.inspect(session)
+          if(session.cost.active)session.cost.inspect(session,exclusionKey(agent))
           return session.hints.assemble(session,language(agent))
         } catch { return '' }
       }

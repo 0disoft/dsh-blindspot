@@ -1,0 +1,73 @@
+[
+  {
+    "environment": {
+      "host": "0.4.0-alpha.2",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "medium",
+      "build": null,
+      "language": "ko",
+      "plugin": "1.21.0",
+      "rules": "0.14.0"
+    },
+    "planned": 90,
+    "observed": 90,
+    "matched": 90,
+    "attempts": 0,
+    "budget": {
+      "calls": 0,
+      "maxMicros": 0,
+      "perCallMicros": 0
+    },
+    "routing": {
+      "controls": 15,
+      "falsePositives": 0,
+      "falsePositiveRate": 0,
+      "unverified": 0,
+      "abstention": 0
+    },
+    "releaseDecision": "hold",
+    "releaseBlockers": [
+      "incomplete",
+      "build",
+      "usage",
+      "independent-confirmation-required"
+    ]
+  },
+  {
+    "environment": {
+      "host": "0.4.0-alpha.2",
+      "provider": "commandcode",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "reasoningEffort": "medium",
+      "build": null,
+      "language": "ko",
+      "plugin": "1.21.0",
+      "rules": "0.14.0"
+    },
+    "planned": 90,
+    "observed": 90,
+    "matched": 90,
+    "attempts": 0,
+    "budget": {
+      "calls": 0,
+      "maxMicros": 0,
+      "perCallMicros": 0
+    },
+    "routing": {
+      "controls": 15,
+      "falsePositives": 0,
+      "falsePositiveRate": 0,
+      "unverified": 0,
+      "abstention": 0
+    },
+    "releaseDecision": "hold",
+    "releaseBlockers": [
+      "incomplete",
+      "provider",
+      "build",
+      "usage",
+      "independent-confirmation-required"
+    ]
+  }
+]

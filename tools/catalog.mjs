@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import {languages,translate} from '../src/i18n.mjs'
 import core from '../rules/core.json' with {type:'json'}
 
+import {Config} from '../src/index.mjs'
+import {diagnosticRules} from '../src/reviews.mjs'
 import {orderedRules} from '../src/select.mjs'
 import settings from '../client/messages.json' with {type:'json'}
 
-const controls='automatic intro language auto checks checksNote pausedNote scope edit extendedChecks extendedNote persistPassed persistFailed persistUnknown persistAction refused exception retrySave duplicate afterCommit panelScope loading unavailable readonly saving saved failed retry check basis next reply write location action unguarded guarded local-binding external-shim initialization indirect parse-error unsupported-syntax input-limit incomplete-block analysis-error more'.split(' ')
+const controls='find examples noMatch enabled disabled needs ready before after diagnostics policy automatic intro language auto checks checksNote pausedNote scope edit extendedChecks extendedNote staleChecks staleNote staleFailed stalePassed staleUnknown staleOpen staleWorker staleRound staleExample costUnit costPairs costFollow costHold costReady costMissing costLoss costLow costWait costRestricted persistPassed persistFailed persistUnknown persistAction refused exception retrySave duplicate afterCommit panelScope panelFailed panelTimeout panelRetry loading unavailable readonly saving saved failed retry check basis next reply write location action unguarded guarded local-binding external-shim initialization indirect parse-error unsupported-syntax input-limit incomplete-block analysis-error more'.split(' ')
 
 export function clientCatalog(catalog=core,copy=settings){
   const rules=orderedRules(catalog).map(r=>r.id)
@@ -36,7 +38,9 @@ function strings(values,name){
 
 export function validateCatalog(catalog=core,messages=translate,copy=settings){
   assert.equal(catalog.version,2)
-  clientCatalog(catalog,copy)
+  const client=clientCatalog(catalog,copy)
+  assert.deepEqual(client.rules,Array.from(Config({}).rules.get()),'Config rule defaults')
+  assert.deepEqual([...client.rules].sort(),Object.keys(diagnosticRules).sort(),'diagnostic rule coverage')
   const {signals,rules}=catalog
   assert.deepEqual(Object.keys(catalog.vocabulary).sort(),[...vocabulary].sort())
   for(const group of [signals,catalog.vocabulary])

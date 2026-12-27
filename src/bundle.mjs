@@ -222,8 +222,10 @@ export function createBundle(scope,mode,dual=false,cost){
     if(pending)return
     const last=records.at(-1)
     if(!last?.after||!['passed','failed','proposed'].includes(last.status))return
-    try{if(read().id===last.after)return}catch{}
-    record('unverified','external-change')
+    let matches=false
+    try{matches=read().id===last.after}catch{}
+    if(!matches)record('unverified','external-change')
+    if(last.members)return {expected:last.members,matches}
   }
   /** @param {number} [number] */
   function patch(number){

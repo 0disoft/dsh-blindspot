@@ -11,7 +11,7 @@ import manifest from '../rules/manifest.json' with {type:'json'}
  * @typedef {{environment?:Environment,id:string,kind:string,arm:string,policy:string,turns:Map<number,string|null>,ended:Map<number,string|undefined>,
  *   metered:Set<number>,seen:Set<number>,claims:number,calls:number,aborted:number,checks:number,
  *   reused:number,candidates:number,total:number,complete:boolean,critical:boolean,missing?:boolean,
- *   invalid?:string,turn?:number,signature?:string,language?:string,initialBytes?:number,
+ *   invalid?:string,turn?:number,signature?:string,excluded?:string,language?:string,initialBytes?:number,
  *   effort?:string|null,initialRegressions?:number,initialStops?:string,key?:string,decision?:string}} Task
  */
 /** @param {number} n */
@@ -136,7 +136,7 @@ export function createCost(version){
     t.turn=turn
     const signature=context(s,locale,model,host)
     if(t.claims>1){
-      if(t.signature!==signature)invalidate('configuration')
+      if(t.signature!==signature||t.excluded!==excluded)invalidate('configuration')
       return
     }
     t.environment={host,provider:model.provider,model:model.model,build:model.build??null,
@@ -144,6 +144,7 @@ export function createCost(version){
     if(!host||!model.build?.trim()||!model.reasoningEffort?.trim())invalidate('unverified-environment')
     else if(model.provider===target.provider&&model.build!==target.build)invalidate('model')
     t.signature=signature
+    t.excluded=excluded
     t.language=locale
     t.initialBytes=s.hints.stats.omittedBytes
     t.effort=model.reasoningEffort??null
@@ -202,7 +203,7 @@ export function createCost(version){
     t.calls++
     t.metered.add(data.turn)
     const source=data.message?.source
-    if(type==='assistant/message'&&(!same(source,t)||
+    if((type==='assistant/message'||source!==undefined)&&(!same(source,t)||
        source?.reasoningEffort!==undefined&&source.reasoningEffort!==t.effort))invalidate('model')
     const usage=data.usage??data.stream?.findLast(r=>r.type==='chunk'&&r.chunk?.type==='usage')?.chunk?.usage
     const amount=tokens(usage)
@@ -220,9 +221,10 @@ export function createCost(version){
     task.reused+=Object.values(row.verification??{}).filter(method=>method==='reused').length
     if(row.reason==='reuse-mismatch'||row.reason==='journal-error')invalidate(row.reason)
   }
-  /** @param {T.Approved} s */
-  function inspect(s){
+  /** @param {T.Approved} s @param {string} [excluded] */
+  function inspect(s,excluded){
     if(!task?.claims)return
+    if(excluded!==undefined&&task.excluded!==excluded)invalidate('configuration')
     const guard=s.guard.status()
     // Stops are project-wide. Only this approval's new findings belong to this task.
     if(task.initialRegressions!==undefined&&s.guard.regressionCount>task.initialRegressions){
@@ -232,11 +234,11 @@ export function createCost(version){
     if(guard.verifyOnly)invalidate('monitor-error')
   }
   /** @param {T.Approved} s @param {string} locale @param {T.Model} model */
-  function finish(s,locale,model){
+  function finish(s,locale,model,excluded=''){
     const t=task
     if(!t)return
     if(!t.claims){task=undefined;return {reason:'empty'}}
-    inspect(s)
+    inspect(s,excluded)
     if(!matches(model)||context(s,locale,model,host)!==t.signature)invalidate('configuration')
     if(!t.calls||!t.key||t.ended.size!==t.turns.size||t.metered.size!==t.turns.size){
       t.missing=true
@@ -248,7 +250,7 @@ export function createCost(version){
     // Keep failed claims visible without pairing unrelated tasks that lack a snapshot key.
     if(t.invalid&&!t.key)t.key=digest(t.id)
     const row={id:t.id,environment:t.environment,key:t.key,arm:t.arm,language:t.language,success,critical:t.critical,
-      calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
+      calls:t.calls,claims:t.claims,followUpRequests:t.claims-1,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
       omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,
       reason:t.invalid??(t.decision==='restricted'?'restricted':undefined)}
     const prior=assess(history,t.key)
@@ -261,6 +263,19 @@ export function createCost(version){
     task=undefined
     return row
   }
+  function comparison(){
+    const last=history.at(-1)
+    if(!task&&!last)return
+    const key=task?task.key:last?.key
+    const evidence=assess(key?history:[],key)
+    const provider=(task??last)?.environment?.provider
+    const reason=task?.invalid??(task&&!task.claims?'waiting':
+      provider==='commandcode'||task?.decision==='restricted'?'restricted':evidence.reason)
+    return {baseline:'fixed',variant:'trial',unit:'tokens-per-verified-success',
+      policy:task?.policy??(reason==='qualified'?'lean':'fixed'),reason,
+      pairs:evidence.pairs,fixed:evidence.fixed.perSuccess,trial:evidence.trial.perSuccess,
+      followUpRequests:task?Math.max(0,task.claims-1):Math.max(0,(last?.claims??1)-1)}
+  }
   function report(){
     const last=history.at(-1)
     const key=task?task.key:last?.key
@@ -270,11 +285,11 @@ export function createCost(version){
       return [provider,{...summarize(group),unverified:group.filter(r=>!r.valid).length,
         attempts:group.reduce((sum,r)=>sum+r.calls,0)}]
     }))
-    return {target,providers,active:task?{environment:task.environment,id:task.id,policy:task.policy,claims:task.claims,
+    return {target,providers,comparison:comparison(),active:task?{environment:task.environment,id:task.id,policy:task.policy,claims:task.claims,
       reason:task.invalid??task.decision??'waiting'}:null,last:rows.at(-1)??null,evidence:assess(rows,key),
       totals:summarize(rows),history:rows}
   }
-  return {start,claim,event,record,inspect,finish,invalidate,report,
+  return {start,claim,event,record,inspect,finish,invalidate,report,comparison,
     /** @param {number} turn */
     hasEnded(turn){return task?.ended.has(turn)??false},
     /** @param {number} turn @param {string} text */

@@ -87,6 +87,10 @@ module.exports = {
           const meter=JSON.parse(await run('cost'))
           assert.equal(meter.active.policy,'fixed')
           assert.equal(meter.active.claims,1)
+          assert.equal(meter.comparison.baseline,'fixed')
+          assert.equal(meter.comparison.pairs,0)
+          assert.equal(meter.comparison.unit,'tokens-per-verified-success')
+          assert.deepEqual(JSON.parse(await run('results')).comparison,meter.comparison)
           const noUsage=JSON.parse(await run('cost finish'))
           assert.equal(noUsage.valid,false)
           assert.equal(noUsage.tokens,null)
@@ -102,6 +106,7 @@ module.exports = {
           a.session.append('turn/end',{turn:2,reason:{kind:'completed'}})
           const measured=JSON.parse(await run('cost finish'))
           assert.equal(measured.tokens,30)
+          assert.equal(measured.followUpRequests,0)
           if(current){
             assert.equal(measured.environment.provider,target.provider)
             assert.equal(measured.environment.model,target.model)
@@ -215,6 +220,16 @@ module.exports = {
               return (await res.json()).result.value.report
             }
             assert.equal((await query(review.session.id)).state,'missing-fallback')
+            const alias=await create()
+            alias.ctx.emit('agent/inbox/claimed',{agent:alias,turn:1,message:{
+              source:{kind:'user'},content:[{type:'text',text:'Truncate a Unicode filename'}]}})
+            alias.ctx.emit('session/event',alias.session,{type:'assistant/message',seq:1,data:{
+              turn:1,step:1,message:{id:crypto.randomUUID(),role:'assistant',source:selection,
+                content:[{type:'text',text:'~~~js\nconst C=Intl.Segmenter;\nnew C()\n~~~'}]}
+            }})
+            const evidence=await query(alias.session.id)
+            assert.equal(evidence.state,'missing-fallback')
+            assert.deepEqual(evidence.details.map(d=>[d.line,d.column]),[[2,1]])
             assert.equal(await query((await create()).session.id),null)
           }
           fs.writeFileSync(path.join(process.env.DSH_HOME,'panel.txt'),connection?'passed':'no-connection')

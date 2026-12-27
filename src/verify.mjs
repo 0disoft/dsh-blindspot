@@ -343,8 +343,10 @@ export function createSession(scope,mode,dual=false,cost){
     if(pending.size)return
     const last=records.at(-1)
     if(!last?.after||!['passed','failed','proposed'].includes(last.status))return
-    try{if(snapshot(scope).hash===last.after)return}catch{}
-    record('unverified','external-change')
+    let matches=false
+    try{matches=snapshot(scope).hash===last.after}catch{}
+    if(!matches)record('unverified','external-change')
+    return {expected:[last.after],matches}
   }
   /** @param {number} [number] */
   function patch(number){

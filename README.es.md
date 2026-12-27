@@ -1,4 +1,4 @@
-# Blindspot · v1.16.0
+# Blindspot · v1.21.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -10,13 +10,19 @@ Desde 1.12, los límites de dos recordatorios y 256 caracteres solo afectan al m
 
 Para `text` se analizan automáticamente las respuestas JavaScript y escrituras completas JS autorizadas sin ejecutar código. Consulta `/blindspot status` o `polyfill` en `/blindspot results`. `missing-fallback` indica una posible omisión, `unverified` una duda y `null` la ausencia de diagnóstico. Límite de 65 536 unidades UTF-16 por entrada. Prueba sin la API.
 
+Para un alias directo como `const C = Intl.Segmenter; new C()` en el mismo ámbito, el aviso señala la llamada al constructor. Si hay una condición de protección, una alternativa o una referencia ambigua, el resultado queda sin verificar.
+
 Desde 1.13, `polyfillReport.state` distingue `not-run` de `no-target`. `details` guarda hasta 32 motivos con origen, bloque, línea y columna desde 1, sin texto original. `omitted` cuenta el resto. Errores de análisis, TS/JSX no compatible, exceso de tamaño y posibles polyfills externos quedan sin verificar.
 
 El diagnóstico ampliado comprueba el JS final tras una edición autorizada correcta con hashes coincidentes. Para tres archivos autorizados, `persist` simula rechazos, excepciones y reintentos sin ejecutar código del proyecto ni elegir parches. Desactiva `extendedChecks` para conservar solo las comprobaciones originales.
 
+Activa **Respuestas tardías** en las comprobaciones ampliadas con la regla `stale` (opción desactivada por defecto). En respuestas pertinentes y cambios JS aprobados se analiza una sola función síncrona con ocho combinaciones de `open`, `worker` y `round`. Si acepta una respuesta tardía, el panel y `/blindspot results` muestran un ejemplo sintético. Las rutas desconocidas quedan sin verificar.
+
 Las mediciones de la cuenta oficial y Command Code se separan. Si faltan versión del host, compilación, nivel de razonamiento o uso, se mantiene la política fija. La selección sin conexión no mide calidad ni ahorro de tokens.
 
 Abre el panel de sesión para ver los motivos y los siguientes pasos sin comandos. Si el host no identifica la sesión activa, usa `/blindspot results`.
+
+Si no hay resultados ni comparaciones de coste, el panel queda vacío. Si la consulta falla o tarda más de cinco segundos, pulsa **Reintentar** para recargar el diagnóstico de la sesión sin volver a llamar al modelo.
 
 `persist` comprueba que un fallo al guardar en local no deje mensajes de éxito ni saldos incorrectos.
 
@@ -24,9 +30,9 @@ La vista previa y `--explain` muestran los mismos identificadores, códigos de e
 
 ## Instalación
 
-**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **Recordatorios automáticos y ajustes**
+**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **Recordatorios automáticos y ajustes**
 
-Usa el archivo local para instalar 1.16.0. El comando npm instala 1.11.2 sin los nuevos diagnósticos.
+Consulta la versión publicada con `npm view dsh-blindspot@latest version`. El comando de instalación fija la versión 1.11.2 sin los nuevos diagnósticos. Hasta que npm publique la 1.21.0, usa el archivo local.
 
 Desde la versión 1.11.2, Blindspot comprueba las API de DSH al iniciar. Las versiones posteriores de DSH pueden cargarlo si mantienen la compatibilidad.
 
@@ -41,7 +47,7 @@ Para instalar sin conexión, guarda el archivo en una carpeta permanente y abre 
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -104,7 +110,7 @@ node tools/rules.mjs --lang es --task "Guarda los pedidos y los pagos en dos tab
 Conserva el paquete anterior. Instala el nuevo en el mismo perfil, reinicia y comprueba la versión. Para volver atrás, ejecuta los dos primeros comandos y reinicia. El último comando desinstala el complemento.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -162,5 +168,7 @@ El registro es opcional. Tras reiniciar, autoriza el mismo alcance y opciones. A
 Una regresión grave reproducible tras aplicar un cambio suspende solo esa versión en el proyecto. Se mantienen las comprobaciones y los avisos. Usa `/blindspot guard` y luego `/blindspot guard recheck <transform>` para solicitar una nueva autorización tras verificar. Con `--journal` la suspensión persiste tras reiniciar. Si falla el monitor, solo se verifica.
 
 ## `/blindspot cost`
+
+El panel y `status` muestran tokens por éxito verificado de fixed / trial, pares válidos, solicitudes posteriores de la tarea actual o anterior y el motivo de la decisión. Los bytes omitidos y las pruebas A/B/C no influyen en la selección automática.
 
 Tras autorizar, usa `/blindspot cost start` antes de la tarea y `/blindspot cost finish` al terminar, incluidos los reintentos. Consulta `/blindspot cost`. Compara `cost fixed` y `cost trial` con entradas idénticas y cierra cada tarea por separado. Se requieren tres pares, un ahorro mínimo del 15% por éxito verificado, la misma tasa de finalización o mejor y cero regresiones graves. Sin datos de uso se mantiene la política fija. No hay llamadas adicionales al modelo.

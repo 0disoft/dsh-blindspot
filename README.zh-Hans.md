@@ -1,4 +1,4 @@
-# Blindspot · v1.16.0
+# Blindspot · v1.21.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -10,13 +10,19 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 启用 `text` 规则时，自动静态检查 JavaScript 回复和经批准的 JS 整文件写入，不执行代码。查看 `/blindspot status` 或 `/blindspot results` 中的 `polyfill`。`missing-fallback` 表示可能缺少备用实现，`unverified` 表示无法确认，`null` 表示无诊断。每次输入限 65,536 个 UTF-16 码元。请禁用 API 测试实际行为。
 
+对于同一作用域内的直接别名（如 `const C = Intl.Segmenter; new C()`），警告指向构造函数调用。存在条件保护、回退实现或引用不明确时，结果仍为未验证。
+
 从 1.13 起，`polyfillReport.state` 区分未运行（`not-run`）与无目标（`no-target`）。`details` 最多记录 32 条原因、输入来源及从 1 开始的代码块号、行号和列号，不保存原文。`omitted` 表示省略条数。解析失败、不支持的 TS/JSX、输入过长或可能存在外部补丁时均无法确认。
 
 扩展诊断仅在已批准的单次编辑成功且哈希匹配时检查最终 JS 文件。对于已批准的三个文件，`persist` 模拟拒绝、异常与重试，不运行项目代码或选择补丁。关闭 `extendedChecks` 可仅保留原有检查。
 
+在扩展检查中开启**迟到的响应**（默认关闭），并启用 `stale` 规则。针对相关回复和已获批准的 JS 写入或编辑，静态分析单个同步任务更新函数中 `open`、`worker` 和 `round` 的八种组合。若迟到的响应会更改任务，面板和 `/blindspot results` 会显示一个合成示例。无法解析的路径保留为未验证。
+
 官方账户与 Command Code 的成本分开记录。主机、构建、推理强度或用量不明时保持固定策略。离线提示选择不能证明代码质量或令牌节省。
 
 打开会话面板即可查看回退诊断依据和后续操作。若主机无法识别当前会话，请使用 `/blindspot results`。
+
+没有诊断结果和成本比较时，面板保持空白。请求失败或超过 5 秒时，点击**重试**即可重新加载当前会话的诊断，不会再次调用模型。
 
 `persist` 检查本地存储失败后是否仍显示成功或错误余额。
 
@@ -24,9 +30,9 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 ## 安装
 
-**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **自动提示和设置**
+**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **自动提示和设置**
 
-请使用以下本地压缩包安装 1.16.0。npm 命令安装的是不含新诊断功能的 1.11.2。
+用 `npm view dsh-blindspot@latest version` 查询当前发布版本。下方命令固定安装不含新诊断功能的 1.11.2。在 npm 发布 1.21.0 前，请使用本地压缩包。
 
 从 1.11.2 起，Blindspot 在启动时检查所需的 DSH API。只要这些 API 保持兼容，更新 DSH 后仍可继续使用。
 
@@ -41,7 +47,7 @@ dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -104,7 +110,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -162,5 +168,7 @@ export function apply(state,id){state.push(id)}
 应用后可重复出现的严重回归仅暂停当前项目中的对应修复器版本，保留检查和提示。使用 `/blindspot guard` 查看，使用 `/blindspot guard recheck <transform>` 复查，通过后需要重新授权。启用 `--journal` 后暂停记录在重启后保留。监测出错时仅执行验证。
 
 ## `/blindspot cost`
+
+会话面板和 `status` 显示 fixed / trial 每次验证成功的令牌数、有效配对、当前或上次任务的后续请求数和判定原因。省略的字节和首次提交 A/B/C 实验不参与自动选择。
 
 授权后，在任务开始前运行 `/blindspot cost start`，最后一次回复后运行 `/blindspot cost finish`。重试计入同一任务。用 `/blindspot cost` 查看统计。在相同输入下依次执行 `cost fixed` 和 `cost trial`，分别结束。自动选择要求至少三对样本、每次验证成功的总令牌数减少至少 15%、完成率不下降且无严重回归。使用量缺失时保持固定策略。不额外调用模型。

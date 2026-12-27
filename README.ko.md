@@ -1,4 +1,4 @@
-# Blindspot · v1.16.0
+# Blindspot · v1.21.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -10,13 +10,19 @@ Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작�
 
 `text` 규칙이 적용되면 JavaScript 답변과 승인된 JS 파일 전체 쓰기를 자동으로 분석합니다. 코드를 실행하지 않습니다. 현재 요청의 경고는 `/blindspot status`에서 확인하세요. `/blindspot results`의 `polyfill` 값은 `new Intl.Segmenter()`의 대체 구현 누락이 의심되면 `missing-fallback`, 판단이 어려우면 `unverified`, 진단이 없으면 `null`입니다. 검사 한도는 입력당 UTF-16 코드 단위 65,536개입니다. 실제 동작은 API를 끈 상태에서 별도로 테스트하세요.
 
+`const C = Intl.Segmenter; new C()`처럼 같은 범위에서 직접 선언한 별칭은 생성자를 호출한 위치에 경고를 표시합니다. 가드나 대체 구현이 있거나 참조가 불확실하면 판정을 보류합니다.
+
 1.13부터 `polyfillReport.state`로 미실행(`not-run`)과 대상 없음(`no-target`)을 구분합니다. `details`에 원문 없이 사유, 입력 출처, 1부터 시작하는 블록·행·열을 최대 32건 기록하고 초과 건수는 `omitted`에 표시합니다. 파싱 실패, 미지원 TS/JSX, 용량 초과, 외부 폴리필 가능성은 판정을 보류합니다.
 
 확장 진단은 승인된 단일 편집이 성공하고 해시가 일치할 때만 최종 JS 파일을 검사합니다. 승인된 세 파일의 저장 흐름은 `persist` 참조 모형으로 거부·예외·재시도를 점검합니다. 프로젝트 코드를 실행하거나 패치를 선택하지 않습니다. `extendedChecks`를 끄면 기존 검사만 유지됩니다.
 
+확장 검사에서 **늦은 응답 검사**를 켜고 `stale` 규칙을 유지하세요. 기본값은 꺼짐입니다. 관련 답변과 승인된 JS 쓰기·편집에서 단일 동기 작업 갱신 함수를 `open`, `worker`, `round`의 8가지 조합으로 검사합니다. 늦은 응답이 반영되면 패널과 `/blindspot results`에 재현 입력 한 개가 표시됩니다. 해석할 수 없는 경로는 판정을 보류하며 코드를 실행하거나 수정하지 않습니다.
+
 공식 계정과 Command Code의 비용 기록을 분리합니다. 호스트·빌드·추론 강도·사용량이 불명확하면 고정 정책을 유지합니다. 오프라인 지침 선택 결과로 코드 품질이나 토큰 절감 효과를 판단할 수 없습니다.
 
 세션 패널에서 명령어 없이 대체 구현 진단 근거와 다음 조치를 확인할 수 있습니다. 현재 세션을 식별할 수 없는 호스트에서는 `/blindspot results`를 사용하세요.
+
+표시할 진단과 비용 비교가 모두 없으면 패널은 비어 있습니다. 조회에 실패하거나 5초가 지나면 **다시 시도**로 현재 세션의 진단만 새로 불러올 수 있습니다. 모델을 다시 호출하지 않습니다.
 
 `persist`는 로컬 저장 실패 후 성공 표시나 잔액 변경이 남는지 점검합니다.
 
@@ -24,9 +30,9 @@ Blindspot은 DeepSeek Harness에서 모델이나 제공자에 관계없이 작�
 
 ## 설치
 
-**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **자동 지침 및 설정 화면**
+**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **자동 지침 및 설정 화면**
 
-1.16.0을 사용하려면 아래 로컬 압축 파일을 설치하세요. npm 명령은 새 진단 기능이 없는 1.11.2를 설치합니다.
+`npm view dsh-blindspot@latest version`으로 공개 버전을 확인하세요. 아래 명령은 새 진단 기능이 없는 1.11.2를 설치합니다. npm에 1.21.0이 올라오기 전에는 로컬 압축 파일을 사용하세요.
 
 1.11.2부터 시작할 때 필요한 DSH 기능을 확인합니다. 하네스 업데이트 후에도 해당 API가 호환되면 계속 사용할 수 있습니다.
 
@@ -41,7 +47,7 @@ dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -104,7 +110,7 @@ node tools/rules.mjs --lang ko --task "PostgreSQL의 두 테이블에 주문과 
 이전 패키지를 보관하고 같은 프로필에 새 파일을 설치한 뒤 재시작하여 버전을 확인하세요. 되돌리려면 아래 두 명령을 실행하고 재시작하세요. 마지막 명령은 플러그인을 제거합니다.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -162,5 +168,7 @@ export function apply(state,id){state.push(id)}
 실제 반영된 결과에서 새 중대 회귀가 반복되면 해당 프로젝트의 수정기 버전만 중지합니다. 검증과 지침은 계속됩니다. `/blindspot guard`로 확인하고 `/blindspot guard recheck <transform>`으로 재검사하세요. 통과 후 새 승인이 필요합니다. `--journal` 사용 시 중지 기록은 재시작 후에도 유지됩니다. 감시 오류가 발생하면 검증만 수행합니다.
 
 ## `/blindspot cost`
+
+세션 패널과 `status`에서 fixed / trial 검증 성공당 토큰, 유효 쌍, 현재 또는 직전 작업의 후속 요청 수와 판정 이유를 확인하세요. 생략 바이트와 첫 제출 A/B/C 실험은 자동 선택 근거에 포함하지 않습니다.
 
 승인 후 작업 전에 `/blindspot cost start`, 마지막 응답 후 `/blindspot cost finish`를 실행하세요. 재요청은 같은 작업에 포함하고 `/blindspot cost`로 결과를 확인하세요. 비교하려면 동일한 시작 상태와 첫 요청으로 `cost fixed`와 `cost trial`을 순서대로 실행하고 각각 종료하세요. 최소 3쌍에서 검증 성공당 총토큰이 15% 이상 줄고 완료율이 유지되며 중대 회귀가 없어야 자동 선택합니다. 사용량이 누락되면 고정 정책을 사용합니다. 추가 모델 호출은 없습니다.

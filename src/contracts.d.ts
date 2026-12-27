@@ -111,7 +111,7 @@ export interface Session {
   begin(exec:Exec,expire?:()=>void,save?:Save): string | Row | undefined
   end(exec:Exec,result:Result,generation?:string): Row | undefined
   cancel(reason:string,keepPasses?:boolean): void
-  refresh(): void
+  refresh(): {expected:string[];matches:boolean} | undefined
   patch(number?:number): string | undefined
   recheck(hashes:string[],recovery:Recovery,targets?:string[][],cap?:number):Row
 }
@@ -194,6 +194,11 @@ export interface PolyfillDetail {
   line:number|null
   column:number|null
 }
+type StaleInput={worker:string;round:number;pages:number}
+export type StaleReport={source:'reply'|'write'|'edit'} & (
+  {outcome:'passed'|'unverified'} |
+  {outcome:'failed';violations:('open'|'worker'|'round')[];example:{job:StaleInput & {open:boolean};reply:StaleInput}}
+)
 export type PersistReport=ReturnType<typeof import('./flow.mjs').persistDiagnostic>
 export interface PolyfillReport {
   method?:'full'|'reused'

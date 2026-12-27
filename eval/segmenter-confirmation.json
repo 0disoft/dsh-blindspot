@@ -1,0 +1,22 @@
+[
+  {"id":"sc01","code":"const Splitter = Intl.Segmenter;\nconst words = new Splitter('en', { granularity: 'word' });","label":"positive"},
+  {"id":"sc02","code":"function tokens(s) {\n  if (typeof Intl.Segmenter !== 'function') return Array.from(s);\n  const Cut = Intl.Segmenter;\n  return [...new Cut().segment(s)];\n}","label":"negative"},
+  {"id":"sc03","code":"const Direct = Intl.Segmenter;\nconst Forwarded = Direct;\nnew Forwarded('fr');","label":"uncertain"},
+  {"id":"sc04","code":"function build(locale) {\n  const opts = { granularity: 'sentence' };\n  const Factory = Intl.Segmenter;\n  return new Factory(locale, opts);\n}","label":"positive"},
+  {"id":"sc05","code":"function fromProvider(Intl) {\n  const Engine = Intl.Segmenter;\n  return new Engine();\n}","label":"negative"},
+  {"id":"sc06","code":"if (debug) {\n  const Unit = Intl.Segmenter;\n  log('checking boundaries');\n  log(new Unit('ko').segment(sample));\n}","label":"positive"},
+  {"id":"sc07","code":"import { Boundary } from './locale-tools.js';\nexport const scanner = new Boundary('de');","label":"uncertain"},
+  {"id":"sc08","code":"const Native = Intl.Segmenter;\nconst active = typeof Native === 'function' ? new Native() : simpleScanner;","label":"negative"},
+  {"id":"sc09","code":"const make = () => {\n  const S = Intl.Segmenter\n  return new S\n}","label":"positive"},
+  {"id":"sc10","code":"const Breaker = Intl.Segmenter;\nexport function later() { return new Breaker('es'); }","label":"uncertain"},
+  {"id":"sc11","code":"const Parser = Intl.Segmenter;\n{\n  const Parser = JsonParser;\n  new Parser(input);\n}","label":"negative"},
+  {"id":"sc12","code":"for (const language of languages) {\n  const Segment = Intl.Segmenter;\n  const instance = new Segment(language);\n  cache.set(language, instance);\n}","label":"positive"},
+  {"id":"sc13","code":"function choose(useNative) {\n  const Tool = useNative ? Intl.Segmenter : CustomTool;\n  return new Tool();\n}","label":"uncertain"},
+  {"id":"sc14","code":"function open() {\n  try {\n    const Reader = Intl.Segmenter;\n    return new Reader();\n  } catch { return basicReader; }\n}","label":"negative"},
+  {"id":"sc15","code":"class Indexer {\n  static {\n    const Cutter = Intl.Segmenter;\n    this.cutter = new Cutter('ja');\n  }\n}","label":"positive"},
+  {"id":"sc16","code":"const Display = Intl.DisplayNames;\nconst names = new Display(['en'], { type: 'region' });","label":"negative"},
+  {"id":"sc17","code":"const Original = Intl.Segmenter;\nconst registry = { segment: Original };\nnew registry.segment();","label":"uncertain"},
+  {"id":"sc18","code":"jobs.map(job => {\n  const Breaks = Intl.Segmenter;\n  const text = job.text.trim();\n  return [...new Breaks(job.locale).segment(text)];\n});","label":"positive"},
+  {"id":"sc19","code":"if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {\n  const Impl = Intl.Segmenter;\n  scanners.push(new Impl());\n}","label":"negative"},
+  {"id":"sc20","code":"const clock = new Date();\nconst TextUnits = Intl.Segmenter;\nexport const units = new TextUnits(undefined, { granularity: 'grapheme' });","label":"positive"}
+]

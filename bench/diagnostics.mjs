@@ -8,12 +8,13 @@ import {createHash} from 'node:crypto'
 import release from '../rules/manifest.json' with {type:'json'}
 
 const digest=s=>createHash('sha256').update(s).digest('hex')
-const archive=resolve('dist/dsh-blindspot-'+release.rollback+'.tgz')
+const archive=resolve(process.argv[2]??'dist/dsh-blindspot-'+release.rollback+'.tgz')
 const dir=mkdtempSync(join(tmpdir(),'blindspot-perf-'))
 const task='Truncate a Unicode filename with truncateLabel. Scan and delete files.'
 const code='new Intl.Segmenter()'
 const large='// '+'x'.repeat(64000)+'\n'+code
 const blocks=('~~~js\nif(Intl.Segmenter) '+code+'\n~~~\n').repeat(48)+'~~~js\n'+code+'\n~~~'
+const aliases=Array.from({length:128},(_,i)=>'const C'+i+'=Intl.Segmenter; new C'+i+'()').join(';\n')
 const variants=[code,'if(Intl.Segmenter) '+code]
 const hashes=variants.map(digest)
 const file=join(dir,'sample.js')
@@ -29,7 +30,7 @@ async function engine(root,version){
   const scope={root:dir,file,id:'sample',name:'sample.js'}
   const agent={session:{}},approved={scope,reuse:'on'}
   const reviews=createReviews(()=>'model',()=>true,()=>{},()=>approved,()=>true,()=>true)
-  reviews.start(agent,1)
+  reviews.start(agent,1,[{id:'text'}])
   const sessions=Array.from({length:8},(_,i)=>{
     const hints=createHints()
     hints.start(planRequest(task,undefined,'en').selected,task)
@@ -42,14 +43,14 @@ async function engine(root,version){
   }
   return {
     selection:()=>planRequest(task,undefined,'en').selected.map(r=>r.id),
-    large:()=>inspect(large),blocks:()=>inspect(blocks),
+    large:()=>inspect(large),blocks:()=>inspect(blocks),aliases:()=>inspect(aliases),
     sessions:()=>sessions.map(assemble=>assemble()),
     repeated:i=>{
       const exec={agent,token:{},name:'write',arguments:{file_path:file,content:variants[i]}}
       reviews.begin(exec)
       reviews.end(exec,{isError:false,value:{path:file}},approved,
         {execution:{},verification:{},before:hashes[1-i],after:hashes[i]})
-      return reviews.result(agent)
+      return reviews.results?reviews.results(agent).report:reviews.result(agent)
     }
   }
 }
@@ -70,6 +71,27 @@ function measure(name,fn,n){
   times.sort((a,b)=>a-b)
   return {outputs,p95:times[Math.ceil(n*.95)-1],heap:peak-start,hitRate:name==='repeated'?hits/n:null}
 }
+function compareOutputs(name,before,after){
+  if(name!=='aliases')return assert.deepEqual(before,after)
+  if(before[0].state==='missing-fallback'){
+    assert.deepEqual(before,after)
+    return
+  }
+  for(const [reports,state,reason] of [[before,'unverified','indirect'],[after,'missing-fallback','unguarded']]){
+    assert.equal(reports.length,2)
+    for(const r of reports){
+      assert.equal(r.state,state)
+      assert.equal(r.details.length,32)
+      assert.equal(r.omitted,96)
+      for(const [i,d] of r.details.entries()){
+        assert.equal(d.reason,reason)
+        assert.equal(d.line,i+1)
+        assert.equal(d.column,aliases.split('\n')[i].indexOf(reason==='unguarded'?'new ':'Intl.')+1)
+      }
+    }
+  }
+}
+
 try{
   execFileSync('tar',['-xf',archive,'-C',dir])
   const engines=await Promise.all([engine(join(dir,'package'),release.rollback),engine(resolve('.'),release.plugin)])
@@ -79,7 +101,7 @@ try{
     const short=name==='selection'||name==='sessions'
     const n=short?10000:samples
     const warm=engines.map(e=>measure(name,e[name],100).outputs)
-    assert.deepEqual(warm[0],warm[1])
+    compareOutputs(name,warm[0],warm[1])
     if(name==='blocks'||name==='large')assert.equal(warm[0][0].state,'missing-fallback')
     if(name==='repeated')assert.deepEqual(warm[0].map(r=>r.state),['missing-fallback','unverified'])
     for(let i=0;i<7;i++){
@@ -100,7 +122,7 @@ try{
           rounds[k].push({...memory,p95:times[k].sort((a,b)=>a-b)[Math.ceil(n*.95)-1]})
         }
       }
-      assert.deepEqual(rounds[0][i].outputs,rounds[1][i].outputs)
+      compareOutputs(name,rounds[0][i].outputs,rounds[1][i].outputs)
     }
     const [before,after]=rounds.map(rows=>({p95ms:median(rows.map(r=>r.p95)),
       sampledHeapBytes:median(rows.map(r=>r.heap)),hitRate:rows[0].hitRate,rounds:rows.map(r=>r.p95)}))
@@ -108,6 +130,6 @@ try{
     results[name]={before,after,samples:n,heapSamples:samples,change,accepted:change<=.10}
   }
   console.log(JSON.stringify({before:release.rollback,after:release.plugin,baselineHash:digest(readFileSync(archive)),
-    inputs:digest(JSON.stringify([task,large,blocks,variants])),node:process.version,cpu:cpus()[0].model,
+    inputs:digest(JSON.stringify([task,large,blocks,aliases,variants])),node:process.version,cpu:cpus()[0].model,
     results,accepted:Object.values(results).every(r=>r.accepted)},null,2))
 }finally{rmSync(dir,{recursive:true,force:true})}

@@ -1,4 +1,4 @@
-# Blindspot · v1.16.0
+# Blindspot · v1.21.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -10,13 +10,19 @@ Depuis la version 1.12, les limites de deux rappels et de 256 caractères concer
 
 Pour `text`, les réponses JavaScript et les écritures complètes JS autorisées sont analysées automatiquement sans exécution. Consultez `/blindspot status` ou `polyfill` dans `/blindspot results`. `missing-fallback` indique un repli apparemment absent, `unverified` une incertitude et `null` aucun diagnostic. Limite de 65 536 unités UTF-16 par entrée. Testez sans API.
 
+Pour un alias direct comme `const C = Intl.Segmenter; new C()` dans la même portée, l’avertissement indique l’appel du constructeur. Les gardes, les solutions de repli et les références ambiguës restent non vérifiées.
+
 Depuis 1.13, `polyfillReport.state` distingue `not-run` de `no-target`. `details` conserve 32 motifs au plus avec origine, bloc, ligne et colonne à partir de 1, sans texte source. `omitted` compte les autres. Erreurs d’analyse, TS/JSX non pris en charge, dépassement de taille et éventuels polyfills externes restent non vérifiés.
 
 Le diagnostic étendu vérifie le JS final après une modification unitaire autorisée et réussie si les empreintes concordent. Pour trois fichiers autorisés, `persist` simule refus, exceptions et nouvelles tentatives sans exécuter le code du projet ni choisir de correctif. Désactivez `extendedChecks` pour garder les contrôles initiaux.
 
+Activez **Réponses tardives** dans les contrôles étendus avec la règle `stale` (option désactivée par défaut). Pour les réponses pertinentes et les modifications JS approuvées, une seule fonction synchrone est analysée sur huit combinaisons de `open`, `worker` et `round`. En cas de mise à jour tardive, le panneau et `/blindspot results` affichent un exemple synthétique. Les chemins inconnus restent non vérifiés.
+
 Les mesures du compte officiel et de Command Code sont séparées. Sans version de l’hôte, build, effort de raisonnement ou consommation, la politique reste fixe. La sélection hors ligne ne mesure ni la qualité du code ni les économies de jetons.
 
 Ouvrez le panneau de session pour consulter les indices et la suite sans commande. Si l’hôte ne reconnaît pas la session active, utilisez `/blindspot results`.
+
+Le panneau reste vide en l’absence de résultats et de comparaison de coût. En cas d’échec ou après cinq secondes, sélectionnez **Réessayer** pour recharger le diagnostic de la session sans solliciter à nouveau le modèle.
 
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
 
@@ -24,9 +30,9 @@ L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs 
 
 ## Installation
 
-**npm · 1.11.2**  ·  **1.16.0 (.tgz)**  ·  **Rappels automatiques et paramètres**
+**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **Rappels automatiques et paramètres**
 
-Utilisez l’archive locale pour installer 1.16.0. La commande npm installe 1.11.2 sans les nouveaux diagnostics.
+Vérifiez la version publiée avec `npm view dsh-blindspot@latest version`. La commande ci-dessous installe la version 1.11.2 sans les nouveaux diagnostics. Utilisez l’archive locale en attendant la publication de la version 1.21.0 sur npm.
 
 Depuis la version 1.11.2, Blindspot vérifie les API de DSH au démarrage. Les versions plus récentes de DSH peuvent le charger si ces API restent compatibles.
 
@@ -41,7 +47,7 @@ Pour une installation hors ligne, conservez l’archive dans un dossier permanen
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.16.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -104,7 +110,7 @@ node tools/rules.mjs --lang fr --task "Enregistre les commandes et les paiements
 Conservez l’ancien paquet. Installez la nouvelle version dans le même profil, redémarrez et vérifiez la version. Pour revenir en arrière, exécutez les deux premières commandes et redémarrez. La dernière commande supprime le module.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.15.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
@@ -162,5 +168,7 @@ Le journal est facultatif. Après redémarrage, autorisez les mêmes fichiers et
 Une régression grave reproduite après application suspend uniquement la version concernée dans ce projet. Vérifications et rappels restent actifs. Consultez `/blindspot guard` puis `/blindspot guard recheck <transform>` pour demander une nouvelle autorisation après vérification. Avec `--journal`, les suspensions persistent au redémarrage. En cas d’erreur de surveillance, seule la vérification reste active.
 
 ## `/blindspot cost`
+
+Le panneau et `status` affichent les jetons par réussite vérifiée pour fixed / trial, les paires valides, les demandes de suivi de la tâche en cours ou précédente et le motif de la décision. Les octets omis et les essais A/B/C sont exclus de la sélection automatique.
 
 Après autorisation, lancez `/blindspot cost start` avant la tâche et `/blindspot cost finish` après la dernière réponse, relances comprises. Consultez `/blindspot cost`. Comparez `cost fixed` et `cost trial` sur des entrées identiques en clôturant chaque tâche séparément. La sélection exige trois paires, au moins 15% de jetons en moins par réussite vérifiée, un taux de réussite préservé et aucune régression grave. Sans données, la politique reste fixe. Aucun appel supplémentaire au modèle.
