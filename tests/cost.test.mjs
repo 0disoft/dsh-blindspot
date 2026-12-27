@@ -132,6 +132,31 @@ function setup(t,model=official,version='0.4.0-alpha.1'){
   return {start,job,run,report,claim,render,emit,message,write,end,finish}
 }
 
+for(const [same,changed] of [
+  ['parallel 1','parallel 2'],['trim observe','trim off'],
+  ['reuse on','reuse off'],['attribution on','attribution off']
+])test(same+' preserves measured usage unless the setting actually changes',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  h.start('trial')
+  await h.write(corrected)
+  h.message(80)
+  h.end()
+  assert.equal(h.run(same).kind,'success')
+  const row=h.finish()
+  assert.equal(row.valid,true)
+  assert.equal(row.tokens,80)
+  assert.equal(h.report().evidence.pairs,1)
+
+  h.start('fixed')
+  h.message(100)
+  h.end()
+  assert.equal(h.run(changed).kind,'success')
+  assert.equal(h.run(same).kind,'success')
+  assert.equal(h.finish().reason,'configuration')
+  assert.equal(h.report().evidence.pairs,0)
+})
+
 test('failed claims stay visible as isolated tasks without retiring an unrelated pair',async t=>{
   const h=setup(t)
   await h.job('fixed',100)

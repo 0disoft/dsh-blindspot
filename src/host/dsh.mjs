@@ -351,32 +351,34 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       }
       if(action==='parallel'){
         if(!session||!['1','2','4'].includes(task))return response(hint(t),'error')
-        session.cost.invalidate('configuration')
+        if(attempts.limit(session)!==Number(task))session.cost.invalidate('configuration')
         return response(status+' · parallel '+attempts.limit(session,Number(task)))
       }
       if(action==='trim'){
         if(session?.scope.files)return response(t.bundleAccess,'error')
         if(!session||!['observe','on','off'].includes(task))return response(hint(t),'error')
-        session.cost.invalidate('configuration')
+        if(session.hints.stats.mode!==task)session.cost.invalidate('configuration')
         session.hints.setMode(task)
         return response(status+' · trim '+task)
       }
       if(action==='reuse'){
         if(session&&!('setReuse' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
-        session.cost.invalidate('configuration')
-        session.hints.invalidate()
-        if(session.reuseRequested!==(task==='on'))attempts.revoke(session,'policy-change')
-        session.setReuse(task==='on')
+        if(session.reuseRequested!==(task==='on')){
+          session.cost.invalidate('configuration')
+          attempts.revoke(session,'policy-change')
+          session.setReuse(task==='on')
+        }
         return response(status+' · reuse '+session.reuse)
       }
       if(action==='attribution'){
         if(session&&!('setAttribution' in session))return response(t.bundleAccess,'error')
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
-        session.cost.invalidate('configuration')
-        session.hints.invalidate()
-        if(session.attribution!==task)attempts.revoke(session,'policy-change')
-        session.setAttribution(task==='on')
+        if(session.attribution!==task){
+          session.cost.invalidate('configuration')
+          attempts.revoke(session,'policy-change')
+          session.setAttribution(task==='on')
+        }
         return response(status+' · attribution '+session.attribution)
       }
       if(action==='status'||action==='results')session?.refresh()
