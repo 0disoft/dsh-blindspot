@@ -25,6 +25,21 @@ test('cache and output are counted once, missing or contradictory usage cannot q
   }
 })
 
+test('completed pairs report the current window after an invalid run',()=>{
+  for(const reason of ['usage','regression','configuration']){
+    const failed={...sample('trial',null),valid:false,reason,critical:reason==='regression'}
+    const rows=[...pairs(2),failed]
+    assert.equal(assess(rows,'same').reason,reason)
+    for(let n=1;n<=3;n++){
+      rows.push(sample('fixed',100))
+      assert.equal(assess(rows,'same').reason,'unpaired')
+      rows.push(sample('trial',80))
+      assert.deepEqual(assess(rows,'same'),assess(pairs(n,80),'same'))
+    }
+    assert.equal(failed.reason,reason)
+  }
+})
+
 test('matched 15% threshold, failure costs, completion and critical regression gates',()=>{
   const report=rows=>assess(rows,'same')
   assert.equal(report(pairs(2)).policy,'fixed')

@@ -69,6 +69,7 @@ export function assess(history,key){
       fixed.push(pending)
       trial.push(row)
       pending=undefined
+      reason='insufficient'
     }
   }
   const base=summarize(fixed),test=summarize(trial)
