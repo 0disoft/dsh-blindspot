@@ -166,6 +166,7 @@ export function createCost(version){
     const t=task
     if(!t?.claims)return
     if(type==='request/header'){
+      if(count(data?.turn)&&!t.turns.has(data.turn))return
       const config=data?.header?.config
       if(!matches(config)||!same(config,t)||
           (config.reasoningEffort??data.header?.adapterDefaults?.reasoningEffort??null)!==t.effort)

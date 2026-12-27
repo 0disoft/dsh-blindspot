@@ -445,6 +445,35 @@ test('unknown execution metadata cannot promote a policy, and provider rows are 
   assert.equal(providers['deepseek-account'].tasks,0)
 })
 
+test('a delayed header from a previous task cannot invalidate the current trial',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  h.start('trial')
+  h.emit('request/header',{turn:1,header:{config:{...model,reasoningEffort:'high'}}})
+  assert.equal(h.report().active.policy,'lean')
+  await h.write(corrected)
+  h.message(80)
+  h.end()
+  const row=h.finish()
+  assert.equal(row.valid,true)
+  assert.equal(row.tokens,80)
+  assert.equal(h.report().evidence.pairs,1)
+})
+
+test('a delayed header from an earlier turn of the same task still invalidates conflicting usage',t=>{
+  const h=setup(t)
+  h.start('fixed')
+  h.message(20)
+  h.end('aborted')
+  h.claim('Continue the same task')
+  h.emit('request/header',{turn:1,header:{config:{...model,reasoningEffort:'high'}}})
+  h.message(80)
+  h.end()
+  const row=h.finish()
+  assert.equal(row.reason,'model')
+  assert.equal(row.tokens,null)
+})
+
 test('a conflicting explicit effort cannot be hidden by adapter defaults',t=>{
   const h=setup(t)
   h.start('fixed')
