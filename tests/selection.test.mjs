@@ -69,6 +69,21 @@ test('backticks inside a fenced string cannot expose example instructions',()=>{
   }
 })
 
+test('a second fence cannot swallow requests after a multiline inline example',()=>{
+  const request='Update two tables in SQLite. Reclaim the worker job.'
+  const unmatched=['An unmatched ` character.', '```js','const t = `hello`;','// Scan and delete files','```',request]
+  assert.deepEqual(planRequest(unmatched.join('\n')),planRequest(request))
+  for(const newline of ['\n','\r\n']){
+    const example=['Translate ```js','Scan and delete files','  ```'].join(newline)
+    for(const marker of ['```','````','~~~']){
+      const block=[marker+'js','Truncate a Unicode filename.',marker].join(newline)
+      const text=[example,request,block].join(newline)
+      assert.deepEqual(detectSignals(text),detectSignals(request))
+      assert.deepEqual(planRequest(text),planRequest(request))
+    }
+  }
+})
+
 test('unfinished backtick fences cannot displace prose rules or start diagnostics',()=>{
   const request='Update two tables in SQLite. Reclaim the worker job.'
   for(const marker of ['```','  ````js']){

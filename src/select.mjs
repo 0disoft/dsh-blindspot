@@ -28,39 +28,34 @@ const inlineCode=/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(
 
 // Keep fenced examples out of both signal detection and the per-clause budget.
 /** @param {string} task */
-function withoutFences(task){
+function withoutCode(task){
   if(!task.includes('~~~')&&!task.includes('```'))return task
-  let fence='',start=0,opening=0
   const prose=[]
-  for(const match of task.matchAll(/^ {0,3}(~{3,}|`{3,})([^\r\n]*)/gm)){
-    const [,marker,tail]=match
-    if(fence){
-      if(marker.startsWith(fence)&&!tail.trim()){
-        prose.push(task.slice(start,opening))
-        start=match.index+match[0].length
-        fence=''
-      }
-    }else if(marker[0]==='~'||!tail.includes('`')){
-      opening=match.index
-      fence=marker
+  // Match multiline inline examples before their closing line can open a fence.
+  // Short inline quotes must not pair with template strings inside a block.
+  const token=/^ {0,3}(?:(~{3,})[^\r\n]*|(`{3,})[^`\r\n]*$)|(?<!`)(`{3,})(?!`)[\s\S]*?(?<!`)\3`*/gmu
+  const closing=/^ {0,3}(~{3,}|`{3,})[^\S\r\n]*$/gm
+  let start=0,match
+  while((match=token.exec(task))){
+    prose.push(task.slice(start,match.index))
+    const marker=match[1]??match[2]
+    if(marker){
+      closing.lastIndex=token.lastIndex
+      let end
+      do{end=closing.exec(task)}while(end&&!end[1].startsWith(marker))
+      if(!end)return prose.join(' ')
+      token.lastIndex=closing.lastIndex
     }
+    start=token.lastIndex
   }
-  // An unmatched backtick line can close an inline span that started mid-line.
-  if(fence.startsWith('`')){
-    const end=task.indexOf(fence,opening)+fence.length
-    const prefix=[...prose,task.slice(start,end)].join(' ')
-    for(const span of prefix.matchAll(inlineCode)){
-      if(span.index+span[0].length===prefix.length){fence='';break}
-    }
-  }
-  prose.push(task.slice(start,fence?opening:undefined))
+  prose.push(task.slice(start))
   return prose.join(' ')
 }
 
 /** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
-  const text=withoutFences(task).replace(inlineCode,' ')
+  const text=withoutCode(task).replace(inlineCode,' ')
   if(!/[\\/]/u.test(text)) return text
   // Start only at token boundaries so path prefixes cannot leak into the prose.
   return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''))
