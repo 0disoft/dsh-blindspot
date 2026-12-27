@@ -38,6 +38,19 @@ test('path removal preserves punctuation separating independent requests',()=>{
   }
 })
 
+test('paths cannot consume adjacent clauses written without spaces',()=>{
+  const task='扫描并删除文件'
+  for(const path of ['src/app.js','C:\\src\\app.js','https://example.org/worker/retry']){
+    for(const mark of ['。','；','！','？','।']){
+      for(const text of [path+mark+task,task+mark+path]){
+        assert.deepEqual(detectSignals(text),detectSignals(task),text)
+        assert.deepEqual(planRequest(text),planRequest(task),text)
+      }
+      assert.deepEqual(ids('扫描'+mark+path+mark+'删除文件'),[])
+    }
+  }
+})
+
 test('fullwidth semicolons isolate independent Chinese requests before rule selection',()=>{
   assert.deepEqual(ids('只读预览；扫描并删除文件'),['missing'])
   assert.deepEqual(planRequest('只读预览；扫描并删除文件'),planRequest('只读预览;扫描并删除文件'))

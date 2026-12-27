@@ -57,8 +57,9 @@ function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
   const text=withoutCode(task).replace(inlineCode,' ')
   if(!/[\\/]/u.test(text)) return text
-  // Start only at token boundaries so path prefixes cannot leak into the prose.
-  return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;；。！？।]$/u)?.[0]??''))
+  // These sentence boundaries need no surrounding whitespace, even next to a path.
+  return text.replace(/(?<![^\s；。！？।])[^\s；。！？।\\/]*[\\/][^\s；。！？।]*/gu,
+    word=>' '+(word.match(/[.,!?;]$/u)?.[0]??''))
 }
 
 /** @param {string} text */
