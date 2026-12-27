@@ -381,6 +381,32 @@ test('prior and other-session stops never count as this task’s new regression'
   assert.equal(ok.tokens,11)
 })
 
+test('observation-only tasks retain usage but cannot open a trial after finish',async t=>{
+  for(const selection of [model,{...model,provider:'commandcode',model:'deepseek/deepseek-v4.1-flash'}]){
+    const h=setup(t,selection)
+    if(selection===model)assert.equal(h.run('attribution off').kind,'success')
+    h.start('fixed')
+    assert.equal(h.report().active.reason,'restricted')
+    await h.write(corrected)
+    h.message(80)
+    h.end()
+    const row=h.finish()
+    assert.equal(row.valid,true)
+    assert.equal(row.tokens,80)
+    assert.equal(row.reason,'restricted')
+    const report=h.report()
+    assert.equal(report.totals.total,80)
+    assert.equal(report.evidence.reason,'restricted')
+    assert.equal(report.evidence.canTrial,false)
+    h.start('trial')
+    assert.equal(h.report().active.policy,'fixed')
+    h.message(50)
+    h.end()
+    assert.equal(h.finish().arm,'fixed')
+    assert.equal(h.report().evidence.pairs,0)
+  }
+})
+
 test('unknown execution metadata cannot promote a policy, and provider rows are isolated',async t=>{
   for(const [selection,host] of [[{...model,build:undefined}],[{...model,reasoningEffort:undefined}],[model,null],[model,'unavailable']]){
     const h=setup(t,selection,host)

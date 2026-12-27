@@ -58,7 +58,7 @@ export function assess(history,key){
   let pending,reason='insufficient'
   for(const row of history){
     if(row.key!==key)continue
-    if(!row.valid||row.critical||row.tokens===null||!count(row.tokens)||row.tokens===0){
+    if(!row.valid||row.critical||row.reason==='restricted'||row.tokens===null||!count(row.tokens)||row.tokens===0){
       fixed.length=trial.length=0
       pending=undefined
       reason=row.critical?'regression':row.reason??'incomplete'
@@ -231,7 +231,8 @@ export function createCost(version){
     if(t.invalid&&!t.key)t.key=digest(t.id)
     const row={id:t.id,environment:t.environment,key:t.key,arm:t.arm,language:t.language,success,critical:t.critical,
       calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
-      omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,reason:t.invalid}
+      omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,
+      reason:t.invalid??(t.decision==='restricted'?'restricted':undefined)}
     const prior=assess(history,t.key)
     if(t.arm==='auto'&&(!success||!row.valid||!compareCost(prior.fixed,total,1).qualifies)){
       row.reason??='degraded'
