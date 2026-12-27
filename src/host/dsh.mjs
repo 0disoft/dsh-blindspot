@@ -334,6 +334,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         if(!session?.journal)return response(t.journalApproval,'error')
         if(task==='list')return response(JSON.stringify(session.journal.list()))
         if(task==='off'){
+          session.cost.invalidate('configuration')
           attempts.revoke(session,'journal-off')
           session.journal=undefined
           return response('journal OFF')

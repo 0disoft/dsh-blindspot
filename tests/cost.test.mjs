@@ -472,6 +472,32 @@ test('unknown execution metadata cannot promote a policy, and provider rows are 
   assert.equal(providers['deepseek-account'].tasks,0)
 })
 
+test('turning off the journal restores both repair candidates before the next write',async t=>{
+  const home=mkdtempSync(join(tmpdir(),'blindspot-cost-journal-'))
+  const previous=process.env.DSH_HOME
+  process.env.DSH_HOME=home
+  t.after(()=>{
+    if(previous===undefined)delete process.env.DSH_HOME
+    else process.env.DSH_HOME=previous
+    rmSync(home,{recursive:true,force:true})
+  })
+  const h=setup(t)
+  const challenge=h.run('on repair label.js --compare --journal')
+  assert.equal(h.run(challenge.text.match(/approve [a-f0-9]{8}/)[0]).kind,'success')
+  await h.job('fixed',100)
+  h.start('trial')
+  assert.equal(h.report().active.policy,'lean')
+  assert.equal(h.run('journal off').kind,'success')
+  assert.equal(h.report().active.policy,'fixed')
+  await h.write(original)
+  assert.equal(JSON.parse(h.run('results').text).records.at(-1).attempts,2)
+  assert.match(h.run('patch 2').text,/@@/)
+  h.message(80)
+  h.end()
+  assert.equal(h.finish().reason,'configuration')
+  assert.equal(h.report().evidence.pairs,0)
+})
+
 test('a delayed header from a previous task cannot invalidate the current trial',async t=>{
   const h=setup(t)
   await h.job('fixed',100)
