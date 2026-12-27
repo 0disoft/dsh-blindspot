@@ -151,10 +151,10 @@ function setup(t,model=official,version='0.4.0-alpha.1'){
   assert.equal(run('cost start').kind,'error')
   run('lang en')
   run(run('on repair label.js --compare').text.match(/approve [a-f0-9]{8}/)[0])
-  const start=(kind,text)=>{
+  const start=(kind,text,extra=[])=>{
     rmSync(file,{force:true}) // repeat the same new-file task without manufacturing a regression
     assert.equal(run('cost '+kind).kind,'success')
-    claim(text)
+    claim(text,undefined,extra)
   }
   const job=async (kind,amount)=>{
     start(kind)
@@ -344,6 +344,28 @@ test('the lean arm reuses only verified snapshots during follow-ups and respects
   h.start('trial')
   assert.equal(h.report().active.policy,'fixed')
   assert.equal(h.report().evidence.pairs,0)
+})
+
+test('a mixed first request cannot borrow or supply text-only comparison evidence',async t=>{
+  const h=setup(t)
+  for(let i=0;i<3;i++){
+    await h.job('fixed',100)
+    h.start('trial',prompt,[{type:'image',id:'private-image-'+i}])
+    assert.equal(h.report().active.policy,'fixed')
+    await h.write(corrected)
+    h.message(80)
+    h.end()
+    const row=h.finish()
+    assert.equal(row.tokens,80)
+    assert.equal(row.reason,'restricted')
+    assert.equal(h.report().evidence.canTrial,false)
+    assert.equal(h.report().evidence.pairs,0)
+    assert.doesNotMatch(JSON.stringify(h.report()),/private-image/)
+  }
+  assert.equal(h.report().providers['deepseek-account'].total,540)
+  assert.equal((await h.job('start',100)).arm,'fixed')
+  assert.equal((await h.job('trial',80)).arm,'trial')
+  assert.equal(h.report().evidence.pairs,1)
 })
 
 test('replaying an open claim during a write cannot cancel verification or add a follow-up',async t=>{

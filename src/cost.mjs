@@ -151,6 +151,12 @@ export function createCost(version){
     const guard=s.guard.status()
     t.initialRegressions=s.guard.regressionCount
     t.initialStops=guard.blocked.slice().sort().join(',')
+    // Non-text blocks have no stable identity in the host's claim contract.
+    if(!textOnly){
+      t.key=digest(t.id)
+      t.decision='restricted'
+      return
+    }
     t.key=digest(JSON.stringify([signature,inputs,text,excluded,t.initialStops]))
     const evidence=assess(history,t.key)
     const eligible=model.provider===target.provider&&!guard.verifyOnly&&!guard.blocked.length&&s.attribution==='on'&&
