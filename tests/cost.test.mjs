@@ -15,6 +15,33 @@ const prompt='Truncate Unicode string with truncateLabel in label.js.'
 const sample=(arm,tokens,success=true)=>({arm,key:'same',tokens,success,valid:true,critical:false})
 const pairs=(n,price=85)=>Array.from({length:n},()=>[sample('fixed',100),sample('trial',price)]).flat()
 
+test('explicit null cache counts cannot qualify a trial as zero cache usage',async t=>{
+  const usage={inputTokens:70,outputTokens:10}
+  assert.equal(tokens(usage),80)
+  assert.equal(tokens({...usage,cacheReadTokens:0,cacheWriteTokens:0}),80)
+  for(const field of ['cacheReadTokens','cacheWriteTokens']){
+    const missing={...usage,[field]:null}
+    assert.equal(tokens(missing),null)
+    const h=setup(t)
+    for(let i=0;i<2;i++){
+      await h.job('fixed',100)
+      await h.job('trial',80)
+    }
+    await h.job('fixed',100)
+    h.start('trial')
+    await h.write(corrected)
+    h.emit('assistant/message',{message:{source:model},usage:missing})
+    h.end()
+    const row=h.finish()
+    assert.equal(row.tokens,null)
+    assert.equal(row.valid,false)
+    assert.equal(row.reason,'usage')
+    assert.equal(h.report().evidence.pairs,0)
+    h.start('start')
+    assert.equal(h.report().active.policy,'fixed')
+  }
+})
+
 test('cache and output are counted once, missing or contradictory usage cannot qualify',()=>{
   assert.equal(tokens({inputTokens:50,cacheReadTokens:20,cacheWriteTokens:10,outputTokens:20,
     reasoningTokens:12,totalTokens:100}),100)

@@ -25,7 +25,8 @@ const matches=m=>!!m&&Object.hasOwn(manifest.observations,m.provider)&&
 /** @param {T.Usage|undefined} u */
 export function tokens(u){
   if(!u)return null
-  const parts=[u.inputTokens,u.outputTokens,u.cacheReadTokens??0,u.cacheWriteTokens??0]
+  const {cacheReadTokens=0,cacheWriteTokens=0}=u
+  const parts=[u.inputTokens,u.outputTokens,cacheReadTokens,cacheWriteTokens]
   if(!parts.every(count))return null
   const total=parts.reduce((a,b)=>a+b,0)
   return count(total)&&total>0&&(u.totalTokens===undefined||u.totalTokens===total)?total:null
