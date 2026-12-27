@@ -149,6 +149,11 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     try {
       if (message?.source?.kind !== 'user') return session?.hints.block()
       if(session?.cost.hasEnded(turn))return
+      const blocks=Array.isArray(message.content)?
+        message.content.filter(b=>b?.type==='text'&&typeof b.text==='string'):undefined
+      const text=blocks?.map(b=>b.text).join('\n')
+      const textOnly=blocks!==undefined&&blocks.length===message.content.length
+      if(text&&textOnly&&session?.cost.repeatsClaim(turn,text))return
       reviews.claim(agent,turn)
       automatic.delete(agent)
       last.delete(agent)
@@ -157,8 +162,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         attempts.revoke(session,'new-task')
         session.hints.stop()
       }else if(!autoEnabled(agent))return
-      const text = message.content.filter(b=>b.type==='text' && typeof b.text==='string')
-        .map(b=>b.text).join('\n')
+      if(text===undefined)return
       const decision=planFor(agent,text)
       if(decision.candidates.some(rule=>rule.id==='text'))reviews.start(agent,turn)
       if(!session){
@@ -168,7 +172,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       }
       try{
         const excluded=[...excludedIds(agent)].sort().join(',')
-        session.cost.claim(session,language(agent),agent.model.current(),text,turn,excluded)
+        session.cost.claim(session,language(agent),agent.model.current(),text,turn,excluded,textOnly)
       }
       catch{session.cost.invalidate('snapshot')}
       session.hints.start(decision.selected,text)

@@ -137,8 +137,8 @@ function setup(t,model=official,version='0.4.0-alpha.1'){
     events.get('session/event')(session,event)
     events.get('session/event')(session,event)
   }
-  const claim=(text=prompt,claimedTurn=++turn)=>events.get('agent/inbox/claimed')({agent,turn:claimedTurn,
-    message:{source:{kind:'user'},content:[{type:'text',text}]}})
+  const claim=(text=prompt,claimedTurn=++turn,extra=[])=>events.get('agent/inbox/claimed')({agent,turn:claimedTurn,
+    message:{source:{kind:'user'},content:[{type:'text',text},...extra]}})
   const message=(amount,source=model)=>emit('assistant/message',{message:{source},
     usage:amount?{inputTokens:amount-10,outputTokens:10}:undefined})
   const end=(kind='completed')=>emit('turn/end',{reason:{kind}})
@@ -344,6 +344,34 @@ test('the lean arm reuses only verified snapshots during follow-ups and respects
   h.start('trial')
   assert.equal(h.report().active.policy,'fixed')
   assert.equal(h.report().evidence.pairs,0)
+})
+
+test('replaying an open claim during a write cannot cancel verification or add a follow-up',async t=>{
+  const h=setup(t)
+  h.start('fixed')
+  const writing=h.write(corrected)
+  h.claim(prompt,1)
+  await writing
+  h.message(80)
+  h.end()
+  const row=h.finish()
+  assert.equal(row.claims,1)
+  assert.equal(row.success,true)
+  assert.equal(row.tokens,80)
+  assert.equal(row.checks,1)
+  assert.equal(JSON.parse(h.run('results').text).records.at(-1).status,'passed')
+})
+
+test('a different request on an open turn and identical text on a new turn still count',t=>{
+  const h=setup(t)
+  h.start('fixed')
+  h.claim('Scan and delete files',1)
+  assert.equal(h.report().active.claims,2)
+  h.claim('Scan and delete files')
+  assert.equal(h.report().active.claims,3)
+  h.claim('Scan and delete files',2,[{type:'image'}])
+  h.claim('Scan and delete files',2)
+  assert.equal(h.report().active.claims,5)
 })
 
 test('replaying an ended turn cannot reopen a task or replace a real follow-up',async t=>{
