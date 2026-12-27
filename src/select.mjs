@@ -24,6 +24,8 @@ function compile(key,terms){
 /** @type {[string,RegExp][]} */
 const patterns=Object.entries(core.signals).map(([key,terms])=>[key,compile(key,terms)])
 
+const inlineCode=/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu
+
 // Keep fenced examples out of both signal detection and the per-clause budget.
 /** @param {string} task */
 function withoutFences(task){
@@ -44,14 +46,21 @@ function withoutFences(task){
     }
   }
   // An unmatched backtick line can close an inline span that started mid-line.
-  prose.push(task.slice(start,fence.startsWith('~')?opening:undefined))
+  if(fence.startsWith('`')){
+    const end=task.indexOf(fence,opening)+fence.length
+    const prefix=[...prose,task.slice(start,end)].join(' ')
+    for(const span of prefix.matchAll(inlineCode)){
+      if(span.index+span[0].length===prefix.length){fence='';break}
+    }
+  }
+  prose.push(task.slice(start,fence?opening:undefined))
   return prose.join(' ')
 }
 
 /** @param {string} task */
 function proseOf(task) {
   if (typeof task !== 'string') throw new TypeError('task must be text')
-  const text=withoutFences(task).replace(/(?<!`)(?:(`{3,})(?!`)[\s\S]*?(?<!`)\1`*|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`))/gu,' ')
+  const text=withoutFences(task).replace(inlineCode,' ')
   if(!/[\\/]/u.test(text)) return text
   // Start only at token boundaries so path prefixes cannot leak into the prose.
   return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''))
