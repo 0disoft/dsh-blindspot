@@ -180,6 +180,7 @@ export function createCost(version){
     t.seen.add(seq)
     if(type==='turn/end'){
       t.ended.add(data.turn)
+      if(!t.metered.has(data.turn))invalidate('incomplete')
       if(data.turn===t.turn)t.complete=data.reason?.kind==='completed'
       if(data.reason?.kind==='aborted')t.aborted++
       return

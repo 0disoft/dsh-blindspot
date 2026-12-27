@@ -346,6 +346,29 @@ test('the lean arm reuses only verified snapshots during follow-ups and respects
   assert.equal(h.report().evidence.pairs,0)
 })
 
+test('ending an unmetered turn restores full verification before a follow-up',async t=>{
+  for(const kind of ['aborted','completed']){
+    const h=setup(t)
+    await h.job('fixed',100)
+    h.start('trial')
+    assert.equal(h.report().active.policy,'lean')
+    h.end(kind)
+    assert.equal(h.report().active.policy,'fixed')
+    assert.equal(h.report().active.reason,'incomplete')
+    h.claim('Retry this task')
+    await h.write(original)
+    assert.equal(JSON.parse(h.run('results').text).records.at(-1).attempts,2)
+    assert.match(h.run('patch 2').text,/@@/)
+    h.message(50)
+    h.end()
+    const row=h.finish()
+    assert.equal(row.tokens,null)
+    assert.equal(row.valid,false)
+    assert.equal(row.aborted,kind==='aborted'?1:0)
+    assert.equal(h.report().evidence.pairs,0)
+  }
+})
+
 test('an incomplete or unmetered turn makes the full task cost unknown',async t=>{
   const h=setup(t)
   h.start('fixed')
