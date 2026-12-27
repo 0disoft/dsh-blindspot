@@ -346,6 +346,29 @@ test('the lean arm reuses only verified snapshots during follow-ups and respects
   assert.equal(h.report().evidence.pairs,0)
 })
 
+test('distinct event sequences cannot count a turn twice or overwrite its outcome',async t=>{
+  for(const first of ['aborted','completed']){
+    for(const second of ['aborted','completed']){
+      const h=setup(t)
+      h.start('fixed')
+      await h.write(corrected)
+      h.message(80)
+      h.end(first)
+      h.end(second)
+      const row=h.finish()
+      assert.equal(row.claims,1)
+      assert.equal(row.aborted,first==='aborted'?1:0)
+      assert.equal(row.success,first==='completed'&&second===first)
+      assert.equal(row.valid,first===second)
+      if(first===second)assert.equal(row.tokens,80)
+      else{
+        assert.equal(row.reason,'sequence')
+        assert.equal(h.report().evidence.canTrial,false)
+      }
+    }
+  }
+})
+
 test('ending an unmetered turn restores full verification before a follow-up',async t=>{
   for(const kind of ['aborted','completed']){
     const h=setup(t)

@@ -8,7 +8,7 @@ import manifest from '../rules/manifest.json' with {type:'json'}
  * @typedef {{environment?:Environment,key?:string,arm:string,success:boolean,critical:boolean,tokens:number|null,
  *   valid:boolean,reason?:string,id:string,language?:string,calls:number,claims:number,
  *   aborted:number,checks:number,reused:number,candidates:number,omittedBytes:number}} CostRow
- * @typedef {{environment?:Environment,id:string,kind:string,arm:string,policy:string,turns:Set<number>,ended:Set<number>,
+ * @typedef {{environment?:Environment,id:string,kind:string,arm:string,policy:string,turns:Set<number>,ended:Map<number,string|undefined>,
  *   metered:Set<number>,seen:Set<number>,claims:number,calls:number,aborted:number,checks:number,
  *   reused:number,candidates:number,total:number,complete:boolean,critical:boolean,missing?:boolean,
  *   invalid?:string,turn?:number,signature?:string,language?:string,initialBytes?:number,
@@ -108,7 +108,7 @@ export function createCost(version){
   /** @param {string} kind */
   function start(kind){
     if(task)return false
-    task={id:randomUUID(),kind,arm:'fixed',policy:'fixed',turns:new Set(),ended:new Set(),metered:new Set(),seen:new Set(),
+    task={id:randomUUID(),kind,arm:'fixed',policy:'fixed',turns:new Set(),ended:new Map(),metered:new Set(),seen:new Set(),
       claims:0,calls:0,aborted:0,checks:0,reused:0,candidates:0,total:0,complete:false,critical:false}
     return true
   }
@@ -179,10 +179,18 @@ export function createCost(version){
     if(t.seen.has(seq))return
     t.seen.add(seq)
     if(type==='turn/end'){
-      t.ended.add(data.turn)
+      const kind=data.reason?.kind
+      if(t.ended.has(data.turn)){
+        if(t.ended.get(data.turn)!==kind){
+          if(data.turn===t.turn)t.complete=false
+          invalidate('sequence')
+        }
+        return
+      }
+      t.ended.set(data.turn,kind)
       if(!t.metered.has(data.turn))invalidate('incomplete')
-      if(data.turn===t.turn)t.complete=data.reason?.kind==='completed'
-      if(data.reason?.kind==='aborted')t.aborted++
+      if(data.turn===t.turn)t.complete=kind==='completed'
+      if(kind==='aborted')t.aborted++
       return
     }
     t.calls++
