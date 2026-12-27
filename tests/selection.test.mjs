@@ -29,13 +29,19 @@ test('explicit negation suppresses each English database write and worker reclai
 
 test('path removal preserves punctuation separating independent requests',()=>{
   for(const path of ['src/main.js','C:\\src\\main.js']){
-    for(const separator of ['.',';','?','!','。','！','？','।']){
+    for(const separator of ['.',';','；','?','!','。','！','？','।']){
       assert.deepEqual(ids('Scan '+path+separator+' Delete unrelated logs'),[],separator)
     }
     assert.deepEqual(ids('Scan '+path+', but delete unrelated logs'),[])
     assert.deepEqual(ids('Scan '+path+' and delete missing rows'),['missing'])
     assert.deepEqual(ids('Scan '+path+'. Then delete missing rows'),['missing'])
   }
+})
+
+test('fullwidth semicolons isolate independent Chinese requests before rule selection',()=>{
+  assert.deepEqual(ids('只读预览；扫描并删除文件'),['missing'])
+  assert.deepEqual(planRequest('只读预览；扫描并删除文件'),planRequest('只读预览;扫描并删除文件'))
+  assert.deepEqual(planRequest('查询商品；删除缓存').candidates,[])
 })
 
 test('long progress runs split clauses only before whitespace or end of input',()=>{

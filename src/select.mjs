@@ -58,7 +58,7 @@ function proseOf(task) {
   const text=withoutCode(task).replace(inlineCode,' ')
   if(!/[\\/]/u.test(text)) return text
   // Start only at token boundaries so path prefixes cannot leak into the prose.
-  return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;。！？।]$/u)?.[0]??''))
+  return text.replace(/(?<!\S)[^\s\\/]*[\\/]\S*/gu,word=>' '+(word.match(/[.,!?;；。！？।]$/u)?.[0]??''))
 }
 
 /** @param {string} text */
@@ -137,7 +137,7 @@ function actionContext(text,seen) {
 /** @param {string} task */
 function contexts(task) {
   // A punctuation run either ends a clause as a whole or stays in it. Never retry its suffixes.
-  const chunks=proseOf(task).split(/[\r\n;。！？।]+|(?<![.!?])[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
+  const chunks=proseOf(task).split(/[\r\n;；。！？।]+|(?<![.!?])[.!?]+(?=\s|$)|,\s*(?=하지만|별도로|반면|separately\b|but\b)/iu)
   const result=[]
   let previous='', asyncWindow=0
   for(const chunk of chunks){
