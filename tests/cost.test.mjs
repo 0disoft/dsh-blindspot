@@ -157,6 +157,42 @@ for(const [same,changed] of [
   assert.equal(h.report().evidence.pairs,0)
 })
 
+test('repeating language and hint settings preserves the current prompt and trial',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  h.start('trial')
+  const prompt=h.render()
+  assert.ok(prompt.length>0)
+  for(const command of ['lang en','lang en-US','hint include text','hint reset']){
+    assert.equal(h.run(command).kind,'success')
+    assert.equal(h.render(),prompt,command)
+    assert.equal(h.report().active.policy,'lean',command)
+  }
+  await h.write(corrected)
+  h.message(80)
+  h.end()
+  const row=h.finish()
+  assert.equal(row.valid,true)
+  assert.equal(row.tokens,80)
+  assert.equal(h.report().evidence.pairs,1)
+})
+
+test('repeated exclusions retain other hints but a real language change invalidates the task',t=>{
+  const h=setup(t)
+  h.run('hint exclude missing')
+  h.start('fixed')
+  const prompt=h.render()
+  assert.ok(prompt.length>0)
+  h.run('hint exclude missing')
+  assert.equal(h.render(),prompt)
+  assert.equal(h.report().active.policy,'fixed')
+  h.run('lang ko')
+  assert.equal(h.render(),'')
+  h.message(80)
+  h.end()
+  assert.equal(h.finish().reason,'language')
+})
+
 test('failed claims stay visible as isolated tasks without retiring an unrelated pair',async t=>{
   const h=setup(t)
   await h.job('fixed',100)

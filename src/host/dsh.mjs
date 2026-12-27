@@ -192,7 +192,8 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
   /** @param {T.Command} input */
   function command({agent,rawInput=''}) {
     syncSession(agent)
-    const t=translate(language(agent))
+    const previousLocale=language(agent)
+    const t=translate(previousLocale)
     try {
       const parsed=/^(\S+)(?:\s+([\s\S]*))?$/.exec(rawInput.trim() || 'status')
       if(!parsed)return response(hint(t),'error')
@@ -203,7 +204,12 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         else if(matched) overrides.set(agent,matched)
         else if(task) return response(hint(t),'error')
         const locale=language(agent)
-        if(task) { sessions.get(agent)?.cost.invalidate('language'); last.delete(agent); sessions.get(agent)?.hints.stop() }
+        if(task&&locale!==previousLocale){
+          const session=sessions.get(agent)
+          session?.cost.invalidate('language')
+          last.delete(agent)
+          session?.hints.stop()
+        }
         return response(translate(locale).language+' · '+locale)
       }
       if(closed)return response('Blindspot OFF','error')
@@ -310,8 +316,6 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         metered.set(agent.session,cost)
         return response(status+' · cost '+task)
       }
-      if(session&&(change||action==='reset'))
-        session.cost.invalidate('configuration')
       if(session&&!attempts.busy(session)&&['results','status','guard','patch'].includes(action))session.guard.inspect()
       if(action==='guard'){
         if(!session)return response(hint(t),'error')
@@ -390,12 +394,16 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
       const latest=session?.records.at(-1)
       const excluded=()=>t.sessionExcluded+' · '+(ruleIds.filter(id=>excludedIds(agent).has(id)).join(', ')||'—')
       if(change||action==='reset'){
+        const before=excludedIds(agent)
         const ids=new Set(exclusions.get(agent))
         if(action==='reset') ids.clear()
         else if(action==='exclude') ids.add(task)
         else ids.delete(task)
         if(ids.size) exclusions.set(agent,ids)
         else exclusions.delete(agent)
+        const after=excludedIds(agent)
+        if(before.size===after.size&&[...before].every(id=>after.has(id)))return response(status+' · '+excluded())
+        session?.cost.invalidate('configuration')
         sessions.get(agent)?.hints.stop()
         reviews.clear(agent)
         last.delete(agent)
