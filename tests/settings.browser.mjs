@@ -40,6 +40,10 @@ test('320px settings and session panel in all languages',async t=>{
           }}
         }},
         connection:{rpc:{async call(path,name,{args}){
+          if(name==='pluginInventory/list'&&window.delayInventory){
+            window.delayInventory=false
+            await new Promise(resolve=>{window.finishInventory=resolve})
+          }
           if(name==='pluginInventory/list')return {ok:true,value:{entries:[
             {moduleName:id,entryId:'sample',enabled:true,fiberPhase:'active'}]}}
           if(name!=='blindspot/diagnostics')throw Error(name)
@@ -64,6 +68,14 @@ test('320px settings and session panel in all languages',async t=>{
     window.invalidate=()=>{window.hide=true;listeners.get('B')()}
   })
   await page.addScriptTag({path:'client/index.js'})
+  // The host may settle an inventory request even after cancellation.
+  await page.evaluate(()=>{window.delayInventory=true;show('ko',null,true)})
+  await page.getByText(messages.ko.unavailable,{exact:true}).waitFor({timeout:15000})
+  await page.evaluate(()=>finishInventory())
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  assert.equal(await page.getByRole('switch').count(),0)
+  await page.getByRole('button',{name:messages.ko.retry,exact:true}).click()
+  await page.getByRole('switch',{name:messages.ko.automatic,exact:true}).waitFor()
   const narrow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=320))
   for(const [lang,m] of Object.entries(messages)){
     await page.evaluate(l=>show(l),lang)

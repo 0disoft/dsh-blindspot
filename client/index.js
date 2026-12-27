@@ -138,16 +138,22 @@ window.__ModuleLoader__.load({
             const abort=new AbortController()
             setForm(undefined)
             setStatus('')
+            const deadline=setTimeout(()=>{
+              abort.abort()
+              setForm(null)
+            },10000)
             async function connect(){
-              const result=await ctx.connection.rpc.call('/api','pluginInventory/list',{args:{}},
-                AbortSignal.any([abort.signal,AbortSignal.timeout(10000)]))
+              const result=await ctx.connection.rpc.call('/api','pluginInventory/list',{args:{}},abort.signal)
               if(abort.signal.aborted)return
               const entries=result.value?.entries?.filter(e=>e.moduleName===ns&&e.enabled&&e.fiberPhase==='active')
               if(!result.ok||entries?.length!==1)return setForm(null)
               setForm(ctx.configForms.get(entries[0].entryId.replace(/^include:/,'')))
             }
-            connect().catch(()=>{if(!abort.signal.aborted)setForm(null)})
-            return ()=>abort.abort()
+            connect().catch(()=>{if(!abort.signal.aborted)setForm(null)}).finally(()=>clearTimeout(deadline))
+            return ()=>{
+              clearTimeout(deadline)
+              abort.abort()
+            }
           },[attempt])
           const liveText=status==='saving'||status==='saved'?t(status):''
           return h('section',{style:{overflowY:'auto',height:'100%',paddingBlockStart:18,
