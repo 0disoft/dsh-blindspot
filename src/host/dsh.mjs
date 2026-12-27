@@ -366,7 +366,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
         if(!session||!['on','off'].includes(task))return response(hint(t),'error')
         session.cost.invalidate('configuration')
         session.hints.invalidate()
-        if((session.reuse==='on')!==(task==='on'))attempts.revoke(session,'policy-change')
+        if(session.reuseRequested!==(task==='on'))attempts.revoke(session,'policy-change')
         session.setReuse(task==='on')
         return response(status+' · reuse '+session.reuse)
       }

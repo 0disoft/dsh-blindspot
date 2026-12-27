@@ -45,6 +45,24 @@ function workspace(t){
   return {peer,emit,close}
 }
 
+test('reuse changes release the serial slot even when attribution masks the setting',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {peer}=workspace(t),owner=peer('a.js'),other=peer('b.js')
+  assert.equal(owner.run('attribution off').kind,'success')
+  const delayed=await owner.begin()
+  assert.equal(owner.run('reuse on').kind,'success')
+  assert.deepEqual(owner.rows(),[])
+  assert.equal(owner.run('reuse off').kind,'success')
+  assert.deepEqual(owner.rows().map(r=>[r.status,r.reason]),[['cancelled','policy-change']])
+  const next=await other.begin()
+  other.write(corrected)
+  owner.end(delayed)
+  other.end(next)
+  assert.equal(other.last().status,'passed')
+  t.mock.timers.tick(1000)
+  assert.equal(owner.rows().length,1)
+})
+
 test('serial default, lowest limit, rollback and independent reverse completion',async t=>{
   const {peer}=workspace(t),a=peer('a.js'),b=peer('b.js')
   assert.equal(a.run('parallel 3').kind,'error')

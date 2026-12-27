@@ -401,6 +401,7 @@ export function createSession(scope,mode,dual=false,cost){
     reuse=enabled
   }
   return {cost,get guard(){return guard},set guard(value){guard=value},config,hints:createHints(),scope,mode,records,record,begin,end,patch,cancel,refresh,recheck,setAttribution,setReuse,
+    get reuseRequested(){return reuse},
     get reuse(){return !cache.enabled?'blocked':compare&&reuse?'on':'off'},
     get attribution(){return compare?'on':'off'}}
 }

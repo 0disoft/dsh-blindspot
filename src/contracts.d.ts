@@ -117,6 +117,7 @@ export interface Session {
 }
 export interface Single extends Session {
   scope:FileScope
+  readonly reuseRequested:boolean
   setReuse(enabled:boolean):void
   setAttribution(enabled:boolean):void
 }
