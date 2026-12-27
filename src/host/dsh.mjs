@@ -148,6 +148,7 @@ export function mount(ctx,settings=()=>({autoHints:true,language:'auto',rules:ru
     const session=activeSession(agent)
     try {
       if (message?.source?.kind !== 'user') return session?.hints.block()
+      if(session?.cost.hasEnded(turn))return
       reviews.claim(agent,turn)
       automatic.delete(agent)
       last.delete(agent)

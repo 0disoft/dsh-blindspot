@@ -137,7 +137,7 @@ function setup(t,model=official,version='0.4.0-alpha.1'){
     events.get('session/event')(session,event)
     events.get('session/event')(session,event)
   }
-  const claim=(text=prompt)=>events.get('agent/inbox/claimed')({agent,turn:++turn,
+  const claim=(text=prompt,claimedTurn=++turn)=>events.get('agent/inbox/claimed')({agent,turn:claimedTurn,
     message:{source:{kind:'user'},content:[{type:'text',text}]}})
   const message=(amount,source=model)=>emit('assistant/message',{message:{source},
     usage:amount?{inputTokens:amount-10,outputTokens:10}:undefined})
@@ -344,6 +344,36 @@ test('the lean arm reuses only verified snapshots during follow-ups and respects
   h.start('trial')
   assert.equal(h.report().active.policy,'fixed')
   assert.equal(h.report().evidence.pairs,0)
+})
+
+test('replaying an ended turn cannot reopen a task or replace a real follow-up',async t=>{
+  const h=setup(t)
+  h.start('fixed')
+  await h.write(corrected)
+  h.message(80)
+  h.end()
+  h.claim(prompt,1)
+  assert.equal(h.report().active.claims,1)
+  const first=h.finish()
+  assert.equal(first.success,true)
+  assert.equal(first.claims,1)
+  assert.equal(first.tokens,80)
+
+  h.start('fixed')
+  h.message(40)
+  h.end('aborted')
+  h.claim('Scan and delete files')
+  const current=h.render()
+  assert.ok(current)
+  h.claim(prompt,2)
+  assert.equal(h.render(),current)
+  await h.write(corrected)
+  h.message(50)
+  h.end()
+  const second=h.finish()
+  assert.equal(second.claims,2)
+  assert.equal(second.tokens,90)
+  assert.equal(second.success,true)
 })
 
 test('distinct event sequences cannot count a turn twice or overwrite its outcome',async t=>{

@@ -269,6 +269,8 @@ export function createCost(version){
       totals:summarize(rows),history:rows}
   }
   return {start,claim,event,record,inspect,finish,invalidate,report,
+    /** @param {number} turn */
+    hasEnded(turn){return task?.ended.has(turn)??false},
     get followup(){return task?.policy==='lean'&&task.claims>0},
     get lean(){return task?.policy==='lean'},get active(){return !!task}}
 }
