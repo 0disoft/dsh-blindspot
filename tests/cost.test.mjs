@@ -132,6 +132,27 @@ function setup(t,model=official,version='0.4.0-alpha.1'){
   return {start,job,run,report,claim,render,emit,message,write,end,finish}
 }
 
+test('failed claims stay visible as isolated tasks without retiring an unrelated pair',async t=>{
+  const h=setup(t)
+  await h.job('fixed',100)
+  for(const text of ['', '   ']){
+    h.start('fixed',text)
+    h.message(40)
+    h.end()
+    const row=h.finish()
+    assert.equal(row.valid,false)
+    assert.equal(row.reason,'identity')
+    const report=h.report()
+    assert.deepEqual(report.last,row)
+    assert.deepEqual(report.history,[row])
+    assert.equal(report.totals.tasks,1)
+    assert.equal(report.evidence.reason,'identity')
+    assert.equal(report.evidence.canTrial,false)
+  }
+  assert.equal((await h.job('trial',80)).arm,'trial')
+  assert.equal(h.report().evidence.pairs,1)
+})
+
 test('retries, aborted turns, cached usage and verification attach to one task without source text',async t=>{
   const h=setup(t)
   h.start('start')

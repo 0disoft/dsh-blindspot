@@ -227,6 +227,8 @@ export function createCost(version){
     const latest=s.records.at(-1)
     const success=t.complete&&latest?.costTask===t.id&&latest.status==='passed'&&!t.critical
     const total=t.missing?null:t.total
+    // Keep failed claims visible without pairing unrelated tasks that lack a snapshot key.
+    if(t.invalid&&!t.key)t.key=digest(t.id)
     const row={id:t.id,environment:t.environment,key:t.key,arm:t.arm,language:t.language,success,critical:t.critical,
       calls:t.calls,claims:t.claims,aborted:t.aborted,checks:t.checks,reused:t.reused,candidates:t.candidates,
       omittedBytes:s.hints.stats.omittedBytes-(t.initialBytes??0),tokens:total,valid:!t.invalid,reason:t.invalid}
