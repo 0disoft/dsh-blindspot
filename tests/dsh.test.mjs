@@ -537,3 +537,16 @@ test('automatic rollback test guidance resets to ordinary writes in the next tur
   assert(f.render(a).includes(t.atomicText))
   assert(!f.render(a).includes(t.atomicTestText))
 })
+
+test('automatic batch reminders respect configured rule lists and session opt-outs',()=>{
+  const task='IndexedDB 레이어별 조회 최적화',a=agent(),t=translate('ko')
+  const f=fixture(plugin.Config({}))
+  f.claim(a,task)
+  assert(f.render(a).includes(t.batchText))
+  f.run(a,'hint exclude batch')
+  f.claim(a,task)
+  assert.equal(f.render(a),'')
+  const existing=fixture(plugin.Config({rules:['missing','atomic','stale','text','persist']})),b=agent()
+  existing.claim(b,task)
+  assert.equal(existing.render(b),'')
+})

@@ -26,6 +26,8 @@ The panel stays empty when there are no findings or cost comparisons. If the req
 
 `persist` checks that failed local writes leave no false success message or incorrect balance.
 
+`batch` suggests batching repeated SQL or IndexedDB reads and checking results. It does not execute queries.
+
 Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance length (Unicode code points and UTF-8 bytes).
 
 ## Install

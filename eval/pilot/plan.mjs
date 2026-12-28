@@ -6,7 +6,8 @@ import {orderedRules,planTask} from '../../src/select.mjs'
 import {render} from '../../src/render.mjs'
 import {settings,fingerprint} from '../plan.mjs'
 
-export const rules=orderedRules()
+// Keep the static arm scoped to the original five targets. Dynamic selection uses all rules.
+export const rules=orderedRules().filter(r=>tasks.some(t=>t.target&&t.rule===r.id))
 export const language='ko'
 const directions='Node.js 단일 ES 모듈로 동기 함수 solve를 이름으로 export해. import, 외부 의존성, 콘솔 출력 없이 구현해. 도구를 사용하지 말고 설명과 코드 펜스 없이 코드만 답해. 명시적으로 변경할 인수 외에는 입력을 바꾸지 마.'
 export function schedule(){

@@ -17,6 +17,7 @@ const staleFile=context=>context.approval!=='none'&&staleReplyEnabled(context)
 export const diagnosticRules=Object.freeze({
   missing:{},
   atomic:{},
+  batch:{},
   stale:{reply:staleReplyEnabled,write:staleFile,edit:staleFile},
   text:{
     reply:context=>context.candidate,

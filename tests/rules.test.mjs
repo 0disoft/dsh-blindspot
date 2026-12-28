@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import core from '../rules/core.json' with {type:'json'}
 import cases from '../evidence/rule-cases.json' with {type:'json'}
+import third from '../evidence/round3-replay.json' with {type:'json'}
 import second from '../evidence/round2-replay.json' with {type:'json'}
 import {detectSignals, orderedRules, selectRules, planTask, planRequest} from '../src/select.mjs'
 import {translate} from '../src/i18n.mjs'
@@ -34,7 +35,7 @@ const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../to
 test('catalog uses distinct priorities, IDs and known signals',()=>{
   for(const field of ['id','priority'])
     assert.equal(new Set(core.rules.map(r=>r[field])).size,core.rules.length)
-  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale','text','persist'])
+  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale','text','persist','batch'])
   for(const rule of core.rules){
     assert(['approved','candidate'].includes(rule.status))
     assert(rule.require.length && rule.exclude.length && rule.instruction.trim())
@@ -47,7 +48,7 @@ for(const rule of orderedRules()) {
   test(rule.id+' requires baseline failure and fixed pass in two independent projects',()=>{
     const projects=new Set()
     for(const id of cases[rule.id].evidence) {
-      const event=[...events,...second].find(e=>e.id===id)
+      const event=[...events,...second,...third].find(e=>e.id===id)
       assert(event?.sha && event.cause===rule.id && event.replay?.baselineFailure)
       assert.equal(event.replay.fix,'pass')
       projects.add(event.project)
@@ -211,4 +212,15 @@ test('rollback test requests get failure injection guidance within the atomic po
     assert.deepEqual(planRequest(task).candidates,[],task)
   }
   assert.deepEqual(ids(planTask('Test rollback in SQLite. Test rollback in PostgreSQL.').selected),['atomic'])
+})
+
+test('batch guidance needs both repeated reads and storage context within a clause',()=>{
+  for(const task of cases.batch.examples.include)assert.deepEqual(ids(planTask(task).selected),['batch'],task)
+  for(const task of ['SQLite에서 사용자 한 명 조회','SQL schema. Reduce duplicate reads.',
+    'Calculate n + 1','IndexedDB에 일괄 저장','Update docs only: SQL N+1','Format `IndexedDB duplicate reads`']){
+    assert(!ids(planRequest(task).candidates).includes('batch'),task)
+  }
+  assert.deepEqual(ids(planTask('Reduce SQL N+1. Avoid duplicate reads from IndexedDB.').selected),['batch'])
+  assert.deepEqual(ids(planTask('IndexedDB에서 각 레이어의 이미지를 불러와').selected),['batch'])
+  assert.deepEqual(ids(planTask('SQL로 사용자별 관계 조회 구현').selected),['batch'])
 })

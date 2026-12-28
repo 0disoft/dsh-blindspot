@@ -26,6 +26,8 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 `persist` 检查本地存储失败后是否仍显示成功或错误余额。
 
+`batch` 提示合并 SQL 或 IndexedDB 的重复读取并核对结果，不执行查询。
+
 预览与 CLI `--explain` 显示相同的规则 ID、排除代码及指令长度（Unicode 码点与 UTF-8 字节）。
 
 ## 安装

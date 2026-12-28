@@ -16,7 +16,7 @@
     "text": "Unicode text boundaries",
     "textDesc": "Keep emoji and Indic clusters intact without Intl.Segmenter.",
     "persist": "Local saves and transfers",
-    "persistDesc": "Confirm saves before showing success. Keep originals until a migration or batch import commits.",
+    "persistDesc": "Confirm saves before showing success. Keep originals until a migration or bulk import commits.",
     "scope": "Changes apply on the next request. File checks and patch previews need approval.",
     "loading": "Loading settings…",
     "unavailable": "Settings are unavailable. Check that Blindspot is enabled.",
@@ -89,7 +89,9 @@
     "before": "Risk",
     "after": "Safer approach",
     "diagnostics": "Diagnostics",
-    "policy": "Policy"
+    "policy": "Policy",
+    "batch": "Repeated reads",
+    "batchDesc": "Read each key once per batch and preserve result order and duplicates."
   },
   "ko": {
     "automatic": "자동 지침",
@@ -181,7 +183,9 @@
     "before": "위험한 예",
     "after": "개선 예",
     "diagnostics": "진단",
-    "policy": "정책"
+    "policy": "정책",
+    "batch": "목록의 반복 조회",
+    "batchDesc": "같은 키는 한 번만 읽고 결과 순서와 중복을 보존합니다."
   },
   "zh-Hans": {
     "automatic": "自动提示",
@@ -273,7 +277,9 @@
     "before": "风险示例",
     "after": "改进示例",
     "diagnostics": "诊断",
-    "policy": "策略"
+    "policy": "策略",
+    "batch": "列表重复查询",
+    "batchDesc": "按唯一键批量读取，保留原有顺序和重复项。"
   },
   "hi": {
     "automatic": "स्वचालित सुझाव",
@@ -365,7 +371,9 @@
     "before": "जोखिम",
     "after": "बेहतर तरीका",
     "diagnostics": "निदान",
-    "policy": "नीति"
+    "policy": "नीति",
+    "batch": "बार-बार पढ़ना",
+    "batchDesc": "हर कुंजी को एक बार पढ़ें और क्रम व दोहराव बनाए रखें।"
   },
   "es": {
     "automatic": "Recordatorios automáticos",
@@ -457,7 +465,9 @@
     "before": "Riesgo",
     "after": "Mejora",
     "diagnostics": "Diagnóstico",
-    "policy": "Política"
+    "policy": "Política",
+    "batch": "Lecturas repetidas",
+    "batchDesc": "Lee cada clave una vez por lote y conserva el orden y los duplicados."
   },
   "fr": {
     "automatic": "Rappels automatiques",
@@ -549,6 +559,8 @@
     "before": "Risque",
     "after": "Amélioration",
     "diagnostics": "Diagnostic",
-    "policy": "Stratégie"
+    "policy": "Stratégie",
+    "batch": "Lectures répétées",
+    "batchDesc": "Lisez chaque clé une fois par lot en gardant l’ordre et les doublons."
   }
 }

@@ -55,7 +55,7 @@ test('generated controls use approved priorities and reject incomplete translati
   core.rules.reverse()
   core.rules.find(r=>r.id==='atomic').status='candidate'
   const {rules,dictionaries}=clientCatalog(core)
-  assert.deepEqual(rules,['missing','stale','text','persist'])
+  assert.deepEqual(rules,['missing','stale','text','persist','batch'])
   for(const lang of languages){
     assert.ok(!('atomic' in dictionaries[lang]||'atomicDesc' in dictionaries[lang]))
     const copy=structuredClone(dictionaries)

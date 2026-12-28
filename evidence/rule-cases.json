@@ -99,5 +99,27 @@
         "Preview the balance in local storage"
       ]
     }
+  },
+  "batch": {
+    "evidence": [
+      "R3-02-S5-2",
+      "R3-05-S5-1"
+    ],
+    "examples": {
+      "include": [
+        "SQL 항목별 조회 개선",
+        "IndexedDB 레이어별 조회 최적화",
+        "Avoid a SQL query per row",
+        "Reduce duplicate reads from IndexedDB",
+        "数据库逐行查询",
+        "Evita una consulta por fila en SQLite",
+        "Éviter une requête par ligne en SQL",
+        "डेटाबेस में हर पंक्ति के लिए क्वेरी"
+      ],
+      "exclude": [
+        "SQL 항목별 조회 문서만 수정",
+        "Docs only: IndexedDB duplicate reads"
+      ]
+    }
   }
 }

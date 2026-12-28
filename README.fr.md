@@ -26,6 +26,8 @@ Le panneau reste vide en l’absence de résultats et de comparaison de coût. E
 
 `persist` vérifie qu’un échec de stockage local ne laisse ni faux succès ni solde erroné.
 
+`batch` propose de grouper les lectures SQL ou IndexedDB et de vérifier les résultats sans lancer de requête.
+
 L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs d’exclusion et longueurs des consignes (points de code Unicode et octets UTF-8).
 
 ## Installation

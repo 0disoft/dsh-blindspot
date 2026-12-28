@@ -58,5 +58,7 @@
   "bundleAccess": "Vérification groupée sans écriture, appel au modèle, réutilisation ni réduction.",
   "noPatch": "Aucun correctif valide.",
   "persistTransferText": "Gardez la source jusqu’à validation du lot. Testez arrêt et reprise sans perte, ajout partiel ni doublon.",
-  "atomicTestText": "Simulez un échec tardif. Relisez données et historique intacts. Rejouez la requête, vérifiez un seul effet."
+  "atomicTestText": "Simulez un échec tardif. Relisez données et historique intacts. Rejouez la requête, vérifiez un seul effet.",
+  "batch": "Lectures répétées",
+  "batchText": "Groupez les clés. Gardez ordre, doublons et absences. Comptez les lectures sur une liste plus longue."
 }

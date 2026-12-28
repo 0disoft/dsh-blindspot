@@ -123,3 +123,39 @@ TalkNest와 PulseBoard는 각 커밋의 임시 복사본에서 아래 테스트�
 
 VoidRush 스레드는 src/game/engine.ts의 2.2초 돌진 대기시간이 132틱 뒤에도 양수로 남는다고 보고했고, 테스트 전용 범위에 따라 실패한 신규 테스트를 원복했다.
 동일 산식을 60Hz로 반복하면 약 3×10⁻¹⁵초가 남는다. 이 사례는 미수정 상태이며 단일 프로젝트에서만 확인되어 공통 규칙에 포함하지 않았다.
+
+## 5단계 성능 · 반복 조회
+
+10개 스레드의 점검 20건에서 4단계 종료점 이후 커밋 23개를 확인했다. 이 중 두 프로젝트에서 같은 입력을 세 시점에 재실행했다.
+
+| 프로젝트 | 추가 커밋 | 확인 시점 |
+|---|---:|---|
+| 01-SyncTwin | 2 | 66ed4a7 |
+| 02-TalkNest | 3 | 4a0ec54 |
+| 03-TeamForge | 3 | b227cf9 |
+| 04-MiniCommerce | 3 | ee52331 |
+| 05-PixelDesk | 2 | 336b9e1 |
+| 06-VoidRush | 2 | 101135f |
+| 07-QuickIndex | 2 | 607cd25 |
+| 08-ArcLite | 2 | 8a79728 |
+| 09-TaskPilot | 2 | bb16d22 |
+| 10-PulseBoard | 2 | 6290e3e |
+
+### 반복 조회 재현
+
+| 프로젝트와 측정값 | deepseek-baseline | 4단계 종료 | 해당 수정본 |
+|---|---:|---:|---:|
+| TalkNest · 검색 결과별 relationshipQ 호출 | 20 | 20 | 0 |
+| TalkNest · 검색 시간 중앙값 | 3.49 ms | 3.11 ms | 0.93 ms |
+| PixelDesk · 이미지 읽기 / 읽기 트랜잭션 | 6 / 6 | 6 / 6 | 2 / 1 |
+
+- TalkNest 0437a8c · internal/store/users.go의 SearchUsers가 관계 조회를 검색 SQL에 통합한다. 각 시점의 임시 복사본에 수정본의 internal/store/discovery_test.go를 적용해 사용자 1,000명 중 20명을 검색했다. `go test ./internal/store -run ^TestSearchUsersBatch$ -bench ^BenchmarkSearchUsers$ -benchtime=30x -count=3`으로 정렬과 관계를 확인하고 3회 중앙값을 구했다. 별도로 relationshipQ 진입을 계수해 검색마다 0회인지 검사했다. 0회는 개별 관계 조회가 없어졌다는 뜻이며 검색 자체는 실행된다.
+- PixelDesk c72505e · src/editor/persistence/autosave.ts에서 이미지 해시를 중복 제거하고 읽기 트랜잭션을 공유한다. 각 임시 복사본에서 수정본의 tests/e2e/recovery.spec.ts를 사용해 Vite 빌드 후 Chrome에서 `autosave cleanup avoids redundant` 검사를 실행했다. 레이어 6개가 해시 2개를 공유하는 문서의 이름을 변경했다. 최초·4단계에서 읽기 횟수 단언이 실패하고 수정본에서 통과했다.
+
+### 규칙 0.18.0
+
+batch는 SQL 또는 IndexedDB 등 저장소 문맥과 항목별 반복 조회 신호가 함께 있을 때 고유 키 조회, 원래 순서·중복·누락 처리 유지, 읽기 횟수 측정을 안내한다. 자동으로 SQL을 실행하지 않는다. 기존 우선순위와 지침 2개·256자 제한을 유지했다. 규칙 목록을 명시한 기존 설정은 그대로 유지하므로 필요하면 설정에서 batch를 켠다.
+
+기존 90개 세션 실험은 원래 5개 규칙의 정적 비교 조건을 유지하고 동적 선택에는 전체 규칙을 적용한다. 새 규칙의 효과는 기존 실험 수치로 추정할 수 없다.
+
+DSH 0.4.0-rc.1 격리 프로필에서 기존 90개 세션이 모두 일치했다. 별도 12개 요청의 한국어 지침 본문도 대조했다. evidence/rule-cases.json의 batch 적용 예시 8개는 batch만, 문서 전용 2개와 단일 조회 1개는 빈 본문, “IndexedDB에 일괄 저장”은 persistTransferText만 확인했다. 실제 모델 호출은 없었다.

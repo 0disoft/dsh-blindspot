@@ -1,0 +1,26 @@
+[
+  {
+    "id": "R3-02-S5-2",
+    "project": "02-TalkNest",
+    "cause": "batch",
+    "sha": "0437a8c85551c5b583215c9151c041eb6a5e47ad",
+    "replay": {
+      "baselineFailure": "20 relationshipQ calls for 20 users",
+      "stage4": "20 calls",
+      "fix": "pass",
+      "result": "0 per-row calls with the same results"
+    }
+  },
+  {
+    "id": "R3-05-S5-1",
+    "project": "05-PixelDesk",
+    "cause": "batch",
+    "sha": "c72505eeaa293bc4420c5c7323a0aca10c8c35dd",
+    "replay": {
+      "baselineFailure": "6 blob reads and 6 transactions for 2 unique hashes",
+      "stage4": "6 reads, 6 transactions",
+      "fix": "pass",
+      "result": "2 reads, 1 transaction"
+    }
+  }
+]
