@@ -38,7 +38,7 @@
   "textRemaining": "Map highlights back. Keep unique suffixes. If no Intl.Segmenter, ship GB9c fallback (क्ष).",
   "polyfillMissing": "No fallback detected. Include a GB9c fallback and test क्ष and 👩‍💻 with Intl.Segmenter disabled.",
   "polyfillUnknown": "Fallback unverified. Test क्ष and 👩‍💻 without Intl.Segmenter.",
-  "persist": "UI depends on a durable write",
+  "persist": "Local saves and transfers",
   "persistText": "Wait for commit before showing success. On storage failure, restore UI and balance. Test one retry.",
   "chars": "characters",
   "session": "Excluded in this session",
@@ -56,5 +56,6 @@
   "guardHeld": "Transform paused or review unavailable",
   "guardApproval": "Checks passed. Approve reactivation within 60 seconds.",
   "bundleAccess": "Bundle checks only. No writes, model calls, reuse or hint trimming.",
-  "noPatch": "No current patch."
+  "noPatch": "No current patch.",
+  "persistTransferText": "Keep source until batch commit. Abort mid-write and retry. Verify no loss, partial writes or duplicates."
 }

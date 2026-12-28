@@ -158,3 +158,32 @@ test('late UI completions select stale across languages and respect opt-out',()=
     assert.deepEqual(planRequest(task).candidates,[],task)
   }
 })
+
+test('local transfers preserve the persist policy and use the transfer reminder only in scope',()=>{
+  for(const [locale,task] of [
+    ['ko','localStorage에서 IndexedDB로 보낼 메시지 마이그레이션'],
+    ['ko','로컬 저장소에 프리셋 묶음 가져오기 구현'],
+    ['en','Migrate the outbox to IndexedDB'],
+    ['zh-Hans','在本地存储中批量导入预设'],
+    ['es','Importación por lotes en almacenamiento local'],
+    ['hi','स्थानीय स्टोरेज में बैच आयात करें'],
+    ['fr','Migrer les messages vers IndexedDB']
+  ]){
+    const {selected}=planRequest(task,core,locale)
+    assert.deepEqual(ids(selected),['persist'],task)
+    assert.deepEqual(selectRules(detectSignals(task),core,locale),selected)
+    assert(render(selected,locale).includes(translate(locale).persistTransferText))
+    for(const other of orderedRules().filter(r=>r.id!=='persist'))
+      assert([...render([other,...selected],locale)].length<=256,locale)
+    assert.deepEqual(planRequest(task,core,locale,new Set(['persist'])).candidates,[])
+  }
+  for(const task of ['IndexedDB migration preview','Docs only: migrate localStorage','Do not migrate to IndexedDB',
+    'IndexedDB 마이그레이션하지 마','로컬 저장소 일괄 저장 금지','Migrate PostgreSQL tables',
+    'Read localStorage. Import a bundle.','不要迁移本地存储','No migrar a IndexedDB',
+    'Ne pas migrer vers IndexedDB','IndexedDB में बैच आयात न करें']){
+    assert.deepEqual(planRequest(task).candidates,[],task)
+  }
+  const mixed=planTask('Do not migrate IndexedDB but show success after a purchase in localStorage')
+  assert.deepEqual(mixed.selected.map(r=>r.instruction),['persistText'])
+  assert.deepEqual(ids(planTask('IndexedDB migration. Show success in local storage.').selected),['persist'])
+})

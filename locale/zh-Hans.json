@@ -38,7 +38,7 @@
   "textRemaining": "将高亮映射回原文，预留唯一后缀。提供缺少 Intl.Segmenter 时可用的 GB9c 备用代码，保持 क्ष 完整。",
   "polyfillMissing": "未检测到备用实现。请提供 GB9c 备用代码并禁用 Intl.Segmenter 测试 क्ष 和 👩‍💻。",
   "polyfillUnknown": "无法确认备用实现。请禁用 Intl.Segmenter 测试 क्ष 和 👩‍💻。",
-  "persist": "界面状态依赖持久化结果",
+  "persist": "本地保存与数据迁移",
   "persistText": "提交后再提示成功。存储失败时恢复界面与余额，并验证重试只生效一次。",
   "chars": "个字符",
   "session": "本次会话已排除",
@@ -56,5 +56,6 @@
   "guardHeld": "修复器已暂停或无法复查",
   "guardApproval": "复查通过。请在 60 秒内批准重新启用。",
   "bundleAccess": "仅执行整组检查。不写入文件、不调用模型、不复用检查、不缩减提示。",
-  "noPatch": "暂无有效补丁。"
+  "noPatch": "暂无有效补丁。",
+  "persistTransferText": "整批提交前保留源数据，提交后再提示成功。模拟写入中断并重试，验证数据无丢失、无部分写入、无重复。"
 }

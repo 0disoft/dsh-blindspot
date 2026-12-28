@@ -38,7 +38,7 @@
   "textRemaining": "Resalta el original. Guarda sufijos únicos. Sin Intl.Segmenter incluye código GB9c (क्ष).",
   "polyfillMissing": "Falta una alternativa visible. Incluye código GB9c y prueba क्ष y 👩‍💻 sin Intl.Segmenter.",
   "polyfillUnknown": "Alternativa sin verificar. Prueba क्ष y 👩‍💻 sin Intl.Segmenter.",
-  "persist": "La interfaz depende del guardado",
+  "persist": "Guardado y traslado de datos locales",
   "persistText": "Confirma antes de mostrar éxito. Si falla, restaura la interfaz y el saldo. Prueba un reintento.",
   "chars": "caracteres",
   "session": "Excluida en esta sesión",
@@ -56,5 +56,6 @@
   "guardHeld": "Transformación suspendida o revisión no disponible",
   "guardApproval": "Pruebas superadas. Confirma la reactivación en 60 segundos.",
   "bundleAccess": "Solo verificación conjunta. Sin escrituras, llamadas al modelo, reutilización ni recorte.",
-  "noPatch": "No hay un parche vigente."
+  "noPatch": "No hay un parche vigente.",
+  "persistTransferText": "Conserva el origen hasta confirmar el lote. Prueba fallo y reintento sin pérdidas, datos parciales ni duplicados."
 }

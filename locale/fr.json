@@ -38,7 +38,7 @@
   "textRemaining": "Surligne la source. Garde les suffixes uniques. Sans Intl.Segmenter, fournis le code GB9c (क्ष).",
   "polyfillMissing": "Aucun repli détecté. Inclus un repli GB9c et teste क्ष et 👩‍💻 sans Intl.Segmenter.",
   "polyfillUnknown": "Repli non vérifié. Teste क्ष et 👩‍💻 sans Intl.Segmenter.",
-  "persist": "L’affichage dépend de la sauvegarde",
+  "persist": "Sauvegardes et transferts locaux",
   "persistText": "Attendez la validation. En cas d’échec, restaurez le solde et l’affichage. Testez un nouvel essai.",
   "chars": "caractères",
   "session": "Règle exclue de cette session",
@@ -56,5 +56,6 @@
   "guardHeld": "Correctif suspendu ou contrôle indisponible",
   "guardApproval": "Contrôles réussis. Confirmez la réactivation sous 60 secondes.",
   "bundleAccess": "Vérification groupée sans écriture, appel au modèle, réutilisation ni réduction.",
-  "noPatch": "Aucun correctif valide."
+  "noPatch": "Aucun correctif valide.",
+  "persistTransferText": "Gardez la source jusqu’à validation du lot. Testez arrêt et reprise sans perte, ajout partiel ni doublon."
 }

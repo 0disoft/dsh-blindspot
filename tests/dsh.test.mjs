@@ -519,3 +519,12 @@ test('a host rejecting optional panel injection keeps commands and rejects forei
   assert.equal(JSON.parse(f.run(a,'results')).polyfill,'missing-fallback')
   f.unload()
 })
+
+test('automatic transfer guidance does not leak into a later purchase',()=>{
+  const f=fixture(plugin.Config({})),a=agent(),t=translate('ko')
+  f.claim(a,'IndexedDB로 메시지 마이그레이션')
+  assert(f.render(a).includes(t.persistTransferText))
+  f.claim(a,'로컬 저장소에서 구매 후 잔액 변경')
+  assert(f.render(a).includes(t.persistText))
+  assert(!f.render(a).includes(t.persistTransferText))
+})
