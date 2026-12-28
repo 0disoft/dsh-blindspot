@@ -131,7 +131,7 @@ test('CLI freezes prompts, keeps fixtures out of generation dirs and refuses ove
   cli('prepare')
   const manifestFile=join(dir,'manifest.json')
   const manifest=JSON.parse(readFileSync(manifestFile,'utf8'))
-  assert.deepEqual(manifest.approvedIds,['missing','atomic','stale','text','persist','batch'])
+  assert.deepEqual(manifest.approvedIds,['missing','atomic','stale','text','persist','batch','parity'])
   writeFileSync(manifestFile,JSON.stringify({...manifest,approvedIds:['unknown']}))
   assert.throws(()=>cli('compare'),/manifest differs/)
   writeFileSync(manifestFile,JSON.stringify(manifest))

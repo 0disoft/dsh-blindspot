@@ -60,5 +60,8 @@
   "persistTransferText": "Gardez la source jusqu’à validation du lot. Testez arrêt et reprise sans perte, ajout partiel ni doublon.",
   "atomicTestText": "Simulez un échec tardif. Relisez données et historique intacts. Rejouez la requête, vérifiez un seul effet.",
   "batch": "Lectures répétées",
-  "batchText": "Groupez les clés. Gardez ordre, doublons et absences. Comptez les lectures sur une liste plus longue."
+  "batchText": "Groupez les clés. Gardez ordre, doublons et absences. Comptez les lectures sur une liste plus longue.",
+  "parity": "Aperçu et exécution",
+  "parityText": "Partagez les contrôles. Revérifiez avant écriture. Testez les limites et les changements d’état.",
+  "separatePolicy": "Règles différentes"
 }

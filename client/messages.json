@@ -91,7 +91,9 @@
     "diagnostics": "Diagnostics",
     "policy": "Policy",
     "batch": "Repeated reads",
-    "batchDesc": "Read each key once per batch and preserve result order and duplicates."
+    "batchDesc": "Read each key once per batch and preserve result order and duplicates.",
+    "parity": "Preview and execution",
+    "parityDesc": "Share checks, then revalidate current data before applying changes."
   },
   "ko": {
     "automatic": "자동 지침",
@@ -185,7 +187,9 @@
     "diagnostics": "진단",
     "policy": "정책",
     "batch": "목록의 반복 조회",
-    "batchDesc": "같은 키는 한 번만 읽고 결과 순서와 중복을 보존합니다."
+    "batchDesc": "같은 키는 한 번만 읽고 결과 순서와 중복을 보존합니다.",
+    "parity": "미리보기와 실행",
+    "parityDesc": "공통 조건은 한 곳에서 판정하고 실행 직전에 최신 상태로 다시 검사합니다."
   },
   "zh-Hans": {
     "automatic": "自动提示",
@@ -279,7 +283,9 @@
     "diagnostics": "诊断",
     "policy": "策略",
     "batch": "列表重复查询",
-    "batchDesc": "按唯一键批量读取，保留原有顺序和重复项。"
+    "batchDesc": "按唯一键批量读取，保留原有顺序和重复项。",
+    "parity": "预览与执行",
+    "parityDesc": "复用共同的判断条件，执行前按最新状态重新验证。"
   },
   "hi": {
     "automatic": "स्वचालित सुझाव",
@@ -373,7 +379,9 @@
     "diagnostics": "निदान",
     "policy": "नीति",
     "batch": "बार-बार पढ़ना",
-    "batchDesc": "हर कुंजी को एक बार पढ़ें और क्रम व दोहराव बनाए रखें।"
+    "batchDesc": "हर कुंजी को एक बार पढ़ें और क्रम व दोहराव बनाए रखें।",
+    "parity": "पूर्वावलोकन और निष्पादन",
+    "parityDesc": "साझा शर्तें एक जगह रखें और बदलाव से पहले ताज़ा डेटा पर फिर जाँचें।"
   },
   "es": {
     "automatic": "Recordatorios automáticos",
@@ -467,7 +475,9 @@
     "diagnostics": "Diagnóstico",
     "policy": "Política",
     "batch": "Lecturas repetidas",
-    "batchDesc": "Lee cada clave una vez por lote y conserva el orden y los duplicados."
+    "batchDesc": "Lee cada clave una vez por lote y conserva el orden y los duplicados.",
+    "parity": "Vista previa y ejecución",
+    "parityDesc": "Comparte las validaciones y repítelas con datos actuales antes de aplicar cambios."
   },
   "fr": {
     "automatic": "Rappels automatiques",
@@ -561,6 +571,8 @@
     "diagnostics": "Diagnostic",
     "policy": "Stratégie",
     "batch": "Lectures répétées",
-    "batchDesc": "Lisez chaque clé une fois par lot en gardant l’ordre et les doublons."
+    "batchDesc": "Lisez chaque clé une fois par lot en gardant l’ordre et les doublons.",
+    "parity": "Aperçu et exécution",
+    "parityDesc": "Partagez les contrôles et répétez-les sur les données à jour avant toute écriture."
   }
 }

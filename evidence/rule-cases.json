@@ -121,5 +121,27 @@
         "Docs only: IndexedDB duplicate reads"
       ]
     }
+  },
+  "parity": {
+    "evidence": [
+      "R3-04-S6-2",
+      "R3-08-S6-1"
+    ],
+    "examples": {
+      "include": [
+        "견적과 주문 확정 시 재고 검증 구현",
+        "미리보기와 실제 실행의 옵션 검사",
+        "Validate archive options in preview and execution",
+        "Check stock at quote and checkout",
+        "预览与实际执行的参数验证",
+        "पूर्वावलोकन और निष्पादन में जाँच करें",
+        "Validar el precio en el presupuesto y el pago",
+        "Vérifier le stock du devis au paiement"
+      ],
+      "exclude": [
+        "견적과 주문 확정의 재고 검증 문서만 수정",
+        "Validate preview and execution with different rules"
+      ]
+    }
   }
 }

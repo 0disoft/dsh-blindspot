@@ -22,5 +22,29 @@
       "fix": "pass",
       "result": "2 reads, 1 transaction"
     }
+  },
+  {
+    "id": "R3-04-S6-2",
+    "project": "04-MiniCommerce",
+    "cause": "parity",
+    "sha": "36690d138539a06d8d848263d4b6deda6bbb8f87",
+    "replay": {
+      "baselineFailure": "Stock comparison repeated in quote.py and checkout.py",
+      "stage5": "2 definitions",
+      "fix": "pass",
+      "result": "Both call check_checkout_line in checkout_source.py"
+    }
+  },
+  {
+    "id": "R3-08-S6-1",
+    "project": "08-ArcLite",
+    "cause": "parity",
+    "sha": "0f04ee61bc4b012fad7740a7b7c29b0c83e307cb",
+    "replay": {
+      "baselineFailure": "Block size checks duplicated with different error classifications in preview and execution",
+      "stage5": "2 checks with aligned errors",
+      "fix": "pass",
+      "result": "Both call validate_add_target in pack_session.cpp"
+    }
   }
 ]

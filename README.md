@@ -28,6 +28,8 @@ The panel stays empty when there are no findings or cost comparisons. If the req
 
 `batch` suggests batching repeated SQL or IndexedDB reads and checking results. It does not execute queries.
 
+`parity` suggests sharing checks across preview and execution or quote and checkout. Recheck current data before writing.
+
 Preview and CLI `--explain` show the same rule IDs, exclusion codes and guidance length (Unicode code points and UTF-8 bytes).
 
 ## Install

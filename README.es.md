@@ -28,6 +28,8 @@ Si no hay resultados ni comparaciones de coste, el panel queda vacío. Si la con
 
 `batch` sugiere agrupar lecturas repetidas de SQL o IndexedDB y comparar resultados. No ejecuta consultas.
 
+`parity` propone compartir validaciones entre vista previa y ejecución o presupuesto y pago. Revisa los datos antes de escribir.
+
 La vista previa y `--explain` muestran los mismos identificadores, códigos de exclusión y longitud de las instrucciones (puntos de código Unicode y bytes UTF-8).
 
 ## Instalación

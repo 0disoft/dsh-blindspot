@@ -6,8 +6,8 @@ import {accepts,diagnosticRules} from '../src/reviews.mjs'
 import {Config} from '../src/index.mjs'
 import {clientCatalog} from '../tools/catalog.mjs'
 
-const rules=['missing','atomic','stale','text','persist','batch']
-const task='Scan and delete files. Update two tables in SQLite. Reclaim the worker job and ignore a late response. Truncate a Unicode filename. Show success after deleting from IndexedDB. Reduce SQL queries with a query per row.'
+const rules=['missing','atomic','stale','text','persist','batch','parity']
+const task='Scan and delete files. Update two tables in SQLite. Reclaim the worker job and ignore a late response. Truncate a Unicode filename. Show success after deleting from IndexedDB. Reduce SQL queries with a query per row. Validate preview and execution.'
 const ids=list=>list.map(r=>r.id)
 
 test('the diagnostic table covers exactly the enabled catalog and settings defaults',()=>{
@@ -20,7 +20,7 @@ for(const language of languages)test(language+' distinguishes instruction limits
   const plan=planRequest(task,undefined,language)
   assert.deepEqual(ids(plan.candidates),rules)
   assert.deepEqual(ids(plan.selected),['missing','atomic'])
-  assert.deepEqual(plan.excluded.map(r=>r.reason),['limit','limit','limit','limit'])
+  assert.deepEqual(plan.excluded.map(r=>r.reason),['limit','limit','limit','limit','limit'])
   for(const id of rules){
     const excluded=planRequest(task,undefined,language,new Set([id]))
     assert.deepEqual(ids(excluded.candidates),rules.filter(r=>r!==id))

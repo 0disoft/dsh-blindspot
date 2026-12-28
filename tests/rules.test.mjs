@@ -35,7 +35,7 @@ const cli=(...args)=>execFileSync(process.execPath,[fileURLToPath(new URL('../to
 test('catalog uses distinct priorities, IDs and known signals',()=>{
   for(const field of ['id','priority'])
     assert.equal(new Set(core.rules.map(r=>r[field])).size,core.rules.length)
-  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale','text','persist','batch'])
+  assert.deepEqual(ids(orderedRules()),['missing','atomic','stale','text','persist','batch','parity'])
   for(const rule of core.rules){
     assert(['approved','candidate'].includes(rule.status))
     assert(rule.require.length && rule.exclude.length && rule.instruction.trim())
@@ -223,4 +223,15 @@ test('batch guidance needs both repeated reads and storage context within a clau
   assert.deepEqual(ids(planTask('Reduce SQL N+1. Avoid duplicate reads from IndexedDB.').selected),['batch'])
   assert.deepEqual(ids(planTask('IndexedDB에서 각 레이어의 이미지를 불러와').selected),['batch'])
   assert.deepEqual(ids(planTask('SQL로 사용자별 관계 조회 구현').selected),['batch'])
+})
+
+test('parity requires both paths and a common decision in one context',()=>{
+  for(const task of cases.parity.examples.include)assert.deepEqual(ids(planTask(task).selected),['parity'],task)
+  for(const task of [...cases.parity.examples.exclude,'미리보기에서 가격만 검사','주문 확정 시 재고 검사',
+    'Validate preview. Handle execution elsewhere.','미리보기와 실행 버튼 디자인',
+    'Validate preview but do not execute','실행하지 말고 미리보기에서 검증해',
+    'Translate `validate preview and execution`']){
+    assert.deepEqual(planRequest(task).candidates,[],task)
+  }
+  assert.equal(planTask('Validate preview but do not execute').excluded[0].reason,'previewOnly')
 })

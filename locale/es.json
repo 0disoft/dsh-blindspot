@@ -60,5 +60,8 @@
   "persistTransferText": "Conserva el origen hasta confirmar el lote. Prueba fallo y reintento sin pérdidas, datos parciales ni duplicados.",
   "atomicTestText": "Fuerza un fallo al final. Relee datos e historial intactos. Repite la petición y verifica un solo cambio.",
   "batch": "Lecturas repetidas",
-  "batchText": "Agrupa claves únicas. Conserva orden, duplicados y ausencias. Cuenta lecturas al ampliar la lista."
+  "batchText": "Agrupa claves únicas. Conserva orden, duplicados y ausencias. Cuenta lecturas al ampliar la lista.",
+  "parity": "Vista previa y ejecución",
+  "parityText": "Comparte validaciones. Antes de escribir, revisa los datos actuales. Prueba límites y cambios de estado.",
+  "separatePolicy": "Reglas distintas"
 }

@@ -550,3 +550,16 @@ test('automatic batch reminders respect configured rule lists and session opt-ou
   existing.claim(b,task)
   assert.equal(existing.render(b),'')
 })
+
+test('parity uses the same guidance in preview and automatic mode and honors prior configurations',()=>{
+  const task='견적과 주문 확정 시 가격 검증',a=agent(),f=fixture(plugin.Config({}))
+  f.claim(a,task)
+  assert(f.render(a).includes(translate('ko').parityText))
+  assert(f.run(a,'preview').endsWith(f.render(a)))
+  f.run(a,'hint exclude parity')
+  f.claim(a,task)
+  assert.equal(f.render(a),'')
+  const old=fixture(plugin.Config({rules:['missing','atomic','stale','text','persist','batch']})),b=agent()
+  old.claim(b,task)
+  assert.equal(old.render(b),'')
+})

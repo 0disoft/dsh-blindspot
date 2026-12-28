@@ -18,6 +18,7 @@ export const diagnosticRules=Object.freeze({
   missing:{},
   atomic:{},
   batch:{},
+  parity:{},
   stale:{reply:staleReplyEnabled,write:staleFile,edit:staleFile},
   text:{
     reply:context=>context.candidate,

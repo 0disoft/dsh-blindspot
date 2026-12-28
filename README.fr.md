@@ -28,6 +28,8 @@ Le panneau reste vide en l’absence de résultats et de comparaison de coût. E
 
 `batch` propose de grouper les lectures SQL ou IndexedDB et de vérifier les résultats sans lancer de requête.
 
+`parity` conseille de partager les contrôles entre aperçu et exécution ou devis et paiement, puis de les répéter avant écriture.
+
 L’aperçu et `--explain` indiquent les mêmes identifiants de règles, motifs d’exclusion et longueurs des consignes (points de code Unicode et octets UTF-8).
 
 ## Installation

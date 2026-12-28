@@ -60,5 +60,8 @@
   "persistTransferText": "Keep source until batch commit. Abort mid-write and retry. Verify no loss, partial writes or duplicates.",
   "atomicTestText": "Fail a later write. Re-read data and history for rollback. Retry the same request and check one effect.",
   "batch": "Repeated reads",
-  "batchText": "Batch distinct keys. Preserve order, duplicates and missing keys. Count reads as the list grows."
+  "batchText": "Batch distinct keys. Preserve order, duplicates and missing keys. Count reads as the list grows.",
+  "parity": "Preview and execution",
+  "parityText": "Share checks. Write only on execution after rechecking live data. Test limits and changed inputs.",
+  "separatePolicy": "Different policies"
 }

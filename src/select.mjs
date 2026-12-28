@@ -108,11 +108,15 @@ const localNegative=new RegExp([
 const metrics=new RegExp(String.raw`지연\s*시간|${words.metric}`,'u')
 const stateChange=new RegExp('out.of.order|'+words.stateChange,'u')
 
-const actionSignals=['textSlice','uiEffect','storeTransfer','rollbackTest']
+export const taskVariants=Object.freeze([
+  Object.freeze({id:'persist',from:'uiEffect',to:'storeTransfer',instruction:'persistTransferText'}),
+  Object.freeze({id:'atomic',from:'coupled',to:'rollbackTest',instruction:'atomicTestText'})
+])
+const actionSignals=['textSlice','uiEffect',...taskVariants.map(v=>v.to)]
 
 // Remove only the denied action. A second action may still use the same
 // subject, as in "do not highlight the name but truncate it".
-const variantTerms='(?:'+[...core.signals.storeTransfer,...core.signals.rollbackTest].map(escapeTerm).join('|')+')'
+const variantTerms='(?:'+taskVariants.flatMap(v=>core.signals[v.to]).map(escapeTerm).join('|')+')'
 const deniedActions=[
   /\b(?:do not|never|don['’]t) (?:add|write|run) (?:a |the )?rollback tests?\b|롤백 (?:회귀 )?테스트(?:를)?\s*(?:추가|작성|실행)하지\s*(?:마|말|않)/gu,
   new RegExp(String.raw`(?:${negativeEnPrefix}|不要|禁止|不|\bno |\bsin |\bne pas |\bpas de )${variantTerms}|${variantTerms}(?:${negativeKoSuffix}|\s+(?:न|मत)\s)`,'gu'),
@@ -191,10 +195,9 @@ function veto(rule,seen) {
 // A more specific task keeps the parent setting, exclusions and priority.
 /** @param {Rule} base */
 function taskVariant(base){
-  const variant=base.id==='persist' ? ['uiEffect','storeTransfer','persistTransferText']
-    : base.id==='atomic' ? ['coupled','rollbackTest','atomicTestText'] : undefined
-  if(!variant || !base.require.includes(variant[0])) return
-  const [from,to,instruction]=variant
+  const variant=taskVariants.find(v=>v.id===base.id)
+  if(!variant || !base.require.includes(variant.from)) return
+  const {from,to,instruction}=variant
   return {...base,require:base.require.map(k=>k===from?to:k),instruction}
 }
 

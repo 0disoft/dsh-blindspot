@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm'
 import React from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import plugin from '../src/index.mjs'
-import {languages} from '../src/i18n.mjs'
+import {languages,translate} from '../src/i18n.mjs'
 
 test('DSH settings register localized controls for every default rule',()=>{
   const defaults=plugin.Config({})
@@ -55,11 +55,26 @@ test('generated controls use approved priorities and reject incomplete translati
   core.rules.reverse()
   core.rules.find(r=>r.id==='atomic').status='candidate'
   const {rules,dictionaries}=clientCatalog(core)
-  assert.deepEqual(rules,['missing','stale','text','persist','batch'])
+  assert.deepEqual(rules,['missing','stale','text','persist','batch','parity'])
   for(const lang of languages){
     assert.ok(!('atomic' in dictionaries[lang]||'atomicDesc' in dictionaries[lang]))
     const copy=structuredClone(dictionaries)
     delete copy[lang].textDesc
     assert.throws(()=>validateCatalog(core,undefined,copy),/textDesc/)
+  }
+})
+
+test('catalog validation enforces runtime variant parents, signals and translations',async()=>{
+  const {validateCatalog}=await import('../tools/catalog.mjs')
+  const {taskVariants}=await import('../src/select.mjs')
+  const read=()=>JSON.parse(readFileSync(new URL('../rules/core.json',import.meta.url)))
+  for(const {id,from,to,instruction} of taskVariants){
+    const broken=read()
+    broken.rules.find(r=>r.id===id).require=[to]
+    assert.throws(()=>validateCatalog(broken),new RegExp(id+' requires '+from))
+    const missing=read()
+    delete missing.signals[to]
+    assert.throws(()=>validateCatalog(missing),new RegExp(to))
+    assert.throws(()=>validateCatalog(read(),lang=>({...translate(lang),[instruction]:''})),new RegExp(instruction))
   }
 })
