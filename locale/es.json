@@ -20,7 +20,7 @@
   "stale": "Una respuesta tardía puede sobrescribir el estado actual",
   "missingText": "Distingue un fallo de un resultado vacío. Verifica que una lectura parcial no borre datos ni falsee totales.",
   "atomicText": "Agrupa escrituras en una transacción. Prueba la reversión si falla la última y el reintento sin duplicados.",
-  "staleText": "Usa el estado actual. Al reasignar, valida dueño e intento. Prueba que una respuesta tardía no revierta cambios.",
+  "staleText": "Revalida destino, dueño y solicitud o intento incluso si falla. Prueba respuestas tardías al reabrir.",
   "irrelevant": "Solo documentación o texto",
   "previewOnly": "Solo lectura o vista previa",
   "distributed": "Servicio externo o varias bases de datos",

@@ -20,7 +20,7 @@
   "stale": "Late results can override newer state",
   "missingText": "Distinguish failure from empty results. Test that partial reads preserve data and avoid false totals.",
   "atomicText": "Group related DB writes in one transaction. Test rollback on the last write and retries without duplicates.",
-  "staleText": "Check current state, owner and attempt on reassignment. Test that late replies cannot undo changes.",
+  "staleText": "Recheck target, owner and request or attempt on success and error. Test late replies after reopening.",
   "irrelevant": "Documentation or wording only",
   "previewOnly": "Read-only or preview",
   "distributed": "External service or multiple databases",

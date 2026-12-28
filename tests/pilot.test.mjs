@@ -13,7 +13,7 @@ import * as suite from '../eval/pilot/checks.mjs'
 import probe from '../eval/pilot/probe.cjs'
 
 test('offline host snapshot matches all planned guidance without live submissions',()=>{
-  const report=JSON.parse(readFileSync(new URL('../eval/pilot/observed.json',import.meta.url)))
+  const report=JSON.parse(readFileSync(new URL('../eval/pilot/observed-r3.json',import.meta.url)))
   assert.equal(report.attempts,0)
   assert.equal(report.observed,90)
   assert.equal(report.observations.length,plan.length)

@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plugin": "1.21.0",
-  "rules": "0.14.0",
+  "rules": "0.15.0",
   "catalogSchema": 2,
-  "evidence": "round-1+round-2+replay",
+  "evidence": "round-1+round-2+round-3-s01+replay",
   "host": "0.3.0-rc.4",
   "observations": {
     "deepseek-account": "deepseek-flash",

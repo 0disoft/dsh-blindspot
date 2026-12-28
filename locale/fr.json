@@ -20,7 +20,7 @@
   "stale": "Un résultat tardif peut écraser l’état actuel",
   "missingText": "Distinguez échec et résultat vide. Vérifiez qu’une lecture partielle préserve les données et les totaux.",
   "atomicText": "Regroupez les écritures en une transaction. Testez l’annulation au dernier échec et la reprise sans doublons.",
-  "staleText": "Vérifiez le titulaire et la tentative en cours. Testez qu’une réponse tardive ne rétablit pas un ancien état.",
+  "staleText": "Revérifiez cible, responsable et requête ou essai, même en cas d’erreur. Testez après réouverture.",
   "irrelevant": "Documentation ou texte uniquement",
   "previewOnly": "Lecture seule ou aperçu",
   "distributed": "Service externe ou plusieurs bases",

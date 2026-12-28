@@ -164,7 +164,7 @@ function contexts(task) {
         if(!after.includes('ordering')) seen.add('noOrder')
       }
       if(seen.has('coupled')&&!write.test(allowed)) seen.add('noWrite')
-      if(seen.has('ordering')&&metrics.test(text)&&!stateChange.test(text)) seen.add('metric')
+      if(seen.has('ordering')&&metrics.test(text)&&!stateChange.test(text.replace(/응답\s*지연\s*시간/gu,' '))) seen.add('metric')
     }
     result.push(seen)
   }

@@ -19,13 +19,13 @@
       "slots": 12,
       "targetsMatched": 6,
       "controlsWithGuidance": 6,
-      "instructionBytes": 8940
+      "instructionBytes": 8544
     },
     "C": {
       "slots": 12,
       "targetsMatched": 6,
       "controlsWithGuidance": 0,
-      "instructionBytes": 1618
+      "instructionBytes": 1552
     }
   },
   "cases": [
@@ -76,12 +76,12 @@
     {
       "disabled": "missing",
       "lostTargetSlots": 2,
-      "remainingBytes": 1086
+      "remainingBytes": 1020
     },
     {
       "disabled": "atomic",
       "lostTargetSlots": 2,
-      "remainingBytes": 1104
+      "remainingBytes": 1038
     },
     {
       "disabled": "stale",

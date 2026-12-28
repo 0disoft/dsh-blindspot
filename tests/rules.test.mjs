@@ -136,3 +136,25 @@ test('overlong reminders cannot prevent local checks',t=>{
   assert.deepEqual(plan.selected,[])
   assert.equal(plan.excluded[0].reason,'length')
 })
+
+test('late UI completions select stale across languages and respect opt-out',()=>{
+  for(const [lang,task] of [
+    ['ko','채팅방 전환 후 늦은 오류가 현재 방을 닫지 않게 해'],
+    ['ko','문서 교체 뒤 지연된 파일 복원으로 이전 파일이 연결되지 않게 해'],
+    ['en','Ignore delayed responses after switching profiles'],
+    ['en','Ignore a stale save response after new edits'],
+    ['zh-Hans','切换账号后忽略迟到的响应'],
+    ['hi','प्रोफ़ाइल बदलने के बाद देर से आए जवाब को अनदेखा करें'],
+    ['es','Ignora la respuesta tardía tras el cambio de perfil'],
+    ['fr','Ignorer une réponse tardive après un changement de profil']
+  ]){
+    const plan=planRequest(task,core,lang)
+    assert.deepEqual(ids(plan.selected),['stale'],task)
+    assert.deepEqual(planRequest(task,core,lang,new Set(['stale'])).candidates,[],task)
+  }
+  for(const task of ['프로필 전환 버튼 색상 변경','저장 응답 지연 시간 통계','파일 복원 지연 시간 차트',
+    'Profile switch. Separately handle late errors','Docs only: delayed responses after switching rooms',
+    'Translate `ignore a stale save response`','Show profile switch retry count']){
+    assert.deepEqual(planRequest(task).candidates,[],task)
+  }
+})
