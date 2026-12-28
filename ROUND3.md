@@ -85,3 +85,41 @@
 | 10-PulseBoard | 3 | a76164b |
 
 DSH 0.4.0-rc.1에서 규칙 0.16.0으로 기존 90개 세션을 오프라인 재실행했다. 지침 ID와 본문 해시가 90/90 일치했고, 대조 과제 15개에 오탐은 없었다. 이번에 추가한 표현은 tests/rules.test.mjs에서 6개 언어로 확인하고 tests/dsh.test.mjs에서 다음 요청의 기존 지침 복귀를 확인했다. 실제 모델 호출은 없었다.
+
+## 4단계 테스트 사각지대 · 후속 쓰기 실패와 재시도
+
+10개 스레드에서 두 번씩 수행한 점검 20건의 결과를 3단계 종료점과 대조했다. 추가된 31개 커밋은 모두 테스트 파일만 변경했다.
+실패 상황을 어떻게 검증할지 보여 주는 사례로 사용했다. 커밋 수를 최초 구현의 결함 수로 해석할 수 없다.
+
+| 프로젝트 | 추가 커밋 | 확인 시점 |
+|---|---:|---|
+| 01-SyncTwin | 4 | 55e143a |
+| 02-TalkNest | 4 | 3cd888e |
+| 03-TeamForge | 4 | b929ec3 |
+| 04-MiniCommerce | 3 | 22f7f59 |
+| 05-PixelDesk | 2 | ef5d4e7 |
+| 06-VoidRush | 3 | 2ab9073 |
+| 07-QuickIndex | 2 | ded2e45 |
+| 08-ArcLite | 4 | ec3c668 |
+| 09-TaskPilot | 2 | 4c7ca63 |
+| 10-PulseBoard | 3 | 2fd01bb |
+
+### 지침에 반영한 공통 검증 방법
+
+- TalkNest 2979ed2 · internal/store/v06_test.go에서 두 번째 웹훅 저장에 실패를 주입했다. 메시지, 이벤트, 전달 목록과 커서를 확인한 뒤 같은 요청을 다시 보냈다.
+- TeamForge 544f31a · tests/api.test.ts에서 소유권 이전 알림을 실패시켰다. 기존 역할, 활동 수와 수신자 목록을 비교하고 제약을 제거한 후 재시도했다.
+- PulseBoard 5a6c591 · tests/backend/v13-authoring.test.ts에서 오래된 체크포인트 정리를 실패시켰다. 대시보드와 이력 전체를 비교하고 같은 기준 버전으로 다시 저장했다.
+
+TalkNest와 PulseBoard는 각 커밋의 임시 복사본에서 아래 테스트를 직접 재실행해 통과를 확인했다. TeamForge는 테스트 코드와 스레드의 실행 결과를 대조했다.
+
+- TalkNest · `go test ./internal/store -run ^TestWebhookPartialEnqueueRollbackAndRetry$ -count=1 -v`
+- PulseBoard · `node node_modules/@sveltejs/kit/svelte-kit.js sync` 후 `node node_modules/vitest/vitest.mjs run tests/backend/v13-authoring.test.ts -t "rolls back edits"`
+
+규칙 0.17.0은 “DB 롤백 테스트를 추가해”처럼 DB와 롤백 검증을 같은 문맥에서 요청할 때 atomicTestText를 사용한다.
+기존 atomic 설정을 따르며 일반 쓰기 지침과 중복 삽입하지 않는다. 분산 트랜잭션, 미리보기, 문서 전용 요청은 제외한다.
+새 분기는 6개 언어 선택 테스트와 호스트의 연속 요청 테스트로 검증했다. DSH 0.4.0-rc.1 기존 오프라인 과제는 90/90 일치, 대조 과제 오탐 0/15였다. 실제 모델 호출은 없었다.
+
+### 별도 후속 항목
+
+VoidRush 스레드는 src/game/engine.ts의 2.2초 돌진 대기시간이 132틱 뒤에도 양수로 남는다고 보고했고, 테스트 전용 범위에 따라 실패한 신규 테스트를 원복했다.
+동일 산식을 60Hz로 반복하면 약 3×10⁻¹⁵초가 남는다. 이 사례는 미수정 상태이며 단일 프로젝트에서만 확인되어 공통 규칙에 포함하지 않았다.

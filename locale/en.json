@@ -57,5 +57,6 @@
   "guardApproval": "Checks passed. Approve reactivation within 60 seconds.",
   "bundleAccess": "Bundle checks only. No writes, model calls, reuse or hint trimming.",
   "noPatch": "No current patch.",
-  "persistTransferText": "Keep source until batch commit. Abort mid-write and retry. Verify no loss, partial writes or duplicates."
+  "persistTransferText": "Keep source until batch commit. Abort mid-write and retry. Verify no loss, partial writes or duplicates.",
+  "atomicTestText": "Fail a later write. Re-read data and history for rollback. Retry the same request and check one effect."
 }

@@ -57,5 +57,6 @@
   "guardApproval": "Pruebas superadas. Confirma la reactivación en 60 segundos.",
   "bundleAccess": "Solo verificación conjunta. Sin escrituras, llamadas al modelo, reutilización ni recorte.",
   "noPatch": "No hay un parche vigente.",
-  "persistTransferText": "Conserva el origen hasta confirmar el lote. Prueba fallo y reintento sin pérdidas, datos parciales ni duplicados."
+  "persistTransferText": "Conserva el origen hasta confirmar el lote. Prueba fallo y reintento sin pérdidas, datos parciales ni duplicados.",
+  "atomicTestText": "Fuerza un fallo al final. Relee datos e historial intactos. Repite la petición y verifica un solo cambio."
 }

@@ -187,3 +187,28 @@ test('local transfers preserve the persist policy and use the transfer reminder 
   assert.deepEqual(mixed.selected.map(r=>r.instruction),['persistText'])
   assert.deepEqual(ids(planTask('IndexedDB migration. Show success in local storage.').selected),['persist'])
 })
+
+test('rollback test requests get failure injection guidance within the atomic policy',()=>{
+  for(const [lang,task] of [
+    ['ko','DB 롤백 테스트를 추가해'],
+    ['en','Test rollback in SQLite'],
+    ['zh-Hans','数据库回滚测试'],
+    ['es','Prueba de reversión en la base de datos'],
+    ['fr','Test de rollback dans la base de données'],
+    ['hi','डेटाबेस रोलबैक परीक्षण']
+  ]){
+    const {selected}=planRequest(task,core,lang)
+    assert.deepEqual(ids(selected),['atomic'],task)
+    assert.deepEqual(selectRules(detectSignals(task),core,lang),selected)
+    assert(render(selected,lang).includes(translate(lang).atomicTestText))
+    assert.deepEqual(planRequest(task,core,lang,new Set(['atomic'])).candidates,[])
+    for(const other of [...orderedRules(),...planTask('Migrate localStorage').selected])
+      if(other.id!=='atomic') assert([...render([other,...selected],lang)].length<=256,lang)
+  }
+  for(const task of ['Rollback test for a deployment','SQLite schema. Add a rollback test.',
+    'DB 롤백 테스트는 문서만 수정','분산 트랜잭션 롤백 테스트','SQLite rollback test preview',
+    'Do not add a rollback test for SQLite','DB 롤백 테스트를 작성하지 마','SQLite 두 테이블 조회']){
+    assert.deepEqual(planRequest(task).candidates,[],task)
+  }
+  assert.deepEqual(ids(planTask('Test rollback in SQLite. Test rollback in PostgreSQL.').selected),['atomic'])
+})

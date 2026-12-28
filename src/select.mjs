@@ -108,13 +108,14 @@ const localNegative=new RegExp([
 const metrics=new RegExp(String.raw`지연\s*시간|${words.metric}`,'u')
 const stateChange=new RegExp('out.of.order|'+words.stateChange,'u')
 
-const actionSignals=['textSlice','uiEffect','storeTransfer']
+const actionSignals=['textSlice','uiEffect','storeTransfer','rollbackTest']
 
 // Remove only the denied action. A second action may still use the same
 // subject, as in "do not highlight the name but truncate it".
-const transferTerms='(?:'+core.signals.storeTransfer.map(escapeTerm).join('|')+')'
+const variantTerms='(?:'+[...core.signals.storeTransfer,...core.signals.rollbackTest].map(escapeTerm).join('|')+')'
 const deniedActions=[
-  new RegExp(String.raw`(?:${negativeEnPrefix}|不要|禁止|不|\bno |\bsin |\bne pas |\bpas de )${transferTerms}|${transferTerms}(?:${negativeKoSuffix}|\s+(?:न|मत)\s)`,'gu'),
+  /\b(?:do not|never|don['’]t) (?:add|write|run) (?:a |the )?rollback tests?\b|롤백 (?:회귀 )?테스트(?:를)?\s*(?:추가|작성|실행)하지\s*(?:마|말|않)/gu,
+  new RegExp(String.raw`(?:${negativeEnPrefix}|不要|禁止|不|\bno |\bsin |\bne pas |\bpas de )${variantTerms}|${variantTerms}(?:${negativeKoSuffix}|\s+(?:न|मत)\s)`,'gu'),
   new RegExp(String.raw`(?:강조|하이라이트|잘라내|자르|잘라|길이 제한|접미사|성공 표시|성공 안내|구매|토스트|잔액|낙관적 업데이트)${negativeKoSuffix}`,'gu'),
   new RegExp(String.raw`${negativeEnPrefix}(?:highlight(?:ing)?|truncat(?:e|ing)|(?:add|append) (?:a )?suffix|show(?:ing)? (?:a )?success(?: toast)?|(?:update|change) (?:the )?balance|purchase)\b`,'gu'),
   /(?:不(?:要|应)?|禁止)\s*(?:高亮|截断|截取|显示成功|成功提示|购买|更新余额)/gu,
@@ -187,6 +188,16 @@ function veto(rule,seen) {
   }
 }
 
+// A more specific task keeps the parent setting, exclusions and priority.
+/** @param {Rule} base */
+function taskVariant(base){
+  const variant=base.id==='persist' ? ['uiEffect','storeTransfer','persistTransferText']
+    : base.id==='atomic' ? ['coupled','rollbackTest','atomicTestText'] : undefined
+  if(!variant || !base.require.includes(variant[0])) return
+  const [from,to,instruction]=variant
+  return {...base,require:base.require.map(k=>k===from?to:k),instruction}
+}
+
 export const MAX_CHARS=256
 /** @param {Set<string>[]} groups @param {typeof core} catalog @param {string} locale @param {ReadonlySet<string>} [excludedIds] */
 function decide(groups,catalog,locale,excludedIds) {
@@ -199,16 +210,13 @@ function decide(groups,catalog,locale,excludedIds) {
   const excluded=[]
   for(const base of orderedRules(catalog)){
     let rule=base
-    // Both paths share the persist toggle, priority and exclusions.
-    const transfer=base.id==='persist' && base.require.includes('uiEffect')
-      ? {...base,require:base.require.map(k=>k==='uiEffect'?'storeTransfer':k),instruction:'persistTransferText'}
-      : undefined
+    const variant=taskVariant(base)
     let reason, relevant=false
     for(const group of groups){
-      if(transfer && transfer.require.every(k=>group.has(k))){
+      if(variant && variant.require.every(k=>group.has(k))){
         relevant=true
-        reason=veto(transfer,group)
-        if(!reason){rule=transfer;break}
+        reason=veto(variant,group)
+        if(!reason){rule=variant;break}
       }
       if(!base.require.every(k=>group.has(k))) continue
       relevant=true

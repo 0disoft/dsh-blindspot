@@ -57,5 +57,6 @@
   "guardApproval": "Contrôles réussis. Confirmez la réactivation sous 60 secondes.",
   "bundleAccess": "Vérification groupée sans écriture, appel au modèle, réutilisation ni réduction.",
   "noPatch": "Aucun correctif valide.",
-  "persistTransferText": "Gardez la source jusqu’à validation du lot. Testez arrêt et reprise sans perte, ajout partiel ni doublon."
+  "persistTransferText": "Gardez la source jusqu’à validation du lot. Testez arrêt et reprise sans perte, ajout partiel ni doublon.",
+  "atomicTestText": "Simulez un échec tardif. Relisez données et historique intacts. Rejouez la requête, vérifiez un seul effet."
 }

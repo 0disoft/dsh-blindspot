@@ -528,3 +528,12 @@ test('automatic transfer guidance does not leak into a later purchase',()=>{
   assert(f.render(a).includes(t.persistText))
   assert(!f.render(a).includes(t.persistTransferText))
 })
+
+test('automatic rollback test guidance resets to ordinary writes in the next turn',()=>{
+  const f=fixture(plugin.Config({})),a=agent(),t=translate('ko')
+  f.claim(a,'DB 롤백 테스트를 추가해')
+  assert(f.render(a).includes(t.atomicTestText))
+  f.claim(a,'SQLite에 두 테이블을 함께 저장해')
+  assert(f.render(a).includes(t.atomicText))
+  assert(!f.render(a).includes(t.atomicTestText))
+})
