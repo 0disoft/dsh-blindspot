@@ -1,4 +1,4 @@
-# Blindspot · v1.21.0
+# Blindspot · v1.22.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -34,9 +34,9 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 ## 安装
 
-**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **自动提示和设置**
+**npm · 1.22.0**  ·  **1.22.0 (.tgz)**  ·  **自动提示和设置**
 
-用 `npm view dsh-blindspot@latest version` 查询当前发布版本。下方命令固定安装不含新诊断功能的 1.11.2。在 npm 发布 1.21.0 前，请使用本地压缩包。
+用 `npm view dsh-blindspot@latest version` 查看已发布的版本。如果保存过自定义规则列表，请在设置中启用 batch 和 parity。
 
 从 1.11.2 起，Blindspot 在启动时检查所需的 DSH API。只要这些 API 保持兼容，更新 DSH 后仍可继续使用。
 
@@ -44,14 +44,14 @@ Blindspot 在 DeepSeek Harness 中根据任务自动添加编程提示，适用�
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
+dsh plugin --profile $targetProfile add dsh-blindspot@1.22.0
 ~~~
 
 如需离线安装，请将安装包保存在固定目录，并在该目录打开 PowerShell。从源码构建时，在仓库中运行 `npm run release`，然后进入 `dist` 目录。
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.22.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -114,7 +114,7 @@ node tools/rules.mjs --lang zh-Hans --task "在 PostgreSQL 的两张表中同时
 保留旧版安装包，在同一配置中安装新版，重启后检查版本。要回退，请执行以下前两条命令并重启。最后一条命令用于卸载插件。
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

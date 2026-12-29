@@ -1,4 +1,4 @@
-# Blindspot · v1.21.0
+# Blindspot · v1.22.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -34,9 +34,9 @@ Blindspot सभी मॉडल और प्रदाताओं के ल�
 
 ## इंस्टॉल करें
 
-**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **स्वचालित सुझाव और सेटिंग**
+**npm · 1.22.0**  ·  **1.22.0 (.tgz)**  ·  **स्वचालित सुझाव और सेटिंग**
 
-npm पर उपलब्ध संस्करण देखने के लिए `npm view dsh-blindspot@latest version` चलाएँ। नीचे दिया गया कमांड 1.11.2 स्थापित करता है, जिसमें नए निदान नहीं हैं। npm पर 1.21.0 प्रकाशित होने तक स्थानीय पैकेज का उपयोग करें।
+प्रकाशित संस्करण देखने के लिए `npm view dsh-blindspot@latest version` चलाएँ। अगर आपने नियमों की सूची सहेजी थी, तो सेटिंग में batch और parity चालू करें।
 
 1.11.2 से Blindspot शुरू होने पर ज़रूरी DSH API जाँचता है। API संगत रहने पर यह DSH के नए संस्करणों में भी काम कर सकता है।
 
@@ -44,14 +44,14 @@ npm पर उपलब्ध संस्करण देखने के ल�
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
+dsh plugin --profile $targetProfile add dsh-blindspot@1.22.0
 ~~~
 
 ऑफ़लाइन इंस्टॉल करने के लिए पैकेज को किसी स्थायी फ़ोल्डर में रखें और वहीं PowerShell खोलें। स्रोत से पैकेज बनाने के लिए रिपॉज़िटरी में `npm run release` चलाएँ और `dist` फ़ोल्डर खोलें।
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.22.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -114,7 +114,7 @@ node tools/rules.mjs --lang hi --task "PostgreSQL की दो तालिक�
 पिछला पैकेज सँभालकर रखें। उसी प्रोफ़ाइल में नया पैकेज इंस्टॉल करें और DSH फिर से शुरू करके संस्करण जाँचें। पिछले संस्करण पर लौटने के लिए पहले दो कमांड चलाएँ और फिर से शुरू करें। आखिरी कमांड प्लगइन हटाता है।
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 

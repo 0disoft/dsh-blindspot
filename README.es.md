@@ -1,4 +1,4 @@
-# Blindspot · v1.21.0
+# Blindspot · v1.22.0
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
@@ -34,9 +34,9 @@ La vista previa y `--explain` muestran los mismos identificadores, códigos de e
 
 ## Instalación
 
-**npm · 1.11.2**  ·  **1.21.0 (.tgz)**  ·  **Recordatorios automáticos y ajustes**
+**npm · 1.22.0**  ·  **1.22.0 (.tgz)**  ·  **Recordatorios automáticos y ajustes**
 
-Consulta la versión publicada con `npm view dsh-blindspot@latest version`. El comando de instalación fija la versión 1.11.2 sin los nuevos diagnósticos. Hasta que npm publique la 1.21.0, usa el archivo local.
+Consulta la versión publicada con `npm view dsh-blindspot@latest version`. Si guardaste una lista personalizada, activa batch y parity en los ajustes.
 
 Desde la versión 1.11.2, Blindspot comprueba las API de DSH al iniciar. Las versiones posteriores de DSH pueden cargarlo si mantienen la compatibilidad.
 
@@ -44,14 +44,14 @@ Sustituye `desktop` por el nombre de tu perfil e instala [Blindspot desde npm](h
 
 ~~~powershell
 $targetProfile = 'desktop'
-dsh plugin --profile $targetProfile add dsh-blindspot@1.11.2
+dsh plugin --profile $targetProfile add dsh-blindspot@1.22.0
 ~~~
 
 Para instalar sin conexión, guarda el archivo en una carpeta permanente y abre PowerShell allí. Para generarlo desde el código fuente, ejecuta `npm run release` en el repositorio y abre `dist`.
 
 ```powershell
 $targetProfile = 'desktop'
-$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
+$archive = (Resolve-Path -LiteralPath './dsh-blindspot-1.22.0.tgz').Path
 dsh plugin --profile $targetProfile add $archive --offline --ignore-scripts
 ```
 
@@ -114,7 +114,7 @@ node tools/rules.mjs --lang es --task "Guarda los pedidos y los pagos en dos tab
 Conserva el paquete anterior. Instala el nuevo en el mismo perfil, reinicia y comprueba la versión. Para volver atrás, ejecuta los dos primeros comandos y reinicia. El último comando desinstala el complemento.
 
 ```powershell
-$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.20.0.tgz').Path
+$previous = (Resolve-Path -LiteralPath './dsh-blindspot-1.21.0.tgz').Path
 dsh plugin --profile $targetProfile add $previous --offline --ignore-scripts
 ```
 
